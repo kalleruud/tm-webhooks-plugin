@@ -3,7 +3,13 @@ import { test } from 'node:test'
 import { once } from 'node:events'
 import { request } from 'node:http'
 import { connect } from 'node:net'
-import { readFileSync, mkdtempSync, rmSync } from 'node:fs'
+import {
+  appendFileSync,
+  readFileSync,
+  mkdtempSync,
+  rmSync,
+  statSync,
+} from 'node:fs'
 import { execFileSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import { join } from 'node:path'
@@ -43,7 +49,7 @@ function frame(game, mode, ...payload) {
   return packet
 }
 
-function fixture(game) {
+function fixture(game, extra = '') {
   const find = c => api.classes.find(r => r.g === game && r.c === c)
   const car = find(game === 'next' ? 'CSmScriptPlayer' : 'CTrackManiaPlayer')
   const event = find(
@@ -62,7 +68,7 @@ function fixture(game) {
     number(704)
   )
   const position = Buffer.from('00000080010000000200c07f', 'hex')
-  const nativeName = '  $fffÅ🚗\u0000e\u0301  '
+  const nativeName = '  $fffÅ🚗\u0000e\u0301  ' + extra
   const packet = frame(
     game,
     2,
@@ -395,5 +401,199 @@ test('loopback receiver acknowledges only complete frames and supports replay an
   } finally {
     socket.destroy()
     svc.close()
+  }
+})
+
+async function transmit(socket, packets) {
+  const bytes = Buffer.concat(packets.map(p => p.subarray(0, 4)))
+  const ack = new Promise((resolve, reject) => {
+    let n = 0
+    function receive(chunk) {
+      if (!chunk.equals(bytes.subarray(n, n + chunk.length)))
+        reject(new Error('Invalid acknowledgement'))
+      n += chunk.length
+      if (n >= bytes.length) {
+        socket.off('data', receive)
+        resolve()
+      }
+    }
+    socket.on('data', receive)
+  })
+  socket.write(Buffer.concat(packets))
+  await ack
+}
+
+for (const game of ['turbo', 'next']) {
+  test(
+    game +
+      ' records beyond the live buffer and reopens exact samples after restart',
+    async () => {
+      const dir = mkdtempSync(join(tmpdir(), 'tm-webhooks-record-'))
+      const settings = {
+        api,
+        inventory,
+        page: 'test',
+        recordingDirectory: dir,
+        reserveBytes: 0,
+        httpPort: 0,
+        tcpPort: 0,
+      }
+      const { header, packet } = fixture(
+        game,
+        'x'.repeat(game === 'turbo' ? 32768 : 0)
+      )
+      let svc = await listen(settings)
+      const url = () => 'http://127.0.0.1:' + svc.httpPort
+      const get = async path => {
+        const response = await fetch(url() + path)
+        assert.equal(response.status, 200, path)
+        return response.json()
+      }
+      const socket = connect(svc.tcpPort, svc.host)
+      const count = 1250
+      const sample = n => {
+        const p = Buffer.from(packet)
+        p.writeBigUInt64LE(BigInt(n + 9000), 14)
+        p.writeBigUInt64LE(BigInt(n * 16), 22)
+        return p
+      }
+      try {
+        await once(socket, 'connect')
+        await transmit(socket, [header, sample(1)])
+        const hook = JSON.parse(
+          read(
+            'tests/fixtures/' +
+              (game === 'turbo' ? 'events' : 'events.next') +
+              '.json'
+          )
+        )[0]
+        const post = await fetch(url() + '/webhook', {
+          method: 'POST',
+          body: JSON.stringify(hook),
+        })
+        assert.equal(post.status, 204)
+        const status = await get('/status')
+        assert.equal(status.recordingError, '')
+        assert.equal(status.recording.count, 1)
+        const key = status.recording.id
+        const path = '/recordings/' + key
+        const file = join(dir, key + '.tmw')
+        assert.equal((await get(path)).active, true)
+        assert.deepEqual((await get(path)).markers, [{ name: 'start', id: 1 }])
+        for (let i = 2; i <= count; i += 100) {
+          await transmit(
+            socket,
+            Array.from({ length: Math.min(100, count - i + 1) }, (_, j) =>
+              sample(i + j)
+            )
+          )
+        }
+        const latest = await get('/status')
+        assert.equal(latest.frames.length, 600)
+        assert.equal(latest.recording.count, count)
+        assert.equal(
+          latest.recording.size,
+          header.length + count * packet.length
+        )
+        if (game === 'turbo')
+          assert.ok(latest.recording.size > 36 * 1024 * 1024)
+        assert.equal((await get(path + '/frame/1')).summary.frame, '9001')
+        const full = await fetch(url() + '/capture')
+        assert.equal(
+          Number(full.headers.get('content-length')),
+          latest.recording.size
+        )
+        await full.body.cancel()
+        socket.end(packet.subarray(0, 19))
+        await once(socket, 'close')
+        assert.equal(statSync(file).size, latest.recording.size)
+        assert.equal(statSync(file).mode & 0o077, 0)
+        assert.match((await get('/status')).lastError, /partial frame/)
+        const downloaded = await fetch(url() + path + '/capture')
+        assert.equal(
+          Number(downloaded.headers.get('content-length')),
+          latest.recording.size
+        )
+        const framer = new Framer()
+        let seen = 0
+        for await (const bytes of downloaded.body)
+          framer.push(Buffer.from(bytes), payload => {
+            assert.ok(payload.equals(seen ? sample(seen) : header))
+            seen++
+          })
+        assert.equal(seen, count + 1)
+        assert.equal(framer.filled, 0)
+        const other = connect(svc.tcpPort, svc.host)
+        await once(other, 'connect')
+        await transmit(other, [header, packet])
+        assert.notEqual((await get('/status')).recording.id, key)
+        other.end()
+        await once(other, 'close')
+        assert.equal((await get('/recordings')).length, 2)
+        svc.close()
+        svc = await listen(settings)
+        const archive = await get(path)
+        assert.equal(archive.count, count)
+        assert.equal(archive.active, false)
+        assert.equal(archive.last.frame, String(9000 + count))
+        assert.equal(archive.first.frame, '9001')
+        assert.equal(archive.markers[0].name, 'start')
+        for (const i of [1, 601, 1024, 1025, count]) {
+          const raw = Buffer.from(
+            await (await fetch(url() + path + '/raw/' + i)).arrayBuffer()
+          )
+          assert.ok(raw.equals(sample(i)))
+        }
+        assert.equal((await fetch(url() + path + '/frame/0')).status, 404)
+        assert.equal(
+          (await fetch(url() + '/recordings/unknown/capture')).status,
+          404
+        )
+        svc.close()
+        appendFileSync(file, packet.subarray(0, 7))
+        svc = await listen({ ...settings, replayFile: file })
+        assert.equal((await get('/status')).replay, 'replay')
+        const replay = await get('/recordings/replay')
+        assert.equal(replay.count, count)
+        assert.ok(replay.partial)
+        assert.equal(
+          (await get('/recordings/replay/frame/' + count)).summary.frame,
+          String(9000 + count)
+        )
+      } finally {
+        socket.destroy()
+        svc.close()
+        rmSync(dir, { recursive: true, force: true })
+      }
+    }
+  )
+}
+
+test('storage failures stay visible and do not stop the live feed', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'tm-webhooks-reserve-'))
+  const svc = await listen({
+    api,
+    inventory,
+    page: 'test',
+    recordingDirectory: dir,
+    reserveBytes: Infinity,
+    httpPort: 0,
+    tcpPort: 0,
+  })
+  const socket = connect(svc.tcpPort, svc.host)
+  try {
+    await once(socket, 'connect')
+    const { header, packet } = fixture('turbo')
+    await transmit(socket, [header, packet])
+    const status = await (
+      await fetch('http://127.0.0.1:' + svc.httpPort + '/status')
+    ).json()
+    assert.equal(status.recording, null)
+    assert.match(status.recordingError, /reserve/)
+    assert.equal(status.frames.length, 1)
+  } finally {
+    socket.destroy()
+    svc.close()
+    rmSync(dir, { recursive: true, force: true })
   }
 })

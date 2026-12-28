@@ -2,7 +2,8 @@ import inventory from '../docs/race-diagnostics-apis.html' with { type: 'text' }
 import page from './receiver/viewer.html' with { type: 'text' }
 import { catalog } from './catalog.mjs'
 import { listen } from './receiver/server.mjs'
-import { readFileSync, statSync } from 'node:fs'
+import { homedir } from 'node:os'
+import { join, resolve } from 'node:path'
 
 try {
   const args = process.argv.slice(2)
@@ -10,15 +11,21 @@ try {
   const sender = args
     .find(arg => arg.startsWith('--sender='))
     ?.slice('--sender='.length)
-  if (file && statSync(file).size > 36 * 1024 * 1024)
-    throw new Error('Capture is larger than the receiver buffer')
+  const recordingDirectory = join(
+    homedir(),
+    '.local',
+    'share',
+    'tm-webhooks',
+    'recordings'
+  )
   const server = await listen({
     lan: true,
     sender,
     api: catalog(inventory),
     inventory,
     page,
-    replay: file ? readFileSync(file) : undefined,
+    replayFile: file ? resolve(file) : undefined,
+    recordingDirectory,
   })
   const url = 'http://' + server.host + ':' + server.httpPort
   const mode = file
@@ -31,13 +38,16 @@ try {
       mode +
       '\n  Optional webhooks ' +
       url +
-      '/webhook\n\nInspector restricted to 10.0.1.0/24. Ctrl+C clears the buffer and stops the receiver.'
+      '/webhook\n\nInspector restricted to 10.0.1.0/24. Ctrl+C closes the recording and stops the receiver.'
   )
+  if (!file) console.log('Continuous recordings: ' + recordingDirectory)
   if (sender) console.log('Additional submission-only client: ' + sender)
-  process.once('SIGINT', () => {
+  function stop() {
     server.close()
     process.exit(0)
-  })
+  }
+  process.once('SIGINT', stop)
+  process.once('SIGTERM', stop)
 } catch (error) {
   console.error(
     'Could not start the LAN receiver. Check the address and ports 8765 and 8766.',

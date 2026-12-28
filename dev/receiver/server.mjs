@@ -1,7 +1,10 @@
 import { createServer as tcpServer, isIPv4 } from 'node:net'
 import { createServer as httpServer } from 'node:http'
 import { Buffer } from 'node:buffer'
+import { createReadStream } from 'node:fs'
+import { pipeline } from 'node:stream/promises'
 import { Framer, decode } from './protocol.mjs'
+import { Recordings } from './recordings.mjs'
 
 const loopback = '127.0.0.1'
 export const lanHost = '10.0.1.2'
@@ -16,6 +19,9 @@ export async function listen({
   page,
   inventory,
   replay,
+  replayFile,
+  recordingDirectory,
+  reserveBytes,
   lan = false,
   sender,
   tcpPort = 8765,
@@ -24,11 +30,21 @@ export async function listen({
   if (sender !== undefined && !isIPv4(sender))
     throw new Error('Expected a single IPv4 address for --sender')
   const host = lan ? lanHost : loopback
+  const archive =
+    replayFile || (recordingDirectory && !replay)
+      ? new Recordings({
+          directory: recordingDirectory,
+          api,
+          replayFile,
+          reserveBytes,
+        })
+      : null
   const canRead = lan ? isLanClient : address => address === loopback
   const canSubmit = address =>
     canRead(address) || (sender !== undefined && address === sender)
   let peer = null,
     session = null,
+    recordingId,
     history = [],
     webhooks = [],
     size = 0,
@@ -45,10 +61,13 @@ export async function listen({
         history = []
         size = 0
         lastError = ''
+        archive?.start(packet, summary.game, codes)
+        recordingId = archive?.active?.item.id
         ready = true
       } else {
         if (!ready || summary.game !== session.game)
           throw new Error('Missing game dictionary')
+        archive?.append(packet, summary)
         history.push({ packet, summary: { ...summary, id: ++seq }, events })
         size += packet.length
         while (size > maxHistory || history.length > 600)
@@ -76,7 +95,10 @@ export async function listen({
       if (input.filled)
         lastError =
           'Disconnected during a frame. The partial frame was discarded.'
-      if (peer === socket) peer = null
+      if (peer === socket) {
+        archive?.close()
+        peer = null
+      }
     })
     socket.on('data', chunk => {
       try {
@@ -147,6 +169,8 @@ export async function listen({
         if (!event || typeof event.type !== 'string')
           return reject(400, 'Expected webhook type')
         lastWebhookError = ''
+        if (peer && peer.remoteAddress === req.socket.remoteAddress)
+          archive?.mark(event)
         webhooks.unshift({ id: ++seq, name: event.type.slice(0, 80), text })
         if (webhooks.length > 40) webhooks.pop()
         return send(204)
@@ -155,6 +179,58 @@ export async function listen({
       if (path === '/') return send(200, page, 'text/html; charset=utf-8')
       if (path === '/inventory')
         return send(200, inventory, 'text/html; charset=utf-8')
+      if (path === '/recordings') return json(archive?.list() ?? [])
+      const latest = replayFile ? 'replay' : recordingId
+      const saved =
+        path === '/capture' && latest
+          ? [path, latest, 'capture']
+          : /^\/recordings\/([a-z0-9-]+)(?:\/(capture|frame|raw)(?:\/(\d+))?)?$/.exec(
+              path
+            )
+      if (saved && archive) {
+        const [, key, action, ordinal] = saved
+        const recording = await archive.open(key)
+        if (!recording) return send(404, 'Unknown recording')
+        const { item, index, codes, markers, partial } = recording
+        if (!action)
+          return json({
+            ...archive.describe(item),
+            frames: index.overview(),
+            first: index.at(1),
+            last: index.at(index.count),
+            markers,
+            partial: !!partial,
+            events: [],
+            webhooks: [],
+          })
+        if (action === 'capture' && !ordinal) {
+          if (!index.count) return send(404, 'No frames yet')
+          res.writeHead(200, {
+            'Content-Type': 'application/octet-stream',
+            'Content-Disposition': 'attachment; filename="' + item.id + '.tmw"',
+            'Cache-Control': 'no-store',
+            'Cross-Origin-Resource-Policy': 'same-origin',
+            'Content-Length': index.size,
+          })
+          await pipeline(
+            createReadStream(item.path, { end: index.size - 1 }),
+            res
+          )
+          return
+        }
+        if (!ordinal || action === 'capture') return send(404)
+        const id = Number(ordinal)
+        const packet = archive.read(recording, id)
+        if (!packet) return send(404, 'Unknown recorded frame')
+        if (action === 'raw')
+          return send(200, packet, 'application/octet-stream')
+        const { summary, rows, events } = decode(packet, api, codes, true)
+        return json({
+          summary: { ...summary, id },
+          rows,
+          events: events.map(event => ({ ...event, id, frame: summary.frame })),
+        })
+      }
       if (path === '/status') {
         const events = []
         for (let i = history.length - 1; i >= 0 && events.length < 150; i--) {
@@ -169,6 +245,10 @@ export async function listen({
           }
         }
         return json({
+          recording: archive?.describe(),
+          recordingId,
+          recordingError: archive?.error,
+          replay: replayFile ? 'replay' : undefined,
           connected: !!peer,
           game: session?.game,
           lastError,
@@ -228,12 +308,13 @@ export async function listen({
   }
   function close() {
     peer?.destroy()
+    archive?.close()
     http.closeAllConnections?.()
-    tcp.close()
-    http.close()
+    if (tcp.listening) tcp.close()
+    if (http.listening) http.close()
   }
   try {
-    if (!replay) await bind(tcp, tcpPort)
+    if (!replay && !replayFile) await bind(tcp, tcpPort)
     await bind(http, httpPort)
   } catch (e) {
     close()

@@ -36,13 +36,24 @@ Diagnostics connect automatically when you start capture. Leave the normal webho
 - An orange timeline mark indicates a frame with pending events. Select a frame or choose **Pause view**, then **Bytes** for a field's original payload. Pause holds the display while the plugin keeps sending. **Events** shows up to 150 recent event fields, including repeated codes. Select the frame number to see the source. **Availability** distinguishes null links, empty collections, failed casts, excluded fields, limits and failed reads.
 - To discover an offline name field, open the game's offline setup screen, then choose **Inspect this offline setup screen**. Only approve a local screen. Look for `ControlId` or `CControlEntry.IdName`. Verify the focused name control with a disposable name. Enter its exact ID in **Settings → TM Webhooks (Development) → Local diagnostics → Verified name control ID**. Read `Value` or `String` alongside `EntrySubmit` and the player roster. The setting defaults to empty. Password controls are excluded. Changing the approved menu frame ends setup access. Some screens may expose only the resulting roster.
 - For game-owned custom events, check the event's name and purpose first. Set **Verified race event name** to that exact name to include the corresponding extra argument fields during a local race. Clear both verification settings after testing. Unknown payloads, keyboard events, chat and account credentials stay out of diagnostics.
-- Use **Read map again** to repeat the chunked map scan. **Stop capture** ends the connection. Save before reconnecting, switching games or closing the receiver.
+- Use **Read map again** to repeat the chunked map scan. **Stop capture** ends the connection and closes the recording. A reconnect or game switch starts a separate recording.
 
-## Save and inspect
+## Record and review a full race
 
-**Save capture** downloads a binary `.tmw` file containing the current rolling buffer, including the native enum dictionary. The receiver holds at most 600 diagnostic frames or 32 MiB of frame bytes, whichever comes first. It keeps up to 40 normal webhook requests separately. Those requests are excluded from the binary download. A new diagnostic connection replaces the previous frame buffer. Nothing is logged to disk automatically.
+1. Choose **Start capture** before the countdown. Check that **Recording** shows a growing sample count in the [inspector](http://10.0.1.2:8766/). Recording works with the browser closed and with the normal webhook URL empty.
+2. Drive one or more races. Choose **Stop capture** after the last finish. The receiver saves all complete diagnostic frames from the connection, including the countdown, restarts and approved offline screens. Anything the game skipped or the sender dropped is unavailable.
+3. Choose the session by game and date in **Recording**. The timeline spans the entire connection. Drag the slider, enter a sample number, or use the arrows to advance one frame at a time. **Bytes** shows the original field payload. **Events** shows the selected frame's pending events. **Back to live** resumes the rolling view.
+4. **Download .tmw** streams the full binary recording, including the enum dictionary. The live timeline still shows up to 600 frames or 32 MiB. You can review a recording in progress and choose **Load latest frames** to refresh the timeline. Downloads include complete packets up to the start of the download.
 
-The viewer formats values for reading and shows known enum names beside their numeric codes. It retains original bytes independently. Treat saved captures as private because they can contain player names and local map information.
+When the same PC also sends normal webhooks to this receiver for the recorded game, **Jump to webhook** navigates to the sample most recently received at delivery time. Network delay and retries can shift these marks relative to the game event. The receiver stores only the webhook type and sample number in a separate file. It keeps up to 40 normal request bodies in memory for the live **Webhooks** tab. Those bodies and authentication headers are excluded from recordings.
+
+### Server storage
+
+Recordings live under `~/.local/share/tm-webhooks/recordings/` on Svetlana, outside Git. Each connection gets a new file. A `.tmw` contains the unmodified wire packets in order. The `.tmw.idx` file speeds up seeking and the optional `.tmw.marks` holds navigation marks. Keep the three together when moving a session. An interrupted final packet is excluded from replay. A standalone `.tmw` can be reindexed when opened.
+
+The original Turbo sample used about 230 MB per minute. Actual usage depends on the map, frame rate and available fields. Files remain until removed on the server. The receiver checks free space before recording and every 32 MiB, reserving 5 GiB. If a write fails or space runs low, the inspector reports the error and live reception continues. Free space and restart capture to begin a new recording.
+
+Treat captures as private. They can contain player names, approved offline name fields and local map data. The LAN inspector can read saved sessions even after the game disconnects.
 
 ## Troubleshooting and removal
 
@@ -59,7 +70,7 @@ Run `bun dev/inspect.ts` at the repository root on the server. It binds to `10.0
 
 If the gaming PC connects through Tailscale, use `bun dev/inspect.ts --sender=100.100.100.20` with the example address replaced by that PC’s exact IPv4 address as seen by the server. The additional address can send the binary stream and post normal webhooks. The inspector, downloaded captures and all other reads remain restricted to the LAN. The host and origin checks still apply. The option lasts for that receiver process.
 
-To review a saved capture on the server, stop the live process and run `bun dev/inspect.ts path/to/race.tmw`. Replay serves the saved frames at the same inspector URL with the game connection closed. Restart without the filename for live tests.
+The **Recording** menu lets you review saved sessions without stopping live reception. To open a standalone file instead, stop the receiver and run `bun dev/inspect.ts path/to/race.tmw`. This mode serves just that file with the game socket closed. Restart without the filename for live tests.
 
 ## Updating the readers
 

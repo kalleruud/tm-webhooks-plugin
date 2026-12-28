@@ -17,6 +17,9 @@
       * {
         box-sizing: border-box;
       }
+      [hidden] {
+        display: none !important;
+      }
       body {
         margin: 0;
         background: #f6f8fb;
@@ -131,6 +134,58 @@
       #save:hover {
         background: #14389b;
       }
+      .sessions,
+      #review {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 9px;
+        color: var(--soft);
+        font-size: 0.88rem;
+        font-variant-numeric: tabular-nums;
+      }
+      .sessions {
+        margin-bottom: 16px;
+      }
+      .sessions label {
+        color: var(--ink);
+        font-weight: 600;
+      }
+      .sessions select,
+      #review select {
+        max-width: 100%;
+      }
+      #recordState {
+        margin-left: auto;
+      }
+      #recordState.active {
+        color: #006e58;
+        font-weight: 600;
+      }
+      #recordState.active::before {
+        content: '●';
+        margin-right: 6px;
+      }
+      #review {
+        margin-top: 12px;
+      }
+      #review button {
+        padding: 5px 10px;
+      }
+      #ordinal {
+        width: 8em;
+        padding: 5px;
+        border: 1px solid var(--line);
+        border-radius: 4px;
+        background: white;
+      }
+      #elapsed {
+        font: 600 0.88rem var(--mono);
+        color: var(--ink);
+      }
+      #marks {
+        margin-left: auto;
+      }
       .scope {
         border-top: 3px solid var(--ink);
         padding: 15px 0 12px;
@@ -162,6 +217,9 @@
       }
       .legend span + span:before {
         background: var(--amber);
+      }
+      #markKey::before {
+        background: #00886b;
       }
       #timeline {
         margin-top: 13px;
@@ -427,20 +485,30 @@
             aria-disabled="true"
             href="/capture"
             download
-            >Save capture</a
+            >Download .tmw</a
           >
         </div>
       </header>
+      <div class="sessions">
+        <label for="sessions">Recording</label>
+        <select id="sessions">
+          <option value="">Live view</option>
+        </select>
+        <span id="recordState" role="status"></span>
+      </div>
       <section class="scope" aria-label="Frame timeline">
         <div class="row">
           <div class="readout">
             <span id="clock">No frames yet</span>
             <span><b id="fields">0</b> readings</span>
             <span><b id="drops">0</b> dropped</span>
-            <span><b id="size">0</b> MiB buffered</span>
+            <span
+              ><b id="size">0</b> MiB <span id="sizeLabel">buffered</span></span
+            >
           </div>
           <div class="legend">
-            <span>Frame size</span><span>Game event</span>
+            <span>Frame size</span><span>Game event</span
+            ><span id="markKey" hidden>Webhook arrival</span>
           </div>
         </div>
         <div id="timeline">
@@ -453,6 +521,19 @@
             value="0"
             aria-label="Inspect an earlier frame"
             disabled />
+        </div>
+        <div id="review" hidden>
+          <button id="prev" aria-label="Previous frame">←</button>
+          <label for="ordinal">Sample</label>
+          <input id="ordinal" type="number" min="1" step="1" />
+          <span id="total"></span>
+          <button id="next" aria-label="Next frame">→</button>
+          <span id="elapsed"></span>
+          <select
+            id="marks"
+            aria-label="Jump to a webhook arrival"
+            hidden></select>
+          <button id="refresh" hidden>Load latest frames</button>
         </div>
       </section>
       <div id="notice" role="alert"></div>
@@ -509,12 +590,11 @@
         <button id="more" hidden>Show more</button>
       </div>
       <footer>
-        <span
-          >Memory only · up to 600 frames or 32 MiB. Save before
-          reconnecting.</span
-        ><a href="/inventory" target="_blank" rel="noopener"
-          >Browse game APIs</a
+        <span id="retention"
+          >The live timeline shows up to 600 frames or 32 MiB. Choose a
+          recording to review the full session.</span
         >
+        <a href="/inventory" target="_blank" rel="noopener">Browse game APIs</a>
       </footer>
     </main>
     <script>
@@ -532,7 +612,8 @@
         intro = empty.cloneNode(true)
       const toggles = [...document.querySelectorAll('nav button')]
       const scope = $('area'),
-        scrub = $('scrub')
+        scrub = $('scrub'),
+        sessions = $('sessions')
       let live = { frames: [], events: [], webhooks: [] },
         current,
         paused = false,
@@ -540,10 +621,103 @@
         page = 100,
         request = 0,
         error = '',
-        pausedList = null
+        pausedList = null,
+        saved = '',
+        generation = 0,
+        seekTimer,
+        replayOnly = false
       const frames = () => pausedList || live.frames
       const fmt = n => n.toLocaleString('en-US')
       const cache = new Map()
+      const base = () => (saved ? '/recordings/' + saved : '')
+      function duration(ms) {
+        const seconds = Math.floor(ms / 1000)
+        return (
+          Math.floor(seconds / 60) +
+          'm ' +
+          String(seconds % 60).padStart(2, '0') +
+          's'
+        )
+      }
+      function elapsed(f) {
+        return Number(BigInt(f.now) - BigInt(live.first.now))
+      }
+      let lastOptions = ''
+      async function listRecordings() {
+        try {
+          const items = await get('/recordings')
+          const labels = items.map(r => [
+            r.id,
+            (r.game === 'turbo' ? 'Turbo' : 'Next') +
+              ' · ' +
+              new Date(r.started).toLocaleString() +
+              (r.clip
+                ? ' · buffer clip'
+                : r.active
+                  ? ' · recording'
+                  : ' · ' + (r.size / 1048576).toFixed(1) + ' MiB'),
+          ])
+          const key = JSON.stringify(labels)
+          if (key === lastOptions) return
+          lastOptions = key
+          sessions.replaceChildren(new Option('Live view', ''))
+          for (const [id, label] of labels) sessions.add(new Option(label, id))
+          sessions.value = saved
+        } catch {
+          /* The status poll reports connection errors. */
+        }
+      }
+      async function openRecording(key, keepPosition = false) {
+        const ticket = ++generation
+        const previous = keepPosition ? current?.summary.id : null
+        clearTimeout(seekTimer)
+        request++
+        saved = key
+        sessions.value = saved
+        current = null
+        cache.clear()
+        pausedList = null
+        paused = !!saved
+        live = { frames: [], events: [], webhooks: [] }
+        error = ''
+        $('review').hidden = !saved
+        $('pause').hidden = replayOnly
+        $('pause').textContent = saved ? 'Back to live' : 'Pause view'
+        $('sizeLabel').textContent = saved ? 'recorded' : 'buffered'
+        $('refresh').hidden = true
+        $('marks').hidden = $('markKey').hidden = true
+        document.querySelector('[data-tab="webhooks"]').hidden = !!saved
+        $('retention').textContent = saved
+          ? 'Choose any sample. Events shows the selected frame. Webhook marks indicate arrival at the receiver.'
+          : 'The live timeline shows up to 600 frames or 32 MiB. Choose a recording to review the full session.'
+        selectTab('values')
+        if (!saved) return
+        $('lamp').textContent = 'Opening recording…'
+        $('save').setAttribute('aria-disabled', 'true')
+        try {
+          const record = await get(base())
+          if (ticket !== generation) return
+          live = record
+          $('refresh').hidden = !record.active
+          $('ordinal').max = record.count
+          $('total').textContent = 'of ' + fmt(record.count)
+          const marks = $('marks')
+          marks.replaceChildren(new Option('Jump to webhook…', ''))
+          for (const marker of record.markers)
+            marks.add(
+              new Option(marker.name + ' · sample ' + fmt(marker.id), marker.id)
+            )
+          marks.hidden = $('markKey').hidden = !record.markers.length
+          if (record.count) await choose(previous || 1)
+          else info()
+        } catch {
+          if (ticket === generation) {
+            error =
+              'Could not open this recording. Check the file and its API inventory.'
+            info()
+          }
+        }
+      }
       async function get(path, raw = false) {
         const response = await fetch(path, { cache: 'no-store' })
         if (!response.ok)
@@ -557,16 +731,30 @@
       function timeline() {
         const list = frames(),
           chosen = current?.summary?.id
-        const i = list.findIndex(f => f.id === chosen)
-        scrub.max = Math.max(0, list.length - 1)
+        const n = saved ? live.count || 0 : list.length
+        const i = saved
+          ? (chosen || 1) - 1
+          : list.findIndex(f => f.id === chosen)
+        scrub.max = Math.max(0, n - 1)
         scrub.value = i < 0 ? scrub.max : i
-        scrub.disabled = list.length < 2
+        scrub.disabled = n < 2
+        if (saved) {
+          if (document.activeElement !== $('ordinal'))
+            $('ordinal').value = chosen || 1
+          $('prev').disabled = !chosen || chosen <= 1
+          $('next').disabled = !chosen || chosen >= n
+          $('elapsed').textContent = chosen
+            ? duration(elapsed(current.summary)) +
+              ' / ' +
+              duration(elapsed(live.last))
+            : ''
+        }
         const canvas = $('bands'),
           w = (canvas.width = Math.round(
             canvas.clientWidth * devicePixelRatio
           )),
           h = (canvas.height = 60 * devicePixelRatio)
-        const step = w / Math.max(100, list.length),
+        const step = w / Math.max(1, list.length),
           peak = Math.max(1024, ...list.map(f => f.bytes)),
           ctx = canvas.getContext('2d')
         for (const [id, f] of list.entries()) {
@@ -578,13 +766,24 @@
               ? '#c1cee0'
               : '#6487c3'
           ctx.fillRect(x, h - y, Math.max(1, step - 1), y)
-          if (id === i) {
-            ctx.fillStyle = '#152c59'
-            ctx.fillRect(x, 0, Math.max(2, step / 3), h)
+        }
+        if (saved)
+          for (const mark of live.markers || []) {
+            ctx.fillStyle = '#00886b'
+            ctx.fillRect(((mark.id - 1) * w) / n, 0, 3, h * 0.55)
           }
+        if (i >= 0 && n) {
+          ctx.fillStyle = '#152c59'
+          ctx.fillRect(
+            Math.min(w - 3, (i * w) / n),
+            0,
+            Math.max(3, w / n / 3),
+            h
+          )
         }
       }
       function setPaused(v) {
+        if (saved) return
         if (v && !paused) {
           pausedList = live.frames.slice()
           if (current) keepBytes(current)
@@ -626,15 +825,39 @@
             live.frames.at(-1)?.mode
           ] || 'Connecting'
         $('lamp').textContent = error
-          ? 'Receiver disconnected'
-          : live.connected
-            ? game + ' · ' + mode
-            : live.frames.length
-              ? game + ' · Saved in memory'
-              : 'Listening on ' + location.hostname + ':8765'
+          ? saved
+            ? 'Recording unavailable'
+            : 'Receiver disconnected'
+          : saved
+            ? game + ' · Reviewing recording'
+            : live.connected
+              ? game + ' · ' + mode
+              : live.frames.length
+                ? game + ' · Disconnected'
+                : 'Listening on ' + location.hostname + ':8765'
         $('lamp').className = error ? 'bad' : live.connected ? 'on' : ''
+        const recording = live.recording
+        $('recordState').className = recording ? 'active' : ''
+        $('recordState').textContent = saved
+          ? fmt(live.count || 0) +
+            ' samples' +
+            (live.active ? ' · live snapshot' : '')
+          : recording
+            ? 'Recording · ' +
+              fmt(recording.count) +
+              ' samples · ' +
+              (recording.size / 1048576).toFixed(1) +
+              ' MiB'
+            : live.recordingError
+              ? 'Recording stopped'
+              : live.recordingId
+                ? 'Session saved'
+                : 'Ready to record'
         $('notice').textContent =
           error ||
+          live.recordingError ||
+          (live.partial &&
+            'Incomplete final packet. Only complete frames are shown.') ||
           live.lastError ||
           (live.lastWebhookError &&
             'Webhook rejected. ' + live.lastWebhookError) ||
@@ -643,25 +866,31 @@
               ' failed or limited reads. Inspect Availability for paths.'
             : '')
         $('pause').disabled =
-          !current && !live.frames.length && !live.webhooks.length
+          !saved && !current && !live.frames.length && !live.webhooks.length
+        const file = saved || live.recordingId
+        $('save').href = file ? '/recordings/' + file + '/capture' : '/capture'
+        $('save').textContent = file ? 'Download .tmw' : 'Download clip'
         $('save').setAttribute('aria-disabled', !live.frames.length)
         timeline()
       }
-      async function choose(id, manual = false, focus = '') {
+      async function choose(id, manual = false, focus) {
         if (manual) {
           setPaused(true)
-          $('search').value = focus
-          selectTab('values')
+          if (focus !== undefined) {
+            $('search').value = focus
+            selectTab('values')
+          }
         }
         const ticket = ++request
         try {
-          const record = cache.get(id) || (await get('/frame/' + id))
+          const record = cache.get(id) || (await get(base() + '/frame/' + id))
           if (ticket !== request) return
           if (!cache.has(id)) {
             if (cache.size >= 3) cache.delete(cache.keys().next().value)
             cache.set(id, record)
           }
           current = record
+          if (saved) live.events = record.events
           if (paused) keepBytes(current)
           const areas = [...new Set(current.rows.map(r => r.area))].sort()
           for (const area of areas)
@@ -675,7 +904,9 @@
       }
       function keepBytes(record) {
         if (!record.raw)
-          record.raw = get('/raw/' + record.summary.id, true).catch(() => null)
+          record.raw = get(base() + '/raw/' + record.summary.id, true).catch(
+            () => null
+          )
       }
       function bytes(el, r, record) {
         const btn = node('button', 'Bytes')
@@ -707,8 +938,9 @@
         } else if (tab === 'events') {
           items = live.events
           head = ['Frame', 'Event source', 'Native value']
-          hint =
-            'No pending events observed in the buffer yet. Try a checkpoint or a respawn.'
+          hint = saved
+            ? 'No pending events in this frame.'
+            : 'No pending events observed in the buffer yet. Try a checkpoint or a respawn.'
         } else {
           items = (current?.rows || []).filter(
             r =>
@@ -814,20 +1046,39 @@
         body.replaceChildren(frag)
       }
       async function poll() {
+        if (saved) {
+          if (!replayOnly) setTimeout(poll, 400)
+          return
+        }
+        const ticket = generation
         try {
           const updated = await get('/status')
+          if (ticket !== generation) return
+          if (updated.replay) {
+            replayOnly = true
+            sessions.disabled = true
+            await openRecording(updated.replay)
+            return
+          }
           if (!paused) live = updated
+          else if (updated.recordingId === live.recordingId) {
+            live.recording = updated.recording
+            live.recordingError = updated.recordingError
+            live.connected = updated.connected
+          }
           error = ''
           const latest = live.frames.at(-1)
           if (!paused && latest && latest.id !== current?.summary.id)
             await choose(latest.id)
           else if (!paused) draw()
         } catch {
-          error =
-            'Cannot reach the receiver. Check the LAN connection and server.'
+          if (ticket === generation)
+            error =
+              'Cannot reach the receiver. Check the LAN connection and server.'
+        } finally {
+          if (ticket === generation) info()
+          if (!replayOnly) setTimeout(poll, 220)
         }
-        info()
-        setTimeout(poll, 220)
       }
       for (const el of toggles) el.onclick = () => selectTab(el.dataset.tab)
       $('search').oninput = scope.onchange = () => {
@@ -840,27 +1091,54 @@
         draw()
       }
       $('pause').onclick = () => {
+        if (saved) return openRecording('')
         setPaused(!paused)
         draw()
       }
       $('save').onclick = e => {
         if (!live.frames.length) e.preventDefault()
       }
-      scrub.oninput = () => {
-        const frame = frames()[Number(scrub.value)]
-        if (frame) choose(frame.id, true)
+      function seek(i) {
+        clearTimeout(seekTimer)
+        const id = saved ? i + 1 : frames()[i]?.id
+        if (id) choose(id, true)
       }
+      sessions.onchange = () => openRecording(sessions.value)
+      $('refresh').onclick = () => openRecording(saved, true)
+      $('ordinal').onchange = () => {
+        if ($('ordinal').checkValidity() && $('ordinal').value)
+          seek(Number($('ordinal').value) - 1)
+        else $('ordinal').value = current?.summary.id || 1
+      }
+      $('prev').onclick = () => seek(current.summary.id - 2)
+      $('next').onclick = () => seek(current.summary.id)
+      $('marks').onchange = () => {
+        if ($('marks').value) seek(Number($('marks').value) - 1)
+        $('marks').selectedIndex = 0
+      }
+      scrub.oninput = () => {
+        const i = Number(scrub.value)
+        if (!saved && !paused) {
+          setPaused(true)
+          scrub.value = i
+        }
+        clearTimeout(seekTimer)
+        seekTimer = setTimeout(() => seek(i), 60)
+      }
+      scrub.onchange = () => seek(Number(scrub.value))
       $('bands').onclick = e => {
-        const list = frames(),
-          i =
-            list.length -
-            Math.ceil(
-              (1 - e.offsetX / e.currentTarget.clientWidth) *
-                Math.max(100, list.length)
+        const n = saved ? live.count : frames().length
+        if (n)
+          seek(
+            Math.min(
+              n - 1,
+              Math.floor((e.offsetX / e.currentTarget.clientWidth) * n)
             )
-        if (list[i]) choose(list[i].id, true)
+          )
       }
       window.addEventListener('resize', timeline)
+      listRecordings()
+      setInterval(listRecordings, 5000)
       poll()
     </script>
   </body>
