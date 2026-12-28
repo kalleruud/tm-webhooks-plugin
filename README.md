@@ -89,9 +89,10 @@ From PowerShell on the gaming PC, build straight into Turbo's Plugins folder.
 For Next use `OpenplanetNext` in the path. Disable the regular copy, load
 **TM Webhooks (Development)** in Developer mode and choose **TM Webhooks
 diagnostics → Start capture**. The plugin sends raw frames to the LAN receiver
-at `10.0.1.2:8765`. Open the [race inspector](http://10.0.1.2:8766/) to watch.
-The receiver automatically records every complete frame on the server. Choose a
-session under **Recording** to review a whole race or download the raw file.
+at `10.0.1.2:8765`. The receiver saves every complete frame on Svetlana.
+Agents can [read the recordings directly](docs/diagnostics.md#read-a-recording-directly)
+without a browser or a running receiver. The current [race inspector](http://10.0.1.2:8766/)
+also lists saved sessions under **Recording**.
 Keep capture running through name registration. The inspector can jump to
 [local results, visible initials and ghost sources](docs/diagnostics.md#test-initials-and-ghosts).
 See [recording and storage](docs/diagnostics.md#record-and-review-a-full-race)

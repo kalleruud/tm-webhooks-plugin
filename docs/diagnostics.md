@@ -1,6 +1,6 @@
 # Race diagnostics on the LAN
 
-Run **TM Webhooks (Development)** on the gaming PC and open the [race inspector](http://10.0.1.2:8766/) in a browser. The receiver runs on Svetlana. Turbo and Next use the same development plugin. It includes the seven normal webhooks and a separate, opt-in raw race probe.
+Run **TM Webhooks (Development)** on the gaming PC and the receiver on Svetlana. Turbo and Next use the same development plugin. It includes the seven normal webhooks and a separate, opt-in raw race probe. Recording works without a browser. An agent can [read the files directly](#read-a-recording-directly) even after the receiver stops.
 
 ## Install on the gaming PC
 
@@ -24,7 +24,7 @@ For Next, use `.\scripts\build-op.ps1 diagnostics "$env:USERPROFILE\OpenplanetNe
 
 ## Start capture
 
-1. Open [http://10.0.1.2:8766/](http://10.0.1.2:8766/). The inspector should be listening on `10.0.1.2:8765`.
+1. Make sure the [receiver on Svetlana](#receiver-on-svetlana) is listening on `10.0.1.2:8765`. The current [race inspector](http://10.0.1.2:8766/) is optional.
 2. Start the game. Press **F3** to open Openplanet. Under **Developer → Signature Mode**, select **Developer** for this unsigned build. Load **TM Webhooks (Development)** or reload plugins if necessary.
 3. Select **TM Webhooks diagnostics → Start capture**. Enter a local race. Look for **Turbo · Local race** or **Next · Local race**, an advancing frame number and a count of readings. Capture starts off on each plugin load.
 
@@ -98,8 +98,41 @@ After editing the [API inventory](race-diagnostics-apis.html) or generator, run 
 
 Run `node --test tests/diagnostics.mjs` with Node 22 or newer, Python 3, Bash, zip and unzip available. The release workflow checks the production archive against the release manifest and source files before uploading it.
 
-## Proposed race inspector
+## Read a recording directly
 
-Read the [design for Turbo and Next](race-inspector-concept.html) or open the [interactive example](race-inspector-demo.html) locally in a browser. Try **Check a webhook** to compare a checkpoint with its arrival at the receiver. Use **Find a field** to locate a nickname after the finish.
+Run this from the repository root on Svetlana. It opens the newest Turbo recording, reads the first webhook marker or the last saved sample, and prints each matching field with its original bytes. Set `TMW_GAME=next` for Next. To reproduce a finding, set `TMW_ID` to the filename without `.tmw`, `TMW_SAMPLE` to a one-based sample number and `TMW_FIELD` to the exact field name.
 
-The example runs offline with selected Turbo timings, illustrative speed readings and fictional names. It does not connect to the receiver or load your recordings.
+```bash
+bun - <<'JS'
+import { homedir } from 'node:os'
+import { join } from 'node:path'
+import { catalog } from './dev/catalog.mjs'
+import { Recordings } from './dev/receiver/recordings.mjs'
+import { decode } from './dev/receiver/protocol.mjs'
+
+const api = catalog(await Bun.file('docs/race-diagnostics-apis.html').text())
+const directory = join(homedir(), '.local/share/tm-webhooks/recordings')
+const archive = new Recordings({ directory, api })
+const game = process.env.TMW_GAME || 'turbo'
+const id = process.env.TMW_ID || archive.list().find(r => r.game === game && !r.clip)?.id
+if (!id) throw Error('No recording for ' + game)
+const session = await archive.open(id)
+if (!session?.index.count) throw Error('Unknown or empty recording ' + id)
+const sample = Number(process.env.TMW_SAMPLE || session.markers[0]?.id || session.index.count)
+const packet = archive.read(session, sample)
+if (!packet) throw Error('Unknown sample ' + sample)
+const { rows, summary } = decode(packet, session.api, session.codes, true)
+console.log({ id, sample, total: session.index.count, partial: !!session.partial, summary })
+for (const row of rows) {
+  if (row.name !== (process.env.TMW_FIELD || 'DisplaySpeed')) continue
+  const bytes = row.status ? undefined : packet.subarray(row.offset, row.offset + row.length)
+  console.log({ ...row, hex: bytes?.toString('hex') })
+}
+JS
+```
+
+For a full scan, iterate from 1 through `session.index.count` and decode one packet at a time. Keep the indexed path, callback, field type and sample number with each finding. The decoder formats `row.value` for display. Compare the byte slices for exact equality. An unavailable reading has a status instead of bytes.
+
+Check `session.partial` for an incomplete tail and `summary.dropped` for sender loss. A clean file can still have missed frames. The current `session.markers` record arrival positions only. Older recordings cannot recover webhook bodies from these markers.
+
+The [recorder proposal](race-recorder-concept.html) describes saving every accepted webhook body alongside the raw diagnostics. That storage change is pending.

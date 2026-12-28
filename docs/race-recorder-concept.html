@@ -219,45 +219,33 @@
     <main id="report"></main>
     <script id="report-data" type="application/json">
       {
-        "title": "Race inspector for Turbo and Next",
-        "summary": "Open a race, pick a moment and see what the game exposed, what reached the receiver and what remains unknown. Use the same view to investigate a bug or test a new webhook idea.",
+        "title": "Record Turbo and Next for offline analysis",
+        "summary": "Start capture on the gaming PC and play. Svetlana saves the session. A coding agent can investigate a missing webhook or discover a new field later, with the game and receiver stopped.",
         "metrics": {
-          "scale": 10,
-          "complexity": 7
+          "scale": 9,
+          "complexity": 5
         },
         "behavior": {
-          "summary": "Start capture in Openplanet. The LAN inspector shows the connection, recording status and dropped frames. Pausing the view keeps capture running.",
+          "summary": "Keep the development plugin and sender settings. Accept diagnostics on TCP 8765 and optional POST /webhook on port 8766. Remove the viewer, live history and HTTP read routes.",
           "rules": [
-            "Reopen a saved session by game, map or date. Select a player and attempt. Keep the countdown and results available. If boundaries are uncertain, select a range manually.",
-            "Follow a cursor across field changes, native events, webhook arrivals and gaps. Use arrow keys to step between changes. Show which callbacks ran, even when their queues stayed empty.",
-            "Open a live payload. Flag repeated eventId values and show sequence alongside arrival order. Distinguish empty queues from unavailable or failed reads.",
-            "Search for a value across samples. Show changes first. Collapse noisy clocks and motion until selected. Pin a field, compare two samples or attempts, then inspect the original type, bytes and callback.",
-            "Copy notes or a local link with the recording, sample range and selected paths. Reopen it after a fix and compare against a new capture. Keep names and payloads out of links."
+            "Save one .tmw per connection. Append the dictionary and every complete packet byte for byte. Keep duplicate readings, failure codes, queue observations and callback clocks across restarts and local results.",
+            "Keep .tmw.idx for seeking. Save the field catalog once per schema to decode older IDs. Write game, schema, start, stop, sample count, drops and errors to .tmw.json.",
+            "Save each accepted webhook body unchanged in hooks/, including retries and late arrivals. Exclude headers. Log the unique filename and receipt time in receipts.jsonl. Include the active recording ID and latest sample only when the sender and game match.",
+            "Acknowledge only successful writes. On failure, log the error and close the affected stream or return HTTP 503. Recover complete packets from interrupted files and report partial data."
           ]
         },
         "usage": [
           {
-            "name": "Investigate a checkpoint",
-            "mockup": {
-              "fields": [
-                {
-                  "label": "Turbo Arcade, attempt 2",
-                  "value": "Checkpoint 1  /  Player 1"
-                }
-              ],
-              "action": "Compare with arrival",
-              "feedback": "CurCheckpointRaceTime changed at sample 4,670. The receiver marked a checkpoint at 4,751. Three frames dropped in between. The gap cannot establish network latency."
-            }
-          },
-          {
-            "name": "Discover a name field",
-            "summary": "Search for the example name NOVA after finishing. Jump to the first match in ReplayRecord.Ghosts[0].GhostNickname. Check the second replay path. Repeat with a different name before proposing a registration event."
+            "name": "Investigate a checkpoint offline",
+            "summary": "Use the reader in docs/diagnostics.md on a saved Turbo session.",
+            "code": "const packet = archive.read(session, 4670)\nconst { rows } = decode(packet, session.api, session.codes, true)\nconsole.log(rows.filter(r => r.name === 'CurCheckpointRaceTime'))",
+            "result": "In the tested race, sample 4,670 contains 10,998 ms (f6 2a 00 00). The webhook arrival marker is at 4,751. Arrival alone cannot establish the event frame."
           }
         ],
         "architecture": {
-          "summary": "The receiver reads bounded pages from the existing recording and index. The browser shows progress and can stop a search. Comparisons preserve player slots, array indices and callback order. The original .tmw stays untouched.",
+          "summary": "Keep files private under ~/.local/share/tm-webhooks/recordings/ outside Git. Scan one packet at a time. Search for GhostNickname after the finish or compare deliveries by eventId and sequence.",
           "diagram": {
-            "svg": "\u003csvg xmlns=\"http://www.w3.org/2000/svg\" width=\"490\" viewBox=\"0 0 444 157\" role=\"img\" aria-label=\"Recording and delivery marks meet in the receiver. The inspector opens the original samples for comparison.\" font-family=\"var(--font-sans, Segoe UI, sans-serif)\" text-anchor=\"middle\" fill=\"var(--foreground,#142a40)\" font-size=\"17\">\n\u003cdefs>\u003cmarker id=\"tip\" markerWidth=\"7\" markerHeight=\"7\" refX=\"5\" refY=\"3\" orient=\"auto\">\u003cpath d=\"M0 0 L6 3 L0 6Z\" fill=\"var(--muted-foreground,#697e93)\"/>\u003c/marker>\u003c/defs>\n\u003cg fill=\"var(--card,#fff)\" stroke=\"var(--border,#b6c9da)\">\n\u003crect x=\"1\" y=\"2\" rx=\"7\" width=\"173\" height=\"59\"/>\u003crect x=\"1\" y=\"96\" rx=\"7\" width=\"173\" height=\"59\"/>\u003crect x=\"241\" y=\"2\" width=\"202\" height=\"59\" rx=\"7\"/>\u003crect x=\"241\" y=\"96\" width=\"202\" height=\"59\" rx=\"7\"/>\u003c/g>\n\u003cg fill=\"none\" stroke=\"var(--muted-foreground,#697e93)\" stroke-width=\"1.8\" marker-end=\"url(#tip)\">\u003cpath d=\"M174 31H236\"/>\u003cpath d=\"M174 126H204V47H236\"/>\u003cpath d=\"M342 61V91\"/>\u003c/g>\n\u003cg font-weight=\"650\">\u003ctext x=\"87\" y=\"26\">Capture\u003c/text>\u003ctext x=\"87\" y=\"120\">Webhooks\u003c/text>\u003ctext x=\"342\" y=\"26\">Receiver\u003c/text>\u003ctext x=\"342\" y=\"120\">Inspector\u003c/text>\u003c/g>\n\u003cg font-size=\"16\" fill=\"var(--muted-foreground,#465f76)\">\u003ctext x=\"87\" y=\"47\">Raw samples\u003c/text>\u003ctext x=\"87\" y=\"141\">Arrival marks\u003c/text>\u003ctext x=\"342\" y=\"47\">Match by sample\u003c/text>\u003ctext x=\"342\" y=\"141\">Compare A and B\u003c/text>\u003c/g>\u003c/svg>"
+            "svg": "\u003csvg xmlns=\"http://www.w3.org/2000/svg\" width=\"490\" viewBox=\"0 0 444 157\" role=\"img\" aria-label=\"The receiver saves raw game packets and webhook bodies. The agent reads the files offline.\" font-family=\"var(--font-sans, Segoe UI, sans-serif)\" text-anchor=\"middle\" fill=\"var(--foreground,#142a40)\" font-size=\"17\">\n\u003cdefs>\u003cmarker id=\"tip\" markerWidth=\"7\" markerHeight=\"7\" refX=\"5\" refY=\"3\" orient=\"auto\">\u003cpath d=\"M0 0 L6 3 L0 6Z\" fill=\"var(--muted-foreground,#697e93)\"/>\u003c/marker>\u003c/defs>\n\u003cg fill=\"var(--card,#fff)\" stroke=\"var(--border,#b6c9da)\">\n\u003crect x=\"1\" y=\"2\" rx=\"7\" width=\"173\" height=\"59\"/>\u003crect x=\"1\" y=\"96\" rx=\"7\" width=\"173\" height=\"59\"/>\u003crect x=\"241\" y=\"2\" width=\"202\" height=\"59\" rx=\"7\"/>\u003crect x=\"241\" y=\"96\" width=\"202\" height=\"59\" rx=\"7\"/>\u003c/g>\n\u003cg fill=\"none\" stroke=\"var(--muted-foreground,#697e93)\" stroke-width=\"1.8\" marker-end=\"url(#tip)\">\u003cpath d=\"M174 31H236\"/>\u003cpath d=\"M174 126H204V47H236\"/>\u003cpath d=\"M342 61V91\"/>\u003c/g>\n\u003cg font-weight=\"650\">\u003ctext x=\"87\" y=\"26\">Turbo or Next\u003c/text>\u003ctext x=\"87\" y=\"120\">Webhooks\u003c/text>\u003ctext x=\"342\" y=\"26\">Receiver\u003c/text>\u003ctext x=\"342\" y=\"120\">Agent\u003c/text>\u003c/g>\n\u003cg font-size=\"16\" fill=\"var(--muted-foreground,#465f76)\">\u003ctext x=\"87\" y=\"47\">Raw samples\u003c/text>\u003ctext x=\"87\" y=\"141\">Original bodies\u003c/text>\u003ctext x=\"342\" y=\"47\">Write private files\u003c/text>\u003ctext x=\"342\" y=\"141\">Read offline\u003c/text>\u003c/g>\u003c/svg>"
           }
         },
         "repositories": [
@@ -265,49 +253,47 @@
             "name": "tm-webhooks-plugin",
             "files": [
               {
-                "path": "dev/receiver/viewer.html",
+                "path": "dev/inspect.ts",
                 "change": "Modify",
-                "purpose": "Link timeline, search and comparison"
-              },
-              {
-                "path": "dev/receiver/review.mjs",
-                "change": "Create",
-                "purpose": "Find attempts, gaps and changes"
-              },
-              {
-                "path": "dev/receiver/protocol.mjs",
-                "change": "Modify",
-                "purpose": "Select typed fields during scans"
-              },
-              {
-                "path": "dev/receiver/recordings.mjs",
-                "change": "Modify",
-                "purpose": "Read indexed sample ranges"
+                "purpose": "Start the recorder"
               },
               {
                 "path": "dev/receiver/server.mjs",
                 "change": "Modify",
-                "purpose": "Serve local review pages"
+                "purpose": "Accept writes and report failures"
+              },
+              {
+                "path": "dev/receiver/recordings.mjs",
+                "change": "Modify",
+                "purpose": "Keep catalogs, session details and bodies"
+              },
+              {
+                "path": "dev/receiver/viewer.html",
+                "change": "Delete",
+                "purpose": "Retire the inspector"
               },
               {
                 "path": "tests/diagnostics.mjs",
                 "change": "Modify",
-                "purpose": "Test both games and older captures"
+                "purpose": "Verify both games, retries and recovery"
               },
               {
                 "path": "docs/diagnostics.md",
                 "change": "Modify",
-                "purpose": "Document both investigations"
+                "purpose": "Document files and offline examples"
+              },
+              {
+                "path": "README.md",
+                "change": "Modify",
+                "purpose": "Point agents to recordings"
               }
             ]
           }
         ],
         "decisions": [
-          "Assume read-only analysis on Svetlana. Scan on demand to avoid a second database. Partial scans show progress and never report a definitive absence.",
-          "Use RaceState in Turbo and SpawnIndex with SpawnStatus in Next as clues. Retain manual selection for ambiguous restarts.",
-          "Saved webhook marks contain only type and sample. Full bodies remain temporary. A missing marker cannot prove delivery failed."
+          "Keep the 5 GiB reserve and manual retention. Existing recordings stay readable. Old markers cannot recover past bodies. Unobserved or dropped data remains unknown."
         ],
-        "conclusion": "Implement the linked timeline and change search first. They make reports reproducible. Scanning large races and testing different game modes add cost. Keep the production plugin and webhook contract unchanged."
+        "conclusion": "Implement the recorder. Reusing the decoder avoids a second copy of millions of readings. Most changes remove the viewer. Player names and payloads require private storage."
       }
     </script>
     <script>
