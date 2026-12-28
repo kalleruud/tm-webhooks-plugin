@@ -19,10 +19,10 @@ export function catalog(html) {
       })
     ),
   }))
-  return describe(classes)
+  return describeCatalog(classes)
 }
 
-function describe(classes) {
+export function describeCatalog(classes) {
   let schema = 0
   for (const char of JSON.stringify(classes.map(r => [r.g, r.c, r.members]))) {
     schema = (Math.imul(schema, 31) + char.charCodeAt(0)) >>> 0
@@ -37,7 +37,7 @@ function describe(classes) {
 export function recordingCatalog(api, schema) {
   if (schema === api.schema || schema !== 0x3b5c29e8) return api
   const counts = { 29: 21, 30: 18, 99: 8, 109: 1, 110: 10, 111: 13, 114: 6 }
-  return describe(
+  return describeCatalog(
     api.classes.slice(0, 177).map(row => {
       if (!counts[row.id]) return row
       const members = row.members.slice(0, counts[row.id]).map(member =>

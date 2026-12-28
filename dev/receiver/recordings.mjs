@@ -1,46 +1,43 @@
-// The .tmw file consists exclusively of the exact wire packets. A small
-// sidecar records offsets for seeking, and contains no game field values.
-import { randomUUID } from 'node:crypto'
+// The recorder writes .tmw packets verbatim. These helpers read sessions
+// directly from disk, including captures made before the recorder stored schemas.
 import {
   closeSync,
   createReadStream,
-  fstatSync,
-  ftruncateSync,
   lstatSync,
-  mkdirSync,
   openSync,
   readFileSync,
   readSync,
   readdirSync,
-  statfsSync,
-  writeSync,
 } from 'node:fs'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 import { Framer, MAX_FRAME, decode, signals } from './protocol.mjs'
-import { recordingCatalog } from '../catalog.mjs'
+import { describeCatalog, recordingCatalog } from '../catalog.mjs'
 
-const entryBytes = 32
+export const entryBytes = 32
 const pageEntries = 1024
 const pageBytes = entryBytes * pageEntries
 const namePattern = /^(turbo|next)-(\d{13})-([a-f0-9]{8}|clip)\.tmw$/
-const hookTypes = [
-  'start',
-  'first_throttle',
-  'checkpoint',
-  'lap',
-  'respawn',
-  'finish',
-  'end',
-]
-const MiB = 1024 * 1024
 
-function writeAll(fd, bytes) {
-  let done = 0
-  while (done < bytes.length) {
-    const n = writeSync(fd, bytes, done, bytes.length - done)
-    if (!n) throw new Error('Recording write stalled')
-    done += n
+function optionalFile(path) {
+  try {
+    return readFileSync(path)
+  } catch (e) {
+    if (e.code !== 'ENOENT') throw e
   }
+}
+
+export function catalogFile(directory, schema) {
+  return join(directory, 'catalogs', schema + '.json')
+}
+
+export function readCatalog(directory, schema) {
+  const raw = optionalFile(catalogFile(directory, schema))
+  if (!raw) return
+  const stored = JSON.parse(raw)
+  const api = describeCatalog(stored.classes)
+  if (stored.schema !== schema || api.schema !== schema)
+    throw new Error('Recording catalog mismatch')
+  return api
 }
 
 function readAt(fd, offset, n) {
@@ -65,24 +62,30 @@ function packetAt(path, offset) {
   }
 }
 
-// Each record stores an offset, the original two 64-bit clocks, packet
-// length, mode and flags. Byte 30 is zero in pre-registration indexes.
+// Keep the original 32-byte format. The last two flags speed up offline
+// discovery without copying any field data into the index.
+export function indexEntry(packet, summary, offset) {
+  const entry = Buffer.alloc(entryBytes)
+  entry.writeBigUInt64LE(BigInt(offset))
+  packet.copy(entry, 8, 14, 30)
+  entry.writeUInt32LE(packet.length, 24)
+  entry[28] = summary.mode
+  entry[29] = summary.events ? 1 : 0
+  entry[30] = summary.signals
+  return entry
+}
+
 class Index {
   pages = []
   count = 0
-  size = 0
-  add(packet, summary) {
+  constructor(offset) {
+    this.size = offset
+  }
+  add(entry) {
     const i = this.count % pageEntries
     if (!i) this.pages.push(Buffer.alloc(pageBytes))
-    const page = this.pages.at(-1)
-    const at = i * entryBytes
-    page.writeBigUInt64LE(BigInt(this.size), at)
-    packet.copy(page, at + 8, 14, 30)
-    page.writeUInt32LE(packet.length, at + 24)
-    page[at + 28] = summary.mode
-    page[at + 29] = summary.events ? 1 : 0
-    page[at + 30] = summary.signals
-    this.size += packet.length
+    entry.copy(this.pages.at(-1), i * entryBytes)
+    this.size += entry.readUInt32LE(24)
     this.count++
   }
   at(id) {
@@ -98,24 +101,6 @@ class Index {
       mode: page[at + 28],
       events: page[at + 29],
     }
-  }
-  overview() {
-    const frames = []
-    const step = Math.max(1, Math.ceil(this.count / 1200))
-    for (let i = 1; i <= this.count; i += step) {
-      const sample = this.at(i)
-      for (
-        let j = i;
-        !sample.events && j < Math.min(i + step, this.count + 1);
-        j++
-      )
-        sample.events =
-          this.pages[Math.floor((j - 1) / pageEntries)][
-            ((j - 1) % pageEntries) * entryBytes + 29
-          ]
-      frames.push(sample)
-    }
-    return frames
   }
   bookmarks() {
     const markers = []
@@ -133,42 +118,55 @@ class Index {
   }
 }
 
-function dictionary(packet, current) {
-  const api = recordingCatalog(current, packet.readUInt32LE(8))
+function dictionary(path, current) {
+  const packet = packetAt(path, 0)
+  const schema = packet.readUInt32LE(8)
+  const api =
+    readCatalog(dirname(path), schema) ??
+    (current && recordingCatalog(current, schema))
+  if (!api) throw new Error('Missing field catalog for schema ' + schema)
   const { codes, summary } = decode(packet, api)
   if (!codes) throw new Error('Missing recording dictionary')
-  return { game: summary.game, codes, api }
+  return { game: summary.game, codes, api, offset: packet.length }
+}
+
+function legacyMarkers(path) {
+  const markers = []
+  const lines = optionalFile(path + '.marks')?.toString('utf8') ?? ''
+  for (const line of lines.split('\n')) {
+    if (!line) continue
+    try {
+      const marker = JSON.parse(line)
+      if (typeof marker.name === 'string' && Number.isSafeInteger(marker.id))
+        markers.push(marker)
+    } catch {
+      /* Interrupted final marker. */
+    }
+  }
+  return markers
 }
 
 export class Recordings {
   files = new Map()
-  active = null
-  recent = null
-  error = ''
-  constructor({ directory, api, replayFile, reserveBytes = 5 * 1024 * MiB }) {
-    this.directory = directory
+  constructor({ directory, api, replayFile }) {
     this.api = api
-    this.reserveBytes = reserveBytes
     if (replayFile) {
-      const path = replayFile
-      const { game } = dictionary(packetAt(path, 0), api)
+      const { game } = dictionary(replayFile, api)
       this.files.set('replay', {
         id: 'replay',
-        path,
+        path: replayFile,
         game,
-        started: lstatSync(path).mtimeMs,
+        started: lstatSync(replayFile).mtimeMs,
       })
       return
     }
-    mkdirSync(directory, { recursive: true, mode: 0o700 })
     for (const file of readdirSync(directory, { withFileTypes: true })) {
       const match = namePattern.exec(file.name)
       if (!match || !file.isFile()) continue
       const id = file.name.slice(0, -4)
-      const path = join(directory, file.name)
       this.files.set(id, {
         id,
-        path,
+        path: join(directory, file.name),
         game: match[1],
         started: Number(match[2]),
         clip: match[3] === 'clip',
@@ -176,209 +174,61 @@ export class Recordings {
     }
   }
   list() {
-    return Array.from(this.files.values(), item => ({
-      ...this.describe(item),
-      clip: !!item.clip,
+    return Array.from(this.files.values(), ({ path, ...item }) => ({
+      ...item,
+      size: lstatSync(path).size,
     })).sort((a, b) => b.started - a.started)
-  }
-  describe(item = this.active?.item) {
-    if (!item) return null
-    const active = this.active?.item === item
-    return {
-      id: item.id,
-      game: item.game,
-      started: item.started,
-      active,
-      size: active
-        ? this.active.index.size
-        : (item.size ?? lstatSync(item.path).size),
-      count: active ? this.active.index.count : item.count,
-    }
-  }
-  checkSpace() {
-    const fs = statfsSync(this.directory)
-    if (fs.bavail * fs.bsize < this.reserveBytes + MAX_FRAME)
-      throw new Error('Free disk space is below the recording reserve')
-  }
-  fail(error) {
-    this.error = 'Recording stopped. ' + (error.code || error.message)
-    this.close()
-  }
-  start(packet, game, codes) {
-    this.close()
-    this.error = ''
-    try {
-      this.checkSpace()
-      const started = Date.now()
-      const id = game + '-' + started + '-' + randomUUID().slice(0, 8)
-      const path = join(this.directory, id + '.tmw')
-      const item = { id, path, game, started }
-      const index = new Index()
-      const fd = openSync(path, 'wx', 0o600)
-      this.active = {
-        item,
-        api: this.api,
-        fd,
-        index,
-        codes,
-        markers: [],
-        nextSpaceCheck: 32 * MiB,
-      }
-      writeAll(fd, packet)
-      index.size = packet.length
-      this.files.set(id, item)
-    } catch (e) {
-      this.fail(e)
-    }
-  }
-  append(packet, summary) {
-    const a = this.active
-    if (!a) return
-    try {
-      if (a.index.size >= a.nextSpaceCheck) {
-        this.checkSpace()
-        a.nextSpaceCheck = a.index.size + 32 * MiB
-      }
-      writeAll(a.fd, packet)
-      a.index.add(packet, summary)
-      if (a.index.count % pageEntries === 0) {
-        a.indexFd ??= openSync(a.item.path + '.idx', 'wx', 0o600)
-        writeAll(a.indexFd, a.index.pages.at(-1))
-      }
-    } catch (e) {
-      this.fail(e)
-    }
-  }
-  // Only navigation markers are retained from the separate HTTP stream.
-  // Arrival order does not establish the game's exact event frame.
-  mark(event) {
-    const a = this.active
-    if (
-      !a ||
-      !hookTypes.includes(event.type) ||
-      event.source?.game !== a.item.game
-    )
-      return
-    const marker = { name: event.type, id: Math.max(1, a.index.count) }
-    try {
-      a.markerFd ??= openSync(a.item.path + '.marks', 'wx', 0o600)
-      writeAll(a.markerFd, Buffer.from(JSON.stringify(marker) + '\n'))
-      a.markers.push(marker)
-    } catch (e) {
-      this.error = 'Could not save webhook markers. ' + (e.code || e.message)
-    }
-  }
-  close() {
-    const a = this.active
-    if (!a) return
-    this.active = null
-    const { item, index } = a
-    try {
-      // A short disk write must never be advertised as a complete packet.
-      if (fstatSync(a.fd).size > index.size) ftruncateSync(a.fd, index.size)
-      const tail = index.count % pageEntries
-      if (tail) {
-        a.indexFd ??= openSync(item.path + '.idx', 'wx', 0o600)
-        writeAll(a.indexFd, index.pages.at(-1).subarray(0, tail * entryBytes))
-      }
-    } catch (e) {
-      this.error = 'Recording finalization failed. ' + (e.code || e.message)
-    }
-    for (const fd of [a.fd, a.indexFd, a.markerFd]) {
-      if (fd !== undefined)
-        try {
-          closeSync(fd)
-        } catch (e) {
-          this.error = 'Recording close failed. ' + e.code
-        }
-    }
-    item.size = index.size
-    item.count = index.count
-    this.recent = a
   }
   async open(id) {
     const item = this.files.get(id)
     if (!item) return null
-    if (this.active?.item === item) return this.active
-    if (this.recent?.item === item) return this.recent
-    if (!this.loading) {
-      this.loading = this.load(item)
-        .then(result => (this.recent = result))
-        .finally(() => (this.loading = null))
-    }
-    const result = await this.loading
-    if (result.item !== item) return this.open(id)
-    return result
-  }
-  async load(item) {
-    const packet = packetAt(item.path, 0)
-    const { game, codes, api } = dictionary(packet, this.api)
+    const { game, codes, api, offset } = dictionary(item.path, this.api)
     if (game !== item.game) throw new Error('Recording game mismatch')
-    const index = new Index()
-    index.size = packet.length
+    const metadata = JSON.parse(optionalFile(item.path + '.json') ?? 'null')
+    const index = new Index(offset)
     const bytes = lstatSync(item.path).size
-    const markers = []
-    if (item.id !== 'replay') {
-      try {
-        for (const line of readFileSync(item.path + '.marks', 'utf8').split(
-          '\n'
-        )) {
-          if (!line) continue
-          try {
-            const marker = JSON.parse(line)
-            if (
-              hookTypes.includes(marker.name) &&
-              Number.isSafeInteger(marker.id)
-            )
-              markers.push({ id: marker.id, name: marker.name })
-          } catch {
-            /* Interrupted final marker. */
-          }
-        }
-      } catch (e) {
-        if (e.code !== 'ENOENT') throw e
-      }
-      try {
-        const data = readFileSync(item.path + '.idx')
-        if (data.length && data.length % entryBytes === 0) {
-          for (let i = 0; i < data.length; i += pageBytes)
-            index.pages.push(data.subarray(i, i + pageBytes))
-          index.count = data.length / entryBytes
-          const last = index.at(index.count)
-          if (
-            index.at(1).offset === packet.length &&
-            last.offset + last.bytes === bytes
-          )
-            index.size = bytes
-          else {
-            index.count = 0
-            index.pages = []
-          }
-        }
-      } catch (e) {
-        if (e.code !== 'ENOENT') throw e
+    const data = optionalFile(item.path + '.idx')
+    // Trust only the contiguous prefix within the size we opened. A live
+    // writer may have appended more samples since the file was statted.
+    if (data) {
+      for (let at = 0; at + entryBytes <= data.length; at += entryBytes) {
+        const entry = data.subarray(at, at + entryBytes)
+        const n = entry.readUInt32LE(24)
+        if (
+          entry.readBigUInt64LE() !== BigInt(index.size) ||
+          n < 34 ||
+          n > MAX_FRAME ||
+          index.size + n > bytes
+        )
+          break
+        index.add(entry)
       }
     }
-    // Standalone files and interrupted sessions are indexed incrementally.
-    // Only a single protocol packet is decoded at a time.
+    // A missing or interrupted index can be rebuilt without writing to disk.
     if (index.size < bytes) {
       const reader = new Framer()
       for await (const chunk of createReadStream(item.path, {
         start: index.size,
+        end: bytes - 1,
         highWaterMark: 1024 * 1024,
       })) {
         reader.push(chunk, p => {
           const { summary, codes: again } = decode(p, api, codes)
           if (again || summary.game !== game)
             throw new Error('Invalid recording')
-          index.add(p, summary)
+          index.add(indexEntry(p, summary, index.size))
         })
       }
-      if (reader.filled && !index.count) throw new Error('Incomplete recording')
     }
-    item.size = index.size
-    item.count = index.count
-    return { item, index, codes, api, markers, partial: index.size !== bytes }
+    return {
+      item,
+      index,
+      codes,
+      api,
+      metadata,
+      markers: legacyMarkers(item.path),
+      partial: index.size !== bytes || !!metadata?.error,
+    }
   }
   read(record, id) {
     const entry = record.index.at(id)

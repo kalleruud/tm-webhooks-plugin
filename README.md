@@ -89,15 +89,16 @@ From PowerShell on the gaming PC, build straight into Turbo's Plugins folder.
 For Next use `OpenplanetNext` in the path. Disable the regular copy, load
 **TM Webhooks (Development)** in Developer mode and choose **TM Webhooks
 diagnostics → Start capture**. The plugin sends raw frames to the LAN receiver
-at `10.0.1.2:8765`. The receiver saves every complete frame on Svetlana.
+at `10.0.1.2:8765`. Keep capture running through name registration, then choose
+**Stop capture**. The [recorder on Svetlana](docs/diagnostics.md#receiver-on-svetlana)
+writes each complete packet to disk. To save normal webhooks too, set the
+development plugin's endpoint to `http://10.0.1.2:8766/webhook` with an empty
+token. Each delivery gets its own file, including retries.
+
 Agents can [read the recordings directly](docs/diagnostics.md#read-a-recording-directly)
-without a browser or a running receiver. The current [race inspector](http://10.0.1.2:8766/)
-also lists saved sessions under **Recording**.
-Keep capture running through name registration. The inspector can jump to
-[local results, visible initials and ghost sources](docs/diagnostics.md#test-initials-and-ghosts).
-See [recording and storage](docs/diagnostics.md#record-and-review-a-full-race)
-for retention and disk usage. The production package and normal webhook
-contract are unchanged.
+after the receiver stops. See [recording and storage](docs/diagnostics.md#record-and-review-a-full-race)
+for file formats, retention and disk usage. The production package and normal
+webhook contract are unchanged.
 
 ## Build
 

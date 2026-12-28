@@ -5,6 +5,10 @@ import { request } from 'node:http'
 import { connect } from 'node:net'
 import {
   appendFileSync,
+  mkdirSync,
+  readdirSync,
+  truncateSync,
+  writeFileSync,
   readFileSync,
   mkdtempSync,
   rmSync,
@@ -17,6 +21,7 @@ import { tmpdir } from 'node:os'
 import { catalog, recordingCatalog } from '../dev/catalog.mjs'
 import { generate } from '../dev/generate.mjs'
 import { Framer, decode, MAX_FRAME } from '../dev/receiver/protocol.mjs'
+import { Recorder } from '../dev/receiver/recorder.mjs'
 import { Recordings } from '../dev/receiver/recordings.mjs'
 import { isLanClient, lanHost, listen } from '../dev/receiver/server.mjs'
 
@@ -257,37 +262,32 @@ for (const game of ['turbo', 'next']) {
       const dir = mkdtempSync(join(tmpdir(), 'tmw-timing-'))
       const service = await listen({
         api,
-        inventory,
-        page: 'test',
         recordingDirectory: dir,
         reserveBytes: 0,
         httpPort: 0,
         tcpPort: 0,
       })
       const socket = connect(service.tcpPort, service.host)
-      const url = 'http://127.0.0.1:' + service.httpPort
-      const get = async path => (await fetch(url + path)).json()
       try {
         await once(socket, 'connect')
         await transmit(socket, [header, packet])
-        const live = await get('/status')
-        const base = '/recordings/' + live.recording.id
-        const saved = await get(base + '/frame/1')
+        const archive = new Recordings({ directory: dir })
+        const session = await archive.open(archive.list()[0].id)
+        const stored = archive.read(session, 1)
+        const saved = decode(stored, session.api, session.codes, true)
         assert.equal(saved.summary.frame, '41')
         assert.equal(saved.summary.events, 1)
-        for (const view of [live, saved]) {
-          assert.deepEqual(
-            view.events.map(e => [
-              e.phase,
-              e.frame,
-              e.now,
-              e.path,
-              e.code,
-              e.label,
-            ]),
-            [['BeforeScripts', '40', '811', path + '[2]', '704', label]]
-          )
-        }
+        assert.deepEqual(
+          saved.events.map(e => [
+            e.phase,
+            e.frame,
+            e.now,
+            e.path,
+            e.code,
+            e.label,
+          ]),
+          [['BeforeScripts', '40', '811', path + '[2]', '704', label]]
+        )
         assert.deepEqual(
           saved.rows
             .filter(r => r.status === 'empty')
@@ -302,13 +302,10 @@ for (const game of ['turbo', 'next']) {
           ]
         )
         assert.equal(packet.readInt32LE(saved.rows[0].offset), 704)
-        assert.deepEqual((await get(base)).markers, [
+        assert.deepEqual(session.index.bookmarks(), [
           { name: 'Race event', id: 1 },
         ])
-        assert.deepEqual(
-          Buffer.from(await (await fetch(url + base + '/raw/1')).arrayBuffer()),
-          packet
-        )
+        assert.deepEqual(stored, packet)
       } finally {
         socket.destroy()
         service.close()
@@ -394,10 +391,9 @@ for (const game of ['turbo', 'next']) {
       assert.equal(events[0].label, 'EntrySubmit')
       const directory = mkdtempSync(join(tmpdir(), 'tmw-results-'))
       const options = { directory, api, reserveBytes: 0 }
-      const archive = new Recordings(options)
+      const archive = new Recorder(options)
       try {
-        archive.start(header, game, codes)
-        const { id } = archive.active.item
+        const id = archive.start(header, decode(header, api).summary)
         for (const packet of [missing, results, results, missing, results])
           archive.append(packet, decode(packet, api, codes).summary)
         archive.close()
@@ -499,6 +495,18 @@ for (const game of ['turbo', 'next']) {
   )
 }
 
+test('offline event lists retain repeated observations beyond the former display limit', () => {
+  for (const game of ['turbo', 'next']) {
+    const { header, packet, label } = fixture(game)
+    const { codes } = decode(header, api)
+    const repeated = frame(game, 2, ...Array(60).fill(packet.subarray(34)))
+    const { events, summary } = decode(repeated, api, codes, true)
+    assert.equal(summary.events, 120)
+    assert.equal(events.length, 120)
+    assert.ok(events.every(e => e.label === label))
+  }
+})
+
 test('reject malformed messages, incompatible inventories and partial data', () => {
   const p = fixture('turbo').packet
   const f = new Framer()
@@ -562,161 +570,6 @@ test('development sender targets the LAN receiver and its subnet is recognized',
   }
 })
 
-test('one additional sender can submit frames and webhooks without inspector access', async () => {
-  const sender = '127.0.0.2'
-  const other = '127.0.0.3'
-  const options = { tcpPort: 0, httpPort: 0, api, page: 'test', inventory }
-  await assert.rejects(
-    listen({ ...options, sender: '127.0.0.0/8' }),
-    /single IPv4/
-  )
-  const svc = await listen({ ...options, sender })
-  const url = 'http://' + svc.host + ':' + svc.httpPort
-  const status = async () => (await fetch(url + '/status')).json()
-  function send(localAddress, path, body, headers = {}) {
-    return new Promise((resolve, reject) => {
-      const req = request(
-        url + path,
-        { localAddress, method: body ? 'POST' : 'GET', headers },
-        res => {
-          res.resume()
-          res.once('end', () => resolve(res.statusCode))
-        }
-      )
-      req.on('error', reject)
-      req.end(body)
-    })
-  }
-  const open = localAddress =>
-    connect({ host: svc.host, port: svc.tcpPort, localAddress })
-  try {
-    const blocked = open(other)
-    await once(blocked, 'close')
-    const socket = open(sender)
-    try {
-      await once(socket, 'connect')
-      const { header } = fixture('turbo')
-      const ack = once(socket, 'data')
-      socket.write(header)
-      assert.deepEqual((await ack)[0], header.subarray(0, 4))
-      assert.equal((await status()).game, 'turbo')
-    } finally {
-      socket.destroy()
-    }
-    for (const path of [
-      '/',
-      '/status',
-      '/inventory',
-      '/capture',
-      '/webhook/1',
-      '/frame/1',
-      '/raw/1',
-    ])
-      assert.equal(await send(sender, path), 403)
-    assert.equal(await send(sender, '/other', '{}'), 403)
-    assert.equal(await send(other, '/webhook', '{}'), 403)
-    for (const file of ['events', 'events.next']) {
-      const raw = JSON.stringify(
-        JSON.parse(read('tests/fixtures/' + file + '.json'))[0],
-        null,
-        2
-      )
-      assert.equal(
-        await send(sender, '/webhook', raw, { Host: 'outside.invalid' }),
-        403
-      )
-      assert.match((await status()).lastWebhookError, /host or port/)
-      assert.equal(
-        await send(sender, '/webhook', raw, {
-          Origin: 'https://outside.invalid',
-        }),
-        403
-      )
-      assert.match((await status()).lastWebhookError, /origin/)
-      assert.equal(await send(sender, '/webhook', raw), 204)
-      const live = await status()
-      assert.equal(live.lastWebhookError, '')
-      assert.equal(
-        await (await fetch(url + '/webhook/' + live.webhooks[0].id)).text(),
-        raw
-      )
-    }
-    assert.equal((await status()).webhooks.length, 2)
-  } finally {
-    svc.close()
-  }
-})
-
-test('loopback receiver acknowledges only complete frames and supports replay and normal hooks', async () => {
-  const setup = { tcpPort: 0, httpPort: 0, api, page: 'test', inventory }
-  const svc = await listen(setup)
-  const url = 'http://127.0.0.1:' + svc.httpPort
-  const socket = connect(svc.tcpPort, '127.0.0.1')
-  const { header, packet } = fixture('next')
-  const stream = Buffer.concat([header, packet, packet])
-  try {
-    await once(socket, 'connect')
-    const received = []
-    const ack = new Promise(resolve =>
-      socket.on('data', b => {
-        received.push(b)
-        if (Buffer.concat(received).length === 12)
-          resolve(Buffer.concat(received))
-      })
-    )
-    socket.write(stream.subarray(0, 7))
-    socket.write(stream.subarray(7))
-    assert.deepEqual(
-      await ack,
-      Buffer.concat([header, packet, packet].map(p => p.subarray(0, 4)))
-    )
-    const status = await (await fetch(url + '/status')).json()
-    assert.equal(status.events.length, 4)
-    assert.equal(status.frames.length, 2)
-    assert.equal(
-      (
-        await fetch(url + '/status', {
-          headers: { Origin: 'http://outside.invalid' },
-        })
-      ).status,
-      403
-    )
-    assert.deepEqual(
-      Buffer.from(await (await fetch(url + '/capture')).arrayBuffer()),
-      stream
-    )
-    const replay = await listen({ ...setup, replay: stream })
-    try {
-      const snapshot = await (
-        await fetch('http://127.0.0.1:' + replay.httpPort + '/status')
-      ).json()
-      assert.deepEqual(snapshot.frames, status.frames)
-    } finally {
-      replay.close()
-    }
-    for (const file of ['events', 'events.next']) {
-      for (const hook of JSON.parse(read('tests/fixtures/' + file + '.json'))) {
-        assert.equal(
-          (
-            await fetch(url + '/webhook', {
-              method: 'POST',
-              body: JSON.stringify(hook),
-            })
-          ).status,
-          204
-        )
-      }
-    }
-    assert.equal(
-      (await (await fetch(url + '/status')).json()).webhooks.length,
-      12
-    )
-  } finally {
-    socket.destroy()
-    svc.close()
-  }
-})
-
 async function transmit(socket, packets) {
   const bytes = Buffer.concat(packets.map(p => p.subarray(0, 4)))
   const ack = new Promise((resolve, reject) => {
@@ -736,177 +589,321 @@ async function transmit(socket, packets) {
   await ack
 }
 
+async function receiver(t, options = {}) {
+  const directory = mkdtempSync(join(tmpdir(), 'tmw-recorder-'))
+  const errors = []
+  const service = await listen({
+    api,
+    recordingDirectory: directory,
+    reserveBytes: 0,
+    tcpPort: 0,
+    httpPort: 0,
+    reportError: (...args) => errors.push(args.join(' ')),
+    ...options,
+  })
+  t.after(() => {
+    service.close()
+    rmSync(directory, { recursive: true, force: true })
+  })
+  const open = localAddress =>
+    connect({ host: service.host, port: service.tcpPort, localAddress })
+  function send(path, body, { localAddress, headers } = {}) {
+    return new Promise((resolve, reject) => {
+      const req = request(
+        {
+          host: service.host,
+          port: service.httpPort,
+          path,
+          localAddress,
+          headers,
+          method: body === undefined ? 'GET' : 'POST',
+          agent: false,
+        },
+        res => {
+          res.resume()
+          res.once('end', () => resolve(res.statusCode))
+        }
+      )
+      req.on('error', reject)
+      req.end(body)
+    })
+  }
+  const receipts = () =>
+    readFileSync(join(directory, 'receipts.jsonl'), 'utf8')
+      .trim()
+      .split('\n')
+      .map(line => JSON.parse(line))
+  return { directory, service, open, send, receipts, errors }
+}
+
+test('receiver allows only submissions from the LAN and the extra sender', async t => {
+  const sender = '127.0.0.2',
+    other = '127.0.0.3'
+  await assert.rejects(listen({ sender: '127.0.0.0/8' }), /single IPv4/)
+  const { open, send, receipts, directory } = await receiver(t, { sender })
+  await once(open(other), 'close')
+  const socket = open(sender)
+  await once(socket, 'connect')
+  const { header, packet } = fixture('turbo')
+  await transmit(socket, [header, packet])
+  await once(open(sender), 'close')
+  for (const path of [
+    '/',
+    '/status',
+    '/inventory',
+    '/recordings',
+    '/capture',
+    '/webhook/1',
+    '/frame/1',
+    '/raw/1',
+    '/recordings/test/raw/1',
+  ]) {
+    assert.equal(await send(path), 404)
+    assert.equal(await send(path, undefined, { localAddress: sender }), 404)
+  }
+  assert.equal(await send('/webhook'), 405)
+  const body = JSON.stringify({ type: 'finish', source: { game: 'turbo' } })
+  assert.equal(await send('/other', body), 404)
+  assert.equal(await send('/webhook', body, { localAddress: other }), 403)
+  for (const headers of [
+    { Host: 'outside.invalid' },
+    { Origin: 'https://outside.invalid' },
+  ])
+    assert.equal(
+      await send('/webhook', body, { headers, localAddress: sender }),
+      403
+    )
+  assert.equal(await send('/webhook', '{'), 400)
+  assert.equal(await send('/webhook', '{}'), 400)
+  assert.equal(await send('/webhook', Buffer.alloc(256 * 1024 + 1)), 413)
+  assert.equal(await send('/webhook', body), 204) // A different approved sender.
+  assert.equal(await send('/webhook', body, { localAddress: sender }), 204)
+  const [unrelated, related] = receipts()
+  assert.equal(receipts().length, 2)
+  assert.equal(unrelated.recordingId, undefined)
+  assert.equal(related.recordingId, new Recordings({ directory }).list()[0].id)
+  assert.equal(related.sample, 1)
+  socket.destroy()
+})
+
 for (const game of ['turbo', 'next']) {
   test(
     game +
-      ' records beyond the live buffer and reopens exact samples after restart',
-    async () => {
-      const dir = mkdtempSync(join(tmpdir(), 'tm-webhooks-record-'))
-      const settings = {
-        api,
-        inventory,
-        page: 'test',
-        recordingDirectory: dir,
-        reserveBytes: 0,
-        httpPort: 0,
-        tcpPort: 0,
-      }
+      ' writes exact packets and indexed samples across disconnects and partial writes',
+    async t => {
+      const { directory, open, errors, service } = await receiver(t)
       const { header, packet } = fixture(
         game,
         'x'.repeat(game === 'turbo' ? 32768 : 0)
       )
-      let svc = await listen(settings)
-      const url = () => 'http://127.0.0.1:' + svc.httpPort
-      const get = async path => {
-        const response = await fetch(url() + path)
-        assert.equal(response.status, 200, path)
-        return response.json()
-      }
-      const socket = connect(svc.tcpPort, svc.host)
       const count = 1250
       const sample = n => {
         const p = Buffer.from(packet)
         p.writeBigUInt64LE(BigInt(n + 9000), 14)
         p.writeBigUInt64LE(BigInt(n * 16), 22)
+        p.writeUInt32LE(3 + Math.floor(n / 100), 30)
         return p
       }
-      try {
-        await once(socket, 'connect')
-        await transmit(socket, [header, sample(1)])
-        const hook = JSON.parse(
-          read(
-            'tests/fixtures/' +
-              (game === 'turbo' ? 'events' : 'events.next') +
-              '.json'
+      const socket = open()
+      await once(socket, 'connect')
+      const ack = once(socket, 'data')
+      socket.write(header.subarray(0, 7))
+      socket.write(header.subarray(7))
+      assert.deepEqual((await ack)[0], header.subarray(0, 4))
+      for (let i = 1; i <= count; i += 100) {
+        await transmit(
+          socket,
+          Array.from({ length: Math.min(100, count - i + 1) }, (_, j) =>
+            sample(i + j)
           )
-        )[0]
-        const post = await fetch(url() + '/webhook', {
-          method: 'POST',
-          body: JSON.stringify(hook),
-        })
-        assert.equal(post.status, 204)
-        const status = await get('/status')
-        assert.equal(status.recordingError, '')
-        assert.equal(status.recording.count, 1)
-        const key = status.recording.id
-        const path = '/recordings/' + key
-        const file = join(dir, key + '.tmw')
-        assert.equal((await get(path)).active, true)
-        assert.deepEqual((await get(path)).markers, [{ name: 'start', id: 1 }])
-        for (let i = 2; i <= count; i += 100) {
-          await transmit(
-            socket,
-            Array.from({ length: Math.min(100, count - i + 1) }, (_, j) =>
-              sample(i + j)
-            )
-          )
-        }
-        const latest = await get('/status')
-        assert.equal(latest.frames.length, 600)
-        assert.equal(latest.recording.count, count)
-        assert.equal(
-          latest.recording.size,
-          header.length + count * packet.length
         )
-        if (game === 'turbo')
-          assert.ok(latest.recording.size > 36 * 1024 * 1024)
-        assert.equal((await get(path + '/frame/1')).summary.frame, '9001')
-        const full = await fetch(url() + '/capture')
-        assert.equal(
-          Number(full.headers.get('content-length')),
-          latest.recording.size
-        )
-        await full.body.cancel()
-        socket.end(packet.subarray(0, 19))
-        await once(socket, 'close')
-        assert.equal(statSync(file).size, latest.recording.size)
-        assert.equal(statSync(file).mode & 0o077, 0)
-        assert.match((await get('/status')).lastError, /partial frame/)
-        const downloaded = await fetch(url() + path + '/capture')
-        assert.equal(
-          Number(downloaded.headers.get('content-length')),
-          latest.recording.size
-        )
-        const framer = new Framer()
-        let seen = 0
-        for await (const bytes of downloaded.body)
-          framer.push(Buffer.from(bytes), payload => {
-            assert.ok(payload.equals(seen ? sample(seen) : header))
-            seen++
-          })
-        assert.equal(seen, count + 1)
-        assert.equal(framer.filled, 0)
-        const other = connect(svc.tcpPort, svc.host)
-        await once(other, 'connect')
-        await transmit(other, [header, packet])
-        assert.notEqual((await get('/status')).recording.id, key)
-        other.end()
-        await once(other, 'close')
-        assert.equal((await get('/recordings')).length, 2)
-        svc.close()
-        svc = await listen(settings)
-        const archive = await get(path)
-        assert.equal(archive.count, count)
-        assert.equal(archive.active, false)
-        assert.equal(archive.last.frame, String(9000 + count))
-        assert.equal(archive.first.frame, '9001')
-        assert.equal(archive.markers[0].name, 'start')
-        for (const i of [1, 601, 1024, 1025, count]) {
-          const raw = Buffer.from(
-            await (await fetch(url() + path + '/raw/' + i)).arrayBuffer()
-          )
-          assert.ok(raw.equals(sample(i)))
-        }
-        assert.equal((await fetch(url() + path + '/frame/0')).status, 404)
-        assert.equal(
-          (await fetch(url() + '/recordings/unknown/capture')).status,
-          404
-        )
-        svc.close()
-        appendFileSync(file, packet.subarray(0, 7))
-        svc = await listen({ ...settings, replayFile: file })
-        assert.equal((await get('/status')).replay, 'replay')
-        const replay = await get('/recordings/replay')
-        assert.equal(replay.count, count)
-        assert.ok(replay.partial)
-        assert.equal(
-          (await get('/recordings/replay/frame/' + count)).summary.frame,
-          String(9000 + count)
-        )
-      } finally {
-        socket.destroy()
-        svc.close()
-        rmSync(dir, { recursive: true, force: true })
       }
+      const reader = new Recordings({ directory })
+      const [{ id, size }] = reader.list()
+      const file = join(directory, id + '.tmw')
+      assert.equal(size, header.length + packet.length * count)
+      assert.equal(statSync(file + '.idx').size, 32 * count)
+      assert.equal((await reader.open(id)).metadata.stopped, null)
+      const closed = once(socket, 'close')
+      socket.end(packet.subarray(0, 19))
+      await closed
+
+      const other = open()
+      await once(other, 'connect')
+      await transmit(other, [header, packet])
+      service.close()
+      const offline = new Recordings({ directory })
+      assert.equal(offline.list().length, 2)
+      assert.equal(readdirSync(join(directory, 'catalogs')).length, 1)
+      const session = await offline.open(id)
+      assert.equal(session.index.count, count)
+      assert.equal(session.index.at(1).frame, '9001')
+      assert.equal(session.index.at(count).frame, String(count + 9000))
+      assert.equal(offline.read(session, 0), null)
+      assert.equal(session.partial, true)
+      assert.match(errors.join(' '), /partial frame/)
+      const m = session.metadata
+      assert.equal(m.game, game)
+      assert.equal(m.schema, api.schema)
+      assert.equal(m.samples, count)
+      assert.equal(m.droppedAtStart, 3)
+      assert.equal(m.dropped, 15)
+      assert.equal(m.bytes, size)
+      assert.ok(m.stopped >= m.started)
+      assert.match(m.error, /partial frame/)
+      const next = await offline.open(offline.list().find(r => r.id !== id).id)
+      assert.equal(next.partial, false)
+      assert.equal(next.metadata.error, null)
+      assert.equal(next.metadata.samples, 1)
+      for (const path of [
+        file,
+        file + '.idx',
+        file + '.json',
+        join(directory, 'catalogs', api.schema + '.json'),
+      ])
+        assert.equal(statSync(path).mode & 0o077, 0)
+      const entire = readFileSync(file)
+      assert.deepEqual(entire.subarray(0, header.length), header)
+      for (let i = 1; i <= count; i++) {
+        const start = header.length + (i - 1) * packet.length
+        assert.ok(
+          entire.subarray(start, start + packet.length).equals(sample(i))
+        )
+      }
+      for (const i of [1, 601, 1024, 1025, count])
+        assert.deepEqual(offline.read(session, i), sample(i))
+
+      // Rebuild from a short index and a torn .tmw without editing either file.
+      truncateSync(file + '.idx', 32 * 1024 + 7)
+      appendFileSync(file, packet.subarray(0, 7))
+      const replay = new Recordings({ replayFile: file })
+      const reopened = await replay.open('replay')
+      assert.equal(reopened.index.count, count)
+      assert.equal(reopened.partial, true)
+      assert.deepEqual(replay.read(reopened, count), sample(count))
+      assert.equal(statSync(file).size, size + 7)
+      assert.equal(statSync(file + '.idx').size, 32 * 1024 + 7)
+      const catalogPath = join(directory, 'catalogs', api.schema + '.json')
+      const stored = JSON.parse(readFileSync(catalogPath))
+      stored.classes[0].members[0].name = 'unexpected'
+      writeFileSync(catalogPath, JSON.stringify(stored))
+      await assert.rejects(offline.open(id), /catalog mismatch/)
+    }
+  )
+
+  test(
+    game +
+      ' persists every webhook delivery byte for byte, even without a matching stream',
+    async t => {
+      const { directory, open, send, receipts } = await receiver(t)
+      const events = JSON.parse(
+        read(
+          'tests/fixtures/' +
+            (game === 'turbo' ? 'events' : 'events.next') +
+            '.json'
+        )
+      )
+      const bytes = Buffer.from(
+        '  ' + JSON.stringify({ ...events[0], note: 'Å🚗' }, null, 2) + '\r\n'
+      )
+      const post = body =>
+        send('/webhook', body, {
+          headers: { Authorization: 'Bearer unrecorded-test-token' },
+        })
+      assert.equal(await post(bytes), 204)
+      const { header, packet } = fixture(game)
+      const socket = open()
+      await once(socket, 'connect')
+      await transmit(socket, [header])
+      assert.equal(await post(bytes), 204)
+      await transmit(socket, [packet, packet])
+      const [{ id }] = new Recordings({ directory }).list()
+      for (const hook of events)
+        assert.equal(await post(JSON.stringify(hook)), 204)
+      const other = game === 'turbo' ? 'next' : 'turbo'
+      assert.equal(
+        await post(JSON.stringify({ type: 'start', source: { game: other } })),
+        204
+      )
+      const duplicates = await Promise.all(
+        Array.from({ length: 42 }, () => post(bytes))
+      )
+      assert.ok(duplicates.every(status => status === 204))
+      const closed = once(socket, 'close')
+      socket.end()
+      await closed
+      appendFileSync(join(directory, 'receipts.jsonl'), '{"file":"torn')
+      assert.equal(await post(bytes), 204)
+      const rows = receipts()
+      assert.equal(rows.length, 46 + events.length)
+      assert.equal(new Set(rows.map(r => r.file)).size, rows.length)
+      assert.equal(rows[0].recordingId, undefined)
+      assert.equal(rows[1].recordingId, id)
+      assert.equal(rows[1].sample, undefined)
+      assert.equal(rows[events.length + 2].recordingId, undefined)
+      assert.equal(rows.at(-1).recordingId, undefined)
+      assert.equal(statSync(join(directory, 'receipts.jsonl')).mode & 0o077, 0)
+      for (const [i, row] of rows.entries()) {
+        assert.match(row.file, /^hooks\/\d+-[a-f0-9-]+\.json$/)
+        assert.ok(Number.isSafeInteger(row.received))
+        const path = join(directory, row.file)
+        assert.equal(statSync(path).mode & 0o077, 0)
+        if (i < 2 || i > events.length + 2)
+          assert.deepEqual(readFileSync(path), bytes)
+        if (i >= 2 && i < rows.length - 1 && i !== events.length + 2) {
+          assert.equal(row.recordingId, id)
+          assert.equal(row.sample, 2)
+        }
+      }
+      assert.doesNotMatch(JSON.stringify(rows), /unrecorded-test-token/)
     }
   )
 }
 
-test('storage failures stay visible and do not stop the live feed', async () => {
-  const dir = mkdtempSync(join(tmpdir(), 'tm-webhooks-reserve-'))
-  const svc = await listen({
-    api,
-    inventory,
-    page: 'test',
-    recordingDirectory: dir,
+test('failed storage refuses acknowledgements and returns retryable webhook errors', async t => {
+  const { open, send, errors, directory } = await receiver(t, {
     reserveBytes: Infinity,
-    httpPort: 0,
-    tcpPort: 0,
   })
-  const socket = connect(svc.tcpPort, svc.host)
-  try {
-    await once(socket, 'connect')
-    const { header, packet } = fixture('turbo')
-    await transmit(socket, [header, packet])
-    const status = await (
-      await fetch('http://127.0.0.1:' + svc.httpPort + '/status')
-    ).json()
-    assert.equal(status.recording, null)
-    assert.match(status.recordingError, /reserve/)
-    assert.equal(status.frames.length, 1)
-  } finally {
-    socket.destroy()
-    svc.close()
-    rmSync(dir, { recursive: true, force: true })
-  }
+  const socket = open()
+  await once(socket, 'connect')
+  const bytes = []
+  socket.on('data', buf => bytes.push(buf))
+  const closed = once(socket, 'close')
+  socket.write(fixture('turbo').header)
+  await closed
+  assert.equal(bytes.length, 0)
+  assert.equal(await send('/webhook', '{"type":"start"}'), 503)
+  assert.equal(new Recordings({ directory }).list().length, 0)
+  assert.deepEqual(readdirSync(join(directory, 'hooks')), [])
+  assert.match(errors.join(' '), /reserve/)
+})
+
+test('failed receipt writes do not acknowledge the body or end the game stream', async t => {
+  const { open, send, errors, directory } = await receiver(t)
+  const socket = open()
+  await once(socket, 'connect')
+  const { header, packet } = fixture('next')
+  await transmit(socket, [header])
+  mkdirSync(join(directory, 'receipts.jsonl'))
+  assert.equal(await send('/webhook', '{"type":"start"}'), 503)
+  assert.match(errors.join(' '), /Webhook recording failed/)
+  assert.deepEqual(readdirSync(join(directory, 'hooks')), [])
+  await transmit(socket, [packet])
+  socket.destroy()
+})
+
+test('standalone old captures recover exact packets and legacy markers without a schema snapshot', async t => {
+  const directory = mkdtempSync(join(tmpdir(), 'tmw-legacy-'))
+  t.after(() => rmSync(directory, { recursive: true, force: true }))
+  const id = 'turbo-1798485795800-clip'
+  const file = join(directory, id + '.tmw')
+  const { header, packet } = fixture('turbo')
+  writeFileSync(file, Buffer.concat([header, packet, packet.subarray(0, 19)]))
+  writeFileSync(file + '.marks', '{"name":"finish","id":1}\n{"name"')
+  const reader = new Recordings({ directory, api })
+  const session = await reader.open(id)
+  assert.equal(session.metadata, null)
+  assert.equal(session.partial, true)
+  assert.deepEqual(session.markers, [{ name: 'finish', id: 1 }])
+  assert.deepEqual(reader.read(session, 1), packet)
 })

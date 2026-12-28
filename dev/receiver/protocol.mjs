@@ -160,8 +160,8 @@ class Reader {
   }
 }
 
-// Only the viewer uses this string. Downloads return the untouched packets,
-// retaining e.g. negative zero, NaN payloads, text bytes and duplicate samples.
+// This is a convenience for offline analysis. Use offset and length in the
+// original packet for exact bits, including NaN payloads and text bytes.
 function display(v) {
   if (Array.isArray(v)) return '[' + v.map(display).join(', ') + ']'
   if (typeof v === 'string') return JSON.stringify(v)
@@ -317,12 +317,12 @@ export function decode(buffer, api, labels = {}, includeValues = false) {
     )
       summary.signals |= signals['Short label']
     summary.fields++
-    if (event && events.length < 96 && v !== '') {
+    if (event && v !== '') {
       events.push({
         path,
         c: cls.c,
         name: field.name,
-        code: display(v).slice(0, 256),
+        code: display(v),
         label,
         ...timing,
       })
