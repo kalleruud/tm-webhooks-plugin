@@ -26,6 +26,7 @@ namespace RaceProbe {
     }
 
     void ResetMap() {
+        ResetQueues();
         ScanMap();
         mapId = "";
         @finishedPlayground = null;
@@ -57,6 +58,7 @@ namespace RaceProbe {
         nextIdle = 0;
         dropped = 0;
         status = "Waiting for receiver";
+        StartQueueWatches();
     }
 
 #if TURBO
@@ -239,6 +241,7 @@ namespace RaceProbe {
         }
         moreMap = false;
         StartFrame(setup ? 1 : (results ? 4 : 2));
+        if (!setup) FlushQueues(app.CurrentPlayground);
         Read_CTrackMania(app, "GetApp()", 0);
         if (Send() && mapActive && !setup) {
             mapActive = moreMap;

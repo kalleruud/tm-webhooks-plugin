@@ -15,6 +15,7 @@ namespace RaceProbe {
     string status = "Off";
 
     void Close() {
+        ResetQueues();
         if (client !is null) client.Close();
         @client = null;
         @body = null;

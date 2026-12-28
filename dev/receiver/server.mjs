@@ -235,7 +235,7 @@ export async function listen({
         return json({
           summary: { ...summary, id },
           rows,
-          events: events.map(event => ({ ...event, id, frame: summary.frame })),
+          events: events.map(event => ({ ...event, id })),
         })
       }
       if (path === '/status') {
@@ -246,7 +246,6 @@ export async function listen({
             events.push({
               ...event,
               id: frame.summary.id,
-              frame: frame.summary.frame,
             })
             if (events.length === 150) break
           }

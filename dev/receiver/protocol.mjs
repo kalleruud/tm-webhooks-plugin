@@ -12,7 +12,18 @@ export const signals = {
   'Medal ghost': 16,
   'Validation ghost': 32,
   'Author ghost': 64,
+  'Race event': 128,
 }
+// A reserved field tag switches clocks for the following sections. Old
+// recordings have no switches and use the packet's Render clocks throughout.
+const phases = [
+  'Render',
+  'BeforeScripts',
+  'MainLoop',
+  'GameLoop',
+  'AfterScripts',
+  'SimulationStep',
+]
 const states = [
   'ok',
   'null',
@@ -202,13 +213,31 @@ export function decode(buffer, api, labels = {}, includeValues = false) {
   }
   if (mode === 0)
     check(b.pos === buffer.length, 'Unexpected values outside local play')
-  let path,
+  const render = { phase: phases[0], frame: summary.frame, now: summary.now }
+  let timing = render,
+    observation,
+    path,
     cls,
     active = false
   while (b.pos < buffer.length) {
     const id = b.short()
+    if (id === 0xffff) {
+      const phase = b.byte()
+      check(
+        (mode === 2 || mode === 4) && phase < phases.length,
+        'Invalid queue phase'
+      )
+      if (phase === 0) check(timing !== render, 'Unexpected Render marker')
+      timing = phase
+        ? { phase: phases[phase], frame: b.clock(), now: b.clock() }
+        : render
+      active = false
+      continue
+    }
     if (id === 0) {
       cls = source(b.short())
+      observation =
+        timing !== render || cls.read === 'Queue' ? timing : undefined
       const code = b.byte()
       check(states[code], 'Unknown object status')
       path = b.text()
@@ -217,9 +246,21 @@ export function decode(buffer, api, labels = {}, includeValues = false) {
       if (!active) {
         if (code === 3 || code === 6) summary.problems++
         if (includeValues)
-          rows.push({ path, c: cls.c, status: states[code], area: cls.area })
-      } else if (cls.read === 'Queue' && cls.fields.Type) summary.events++
-      else if (cls.c === 'CGameCtnGhost') {
+          rows.push({
+            path,
+            c: cls.c,
+            status: states[code],
+            area: cls.area,
+            ...observation,
+          })
+      } else if (cls.read === 'Queue' && cls.fields.Type) {
+        summary.events++
+        if (
+          timing !== render &&
+          ['CTmRaceRulesEvent', 'CSmArenaRulesEvent'].includes(cls.c)
+        )
+          summary.signals |= signals['Race event']
+      } else if (cls.c === 'CGameCtnGhost') {
         if (path.includes('.MedalGhosts['))
           summary.signals |= signals['Medal ghost']
         if (path.endsWith('.RaceValidateGhost'))
@@ -245,6 +286,7 @@ export function decode(buffer, api, labels = {}, includeValues = false) {
           type: field.type,
           status: states[code],
           area: cls.area,
+          ...observation,
         })
       continue
     }
@@ -282,6 +324,7 @@ export function decode(buffer, api, labels = {}, includeValues = false) {
         name: field.name,
         code: display(v).slice(0, 256),
         label,
+        ...timing,
       })
     }
     if (includeValues)
@@ -295,7 +338,9 @@ export function decode(buffer, api, labels = {}, includeValues = false) {
         label,
         offset: at,
         length: b.pos - at,
+        ...observation,
       })
   }
+  check(timing === render, 'Missing Render marker')
   return { summary, rows, events }
 }

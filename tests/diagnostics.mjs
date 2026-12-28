@@ -143,6 +143,21 @@ for (const game of ['turbo', 'next']) {
       readers,
       /\.PassOn\(|\.Discard\(|\.Login\b|\.KeyName\b|\.ChatText\b|\.CharPressed\b|\.GetName\(|MLFeed::|ViewingPlayerState/
     )
+    const queues = read('dev/probe/Queues.as')
+    const rules =
+      game === 'turbo' ? 'CTrackManiaRaceRules' : 'CSmArenaRulesMode'
+    assert.ok(
+      queues.includes('Queue_' + rules + '(rules, "GetApp().PlaygroundScript")')
+    )
+    assert.ok(readers.includes('Queue_' + rules + '(x, path, depth)'))
+    assert.doesNotMatch(
+      queues,
+      /\.PassOn\(|\.Discard\(|\bSend\(|Read_CTrackMania\(/
+    )
+    assert.match(
+      queues,
+      /app\.CurrentPlayground !is queuePlayground \|\| !Local\(app\)/
+    )
     const probe = read('dev/probe/Probe.as')
     assert.match(
       readers,
@@ -191,6 +206,116 @@ for (const game of ['turbo', 'next']) {
       assert.match(readers, /x\.Map_GetAuthorGhost\(GetApp\(\)\.RootMap\)/)
     }
   })
+  test(
+    game +
+      ' keeps a transient race event and the later empty queue reads in the same sample',
+    async () => {
+      const { header, label } = fixture(game)
+      const cls = api.classes.find(
+        r =>
+          r.g === game &&
+          r.c ===
+            (game === 'turbo' ? 'CTmRaceRulesEvent' : 'CSmArenaRulesEvent')
+      )
+      const type = cls.members.find(m => m.name === 'Type')
+      const path = 'GetApp().PlaygroundScript.PendingEvents'
+      const empty = [word(0), word(cls.id), byte(2), text(path)]
+      const at = (phase, time) => [
+        word(0xffff),
+        byte(phase),
+        number(40),
+        number(0),
+        number(time),
+        number(0),
+      ]
+      const packet = frame(
+        game,
+        2,
+        ...at(1, 811),
+        word(0),
+        word(cls.id),
+        byte(0),
+        text(path + '[2]'),
+        word(type.id),
+        number(704),
+        ...at(2, 812),
+        ...empty,
+        ...at(3, 813),
+        ...empty,
+        ...at(4, 814),
+        ...empty,
+        ...at(5, 815),
+        ...empty,
+        ...at(5, 825),
+        ...empty,
+        word(0xffff),
+        byte(0),
+        ...empty
+      )
+      packet.writeBigUInt64LE(41n, 14)
+      packet.writeBigUInt64LE(829n, 22)
+      const dir = mkdtempSync(join(tmpdir(), 'tmw-timing-'))
+      const service = await listen({
+        api,
+        inventory,
+        page: 'test',
+        recordingDirectory: dir,
+        reserveBytes: 0,
+        httpPort: 0,
+        tcpPort: 0,
+      })
+      const socket = connect(service.tcpPort, service.host)
+      const url = 'http://127.0.0.1:' + service.httpPort
+      const get = async path => (await fetch(url + path)).json()
+      try {
+        await once(socket, 'connect')
+        await transmit(socket, [header, packet])
+        const live = await get('/status')
+        const base = '/recordings/' + live.recording.id
+        const saved = await get(base + '/frame/1')
+        assert.equal(saved.summary.frame, '41')
+        assert.equal(saved.summary.events, 1)
+        for (const view of [live, saved]) {
+          assert.deepEqual(
+            view.events.map(e => [
+              e.phase,
+              e.frame,
+              e.now,
+              e.path,
+              e.code,
+              e.label,
+            ]),
+            [['BeforeScripts', '40', '811', path + '[2]', '704', label]]
+          )
+        }
+        assert.deepEqual(
+          saved.rows
+            .filter(r => r.status === 'empty')
+            .map(r => [r.phase, r.now]),
+          [
+            ['MainLoop', '812'],
+            ['GameLoop', '813'],
+            ['AfterScripts', '814'],
+            ['SimulationStep', '815'],
+            ['SimulationStep', '825'],
+            ['Render', '829'],
+          ]
+        )
+        assert.equal(packet.readInt32LE(saved.rows[0].offset), 704)
+        assert.deepEqual((await get(base)).markers, [
+          { name: 'Race event', id: 1 },
+        ])
+        assert.deepEqual(
+          Buffer.from(await (await fetch(url + base + '/raw/1')).arrayBuffer()),
+          packet
+        )
+      } finally {
+        socket.destroy()
+        service.close()
+        rmSync(dir, { recursive: true, force: true })
+      }
+    }
+  )
   test(
     game +
       ' records initials, submissions and ghost sources without rewriting values',
@@ -385,6 +510,16 @@ test('reject malformed messages, incompatible inventories and partial data', () 
   assert.throws(() => decode(frame('turbo', 0, byte(1)), api), /local play/)
   assert.throws(() => decode(frame('next', 2, word(0), word(0)), api), /class/)
   assert.throws(() => decode(frame('turbo', 2, word(0)), api), /Truncated/)
+  const phase = (...parts) =>
+    decode(frame('turbo', 2, word(0xffff), ...parts), api)
+  assert.throws(() => phase(byte(0)), /Unexpected Render/)
+  assert.throws(() => phase(byte(6)), /Invalid queue phase/)
+  assert.throws(() => phase(byte(1), Buffer.alloc(15)), /Truncated/)
+  assert.throws(() => phase(byte(1), Buffer.alloc(16)), /Missing Render/)
+  assert.throws(
+    () => decode(frame('next', 1, word(0xffff), byte(1)), api),
+    /Invalid queue phase/
+  )
 })
 
 test('production archives exclude the development build', () => {
@@ -395,7 +530,7 @@ test('production archives exclude the development build', () => {
     run(process.execPath, ['dev/build.mjs'])
     const dev = join(root, 'dist/dev/tm-webhooks-dev.op')
     const list = run('unzip', ['-Z1', dev]).toString().split('\n')
-    for (const f of ['Probe', 'Stream', 'next', 'turbo'])
+    for (const f of ['Probe', 'Queues', 'Stream', 'next', 'turbo'])
       assert.ok(list.includes('probe/' + f + '.as'))
     assert.doesNotMatch(
       run('unzip', ['-p', dev, 'info.toml']).toString(),

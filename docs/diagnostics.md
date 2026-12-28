@@ -38,6 +38,16 @@ Diagnostics connect automatically when you start capture. Leave the normal webho
 - For game-owned custom events, check the event's name and purpose first. Set **Verified race event name** to that exact name to include the corresponding extra argument fields during a local race. Clear both verification settings after testing. Unknown payloads, keyboard events, chat and account credentials stay out of diagnostics.
 - Use **Read map again** to repeat the chunked map scan. **Stop capture** ends the connection and closes the recording. A reconnect or game switch starts a separate recording.
 
+## Test event timing
+
+Use the matching receiver and development plugin for this test. The updated receiver can still read earlier recordings. The test starts automatically with local race capture on both games. It leaves the normal webhook path alone.
+
+1. In Turbo Arcade, start capture before the countdown. Cross a checkpoint, respawn once after it and finish. To exercise the score table, finish the remaining attempts and register a name. Stop capture after the results appear.
+2. In the saved recording, choose **Jump to sample → Race event** and open **Events**. This mark identifies the start of a run of samples with race rules events in the extra callbacks. The orange **Game event** indicator also covers UI events and ordinary render-time observations. The webhook markers use delivery time.
+3. Check the callback, frame and time beside each event. Select its frame number to inspect the fields and original bytes. In **Availability**, search for `PendingEvents` to see empty queues or read problems. An early `WayPoint` followed by an empty queue at the same path in `Render` is evidence that render-only capture missed an event. A callback with no recorded read gives no evidence about that queue.
+
+The probe checks race rules in `BeforeScripts`, `MainLoop`, `GameLoop`, `AfterScripts` and `SimulationStep`, in addition to `Render`. The script boundaries also check playground UI handlers and visible local result pages. Each reading carries the clocks from its own callback. Several physics steps can share a frame number. The same event can appear at multiple times or through multiple paths. The inspector preserves these observations separately. A game build can leave a callback unused or never expose a pending event.
+
 ## Test initials and ghosts
 
 1. Start capture before entering a local race. In Turbo Arcade, complete all attempts. Leave the initials visible for a moment, confirm three uppercase letters such as `OLE`, and stay on the results screen for a few seconds before stopping capture. No manual setup action or control ID is needed for this test.
@@ -70,7 +80,7 @@ Treat captures as private. They can contain player names, approved offline name 
 - **Waiting for receiver** — Check that the gaming PC is on `10.0.1.0/24` and can open the inspector. Run `Test-NetConnection 10.0.1.2 -Port 8765` in PowerShell to check the diagnostic connection. Stop any other active game capture before connecting.
 - **HTTP 403** — The Openplanet log identifies a rejected client address, Host or Origin. If the PC reaches the receiver through a private overlay network, its source IP can differ from its home LAN address. See the receiver option below. Keep using `http://10.0.1.2:8766/webhook`.
 - **Waiting for local play** — Check the reason shown in the diagnostics menu or the latest `[diagnostics]` log entry. Try a local Arcade or campaign race with a controlled player. Network sessions and ambiguous contexts are excluded. The offline screen action requires a visible game menu frame outside a playground.
-- **Missing fields** — Available classes, queues and screen controls vary by build and mode. Openplanet reads at render cadence. The game can consume an event between frames. A silent event list is a useful test result. If the plugin fails to load, check the Openplanet log for the first compiler error and confirm the three Next dependencies.
+- **Missing fields** — Available classes, queues and screen controls vary by build and mode. The game can consume an event between callbacks. A silent event list is a useful test result. Check the Openplanet log for `[diagnostics]` warnings about unavailable timing contexts or failed queue reads. If the plugin fails to load, check the first compiler error and confirm the three Next dependencies.
 - **Dropped frames** — A stalled connection can exhaust the 4 MiB sender budget. The probe drops entire unsent frames and reports the count. Try a smaller map. Normal webhook delivery uses a separate queue.
 - **Remove** — Stop capture, disable the development plugin and remove `tm-webhooks-dev.op` from each Plugins folder where you installed it. Restore your previous signature mode and re-enable the regular plugin.
 

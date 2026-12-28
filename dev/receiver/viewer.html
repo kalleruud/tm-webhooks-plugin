@@ -507,7 +507,9 @@
             >
           </div>
           <div class="legend">
-            <span>Frame size</span><span>Game event</span
+            <span>Frame size</span
+            ><span title="A native event was visible in a game queue"
+              >Game event</span
             ><span id="markKey" hidden>Jump point</span>
           </div>
         </div>
@@ -531,7 +533,7 @@
           <span id="elapsed"></span>
           <select
             id="marks"
-            aria-label="Jump to a result, name control, ghost or webhook"
+            aria-label="Jump to a race event, result, name control, ghost or webhook"
             hidden></select>
           <button id="refresh" hidden>Load latest frames</button>
         </div>
@@ -688,7 +690,7 @@
         $('marks').hidden = $('markKey').hidden = true
         document.querySelector('[data-tab="webhooks"]').hidden = !!saved
         $('retention').textContent = saved
-          ? 'Jump to the first sample of a result screen, entry or ghost. Webhook marks indicate arrival at the receiver.'
+          ? 'Jump to the first sample of a race event, result screen, entry or ghost. Webhook marks indicate arrival at the receiver.'
           : 'The live timeline shows up to 600 frames or 32 MiB. Choose a recording to review the full session.'
         selectTab('values')
         if (!saved) return
@@ -941,10 +943,10 @@
             ' and leave the authentication token empty.'
         } else if (tab === 'events') {
           items = live.events
-          head = ['Frame', 'Event source', 'Native value']
+          head = ['Callback and frame', 'Event source', 'Native value']
           hint = saved
-            ? 'No pending events in this frame.'
-            : 'No pending events observed in the buffer yet. Try a checkpoint or a respawn.'
+            ? 'No game events in this sample. Search Availability for PendingEvents to see which queues were empty.'
+            : 'No pending game events in the live buffer. Search Availability for PendingEvents to check which callbacks ran.'
         } else {
           items = (current?.rows || []).filter(
             r =>
@@ -978,6 +980,8 @@
               r.code,
               r.status,
               r.frame,
+              r.phase,
+              r.now,
             ]
               .join(' ')
               .toLowerCase()
@@ -1031,15 +1035,22 @@
             }
             c.append(btn)
           } else if (tab === 'events') {
-            const btn = node('button', r.frame)
-            btn.title = 'Inspect frame'
-            btn.onclick = () => choose(r.id, true, r.path)
-            a.append(btn)
+            const btn = node('button', 'Frame ' + r.frame)
+            btn.title = 'Inspect the original readings for this callback'
+            btn.onclick = () => choose(r.id, true, r.phase + ' ' + r.path)
+            a.append(r.phase, node('small', r.now + ' ms'), btn)
             b.append(r.c + '.' + r.name, node('small', r.path))
             c.append(r.code)
             if (r.label) c.append(node('small', r.label))
           } else {
             a.append(r.c, node('small', r.path))
+            if (r.phase)
+              a.append(
+                node(
+                  'small',
+                  r.phase + ' · frame ' + r.frame + ' · ' + r.now + ' ms'
+                )
+              )
             b.append(r.name || 'Object', node('small', r.type || r.area))
             c.append(node('strong', r.status || r.value))
             if (r.label) c.append(node('small', r.label))

@@ -36,7 +36,7 @@ try {
     if ($Target -eq "diagnostics") {
         $artifactPath = Join-Path $outputDirectoryPath "tm-webhooks-dev.op"
         $probe = Join-Path $repositoryRoot "dev/probe"
-        foreach ($file in "Probe.as", "Stream.as", "turbo.as", "next.as") {
+        foreach ($file in "Probe.as", "Stream.as", "Queues.as", "turbo.as", "next.as") {
             if (-not (Test-Path -LiteralPath (Join-Path $probe $file) -PathType Leaf)) {
                 throw "Missing $file in $probe. Update this checkout before building diagnostics."
             }

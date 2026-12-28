@@ -348,7 +348,44 @@ function reader(row, game, copy = false) {
         : ''
     }
     ${vehicle}
-    ${linksInOrder.map(([field, link]) => edge(row, field, link, game)).join('\n    ')}
+    ${linksInOrder.map(([field, link]) => (field === 'PendingEvents' ? `Queue_${c}(x, path, depth);` : edge(row, field, link, game))).join('\n    ')}
+  }`
+}
+
+// Share the exact same queue walk and payload filters across callback times.
+// The extra callbacks must never walk the whole app or the map.
+function queueReader(row, game) {
+  const link = row.links.PendingEvents
+  const event = game.get(link[1])
+  return `void Queue_${row.c}(${row.c}@ x, const string &in path, uint depth = 0) {
+    if (x is null) { Section(${event.id}, path + ".PendingEvents", Missing); return; }
+    ${edge(row, 'PendingEvents', link, game)}
+  }`
+}
+
+function layerQueues(row, game) {
+  const layer = game.get('CGameUILayer').id
+  const handler = game.get('CGameManialinkScriptHandler').id
+  const source =
+    row.g === 'turbo'
+      ? 'page.ScriptHandler'
+      : 'cast<CGameManialinkScriptHandler>(page.ScriptHandler)'
+  return `void QueueLayers(${row.c}@ x, const string &in path) {
+    if (x is null) return;
+    try {
+      uint n = x.UILayers.Length;
+      if (n > ${MaxArrayLength}) Section(${layer}, path + ".UILayers", Limit);
+      for (uint i = 0; i < n && i < ${MaxArrayLength} && !Full(); i++) {
+        auto layer = x.UILayers[i];
+        if (layer is null || !layer.IsVisible) continue;
+        auto page = layer.LocalPage;
+        if (page is null || page.ScriptHandler is null) continue;
+        string source = path + ".UILayers[" + i + "].LocalPage.ScriptHandler";
+        auto handler = ${source};
+        if (handler is null) Section(${handler}, source, WrongClass);
+        else Queue_CGameManialinkScriptHandler(handler, source);
+      }
+    } catch { Section(${layer}, path + ".UILayers", Unreadable); }
   }`
 }
 
@@ -368,11 +405,15 @@ export function generate(catalog, g) {
   const game = new Map(
     catalog.classes.filter(r => r.g === g).map(r => [r.c, r])
   )
+  const raceEvent = game.get(
+    g === 'turbo' ? 'CTmRaceRulesEvent' : 'CSmArenaRulesEvent'
+  )
   const output = [
     `// Generated from the API inventory. Run node dev/build.mjs --update-readers to regenerate.
 #if ${g === 'next' ? 'TMNEXT' : 'TURBO'}
 namespace RaceProbe {
   const uint8 Game = ${g === 'next' ? 2 : 1};
+  const uint16 RaceEventClass = ${raceEvent.id};
   const uint Schema = 0x${catalog.schema.toString(16)};`,
   ]
   // Read real enum constants once per connection. Never guess a code from
@@ -415,6 +456,15 @@ namespace RaceProbe {
   output.push('}')
   for (const row of game.values()) {
     if (row.c === 'CGameCtnApp') continue // GetApp() supplies the cast root.
+    if (row.links?.PendingEvents) output.push(queueReader(row, game))
+    if (
+      [
+        'CGamePlaygroundUIConfig',
+        'CGameManiaAppPlayground',
+        'CGameManiaAppTitle',
+      ].includes(row.c)
+    )
+      output.push(layerQueues(row, game))
     output.push(reader(row, game))
     if (row.c === 'NSceneVehiclePhy_SStuntFigure')
       output.push(reader(row, game, true))

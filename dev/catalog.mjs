@@ -40,16 +40,14 @@ export function recordingCatalog(api, schema) {
   return describe(
     api.classes.slice(0, 177).map(row => {
       if (!counts[row.id]) return row
-      const members = row.members
-        .slice(0, counts[row.id])
-        .map(member =>
-          member.name === 'SelectedName'
-            ? {
-                ...member,
-                when: 'Only on a verified offline name screen. Its meaning needs testing.',
-              }
-            : member
-        )
+      const members = row.members.slice(0, counts[row.id]).map(member =>
+        member.name === 'SelectedName'
+          ? {
+              ...member,
+              when: 'Only on a verified offline name screen. Its meaning needs testing.',
+            }
+          : member
+      )
       return { ...row, members }
     })
   )

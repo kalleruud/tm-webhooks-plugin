@@ -2,6 +2,7 @@
 #if TURBO
 namespace RaceProbe {
   const uint8 Game = 1;
+  const uint16 RaceEventClass = 12;
   const uint Schema = 0xf053d2a;
 
 void WriteDictionary() {
@@ -1366,6 +1367,38 @@ if (results) {
     } catch { Section(46, path + ".Childs", Unreadable); } }
   }
 
+void Queue_CGameManiaAppTitle(CGameManiaAppTitle@ x, const string &in path, uint depth = 0) {
+    if (x is null) { Section(18, path + ".PendingEvents", Missing); return; }
+    try {
+      uint n = x.PendingEvents.Length;
+      if (n == 0) Section(18, path + ".PendingEvents", Empty);
+      uint stop = 512;
+      if (n > stop) Section(18, path + ".PendingEvents", Limit);
+      for (uint i = 0; i < n && i < stop && !Full(); i++) {
+        if (objects >= MaxObjects) { Section(18, path + ".PendingEvents", Limit); break; }
+        Read_CGameManiaAppScriptEvent(x.PendingEvents[i], path + ".PendingEvents" + "[" + i + "]", depth+1);
+      }
+    } catch { Section(18, path + ".PendingEvents", Unreadable); }
+  }
+
+void QueueLayers(CGameManiaAppTitle@ x, const string &in path) {
+    if (x is null) return;
+    try {
+      uint n = x.UILayers.Length;
+      if (n > 512) Section(38, path + ".UILayers", Limit);
+      for (uint i = 0; i < n && i < 512 && !Full(); i++) {
+        auto layer = x.UILayers[i];
+        if (layer is null || !layer.IsVisible) continue;
+        auto page = layer.LocalPage;
+        if (page is null || page.ScriptHandler is null) continue;
+        string source = path + ".UILayers[" + i + "].LocalPage.ScriptHandler";
+        auto handler = page.ScriptHandler;
+        if (handler is null) Section(42, source, WrongClass);
+        else Queue_CGameManialinkScriptHandler(handler, source);
+      }
+    } catch { Section(38, path + ".UILayers", Unreadable); }
+  }
+
 void Read_CGameManiaAppTitle(CGameManiaAppTitle@ x, const string &in path, uint depth) {
     if (Full()) return;
     if (depth > 16 || objects >= MaxObjects) { Section(36, path, Limit); return; }
@@ -1385,16 +1418,7 @@ void Read_CGameManiaAppTitle(CGameManiaAppTitle@ x, const string &in path, uint 
     mark = body.GetPosition();
     try { body.Write(uint16(4)); body.Write(uint8(x.EnableMenuNavigationInputs ? 1 : 0)); }
     catch { Failure(mark, 4); }
-    try {
-      uint n = x.PendingEvents.Length;
-      if (n == 0) Section(18, path + ".PendingEvents", Empty);
-      uint stop = 512;
-      if (n > stop) Section(18, path + ".PendingEvents", Limit);
-      for (uint i = 0; i < n && i < stop && !Full(); i++) {
-        if (objects >= MaxObjects) { Section(18, path + ".PendingEvents", Limit); break; }
-        Read_CGameManiaAppScriptEvent(x.PendingEvents[i], path + ".PendingEvents" + "[" + i + "]", depth+1);
-      }
-    } catch { Section(18, path + ".PendingEvents", Unreadable); }
+    Queue_CGameManiaAppTitle(x, path, depth);
     try {
       uint n = x.UILayers.Length;
       if (n == 0) Section(38, path + ".UILayers", Empty);
@@ -1462,6 +1486,20 @@ void Read_CGameManialinkPage(CGameManialinkPage@ x, const string &in path, uint 
     } catch { Section(42, path + ".ScriptHandler", Unreadable); }
   }
 
+void Queue_CGameManialinkScriptHandler(CGameManialinkScriptHandler@ x, const string &in path, uint depth = 0) {
+    if (x is null) { Section(16, path + ".PendingEvents", Missing); return; }
+    try {
+      uint n = x.PendingEvents.Length;
+      if (n == 0) Section(16, path + ".PendingEvents", Empty);
+      uint stop = 512;
+      if (n > stop) Section(16, path + ".PendingEvents", Limit);
+      for (uint i = 0; i < n && i < stop && !Full(); i++) {
+        if (objects >= MaxObjects) { Section(16, path + ".PendingEvents", Limit); break; }
+        Read_CGameManialinkScriptEvent(x.PendingEvents[i], path + ".PendingEvents" + "[" + i + "]", depth+1);
+      }
+    } catch { Section(16, path + ".PendingEvents", Unreadable); }
+  }
+
 void Read_CGameManialinkScriptHandler(CGameManialinkScriptHandler@ x, const string &in path, uint depth) {
     if (Full()) return;
     if (depth > 16 || objects >= MaxObjects) { Section(42, path, Limit); return; }
@@ -1490,16 +1528,7 @@ void Read_CGameManialinkScriptHandler(CGameManialinkScriptHandler@ x, const stri
     mark = body.GetPosition();
     try { body.Write(uint16(7)); body.Write(uint8(x.Dbg_WarnOnDroppedEvents ? 1 : 0)); }
     catch { Failure(mark, 7); }
-    try {
-      uint n = x.PendingEvents.Length;
-      if (n == 0) Section(16, path + ".PendingEvents", Empty);
-      uint stop = 512;
-      if (n > stop) Section(16, path + ".PendingEvents", Limit);
-      for (uint i = 0; i < n && i < stop && !Full(); i++) {
-        if (objects >= MaxObjects) { Section(16, path + ".PendingEvents", Limit); break; }
-        Read_CGameManialinkScriptEvent(x.PendingEvents[i], path + ".PendingEvents" + "[" + i + "]", depth+1);
-      }
-    } catch { Section(16, path + ".PendingEvents", Unreadable); }
+    Queue_CGameManialinkScriptHandler(x, path, depth);
     if ((setup || results) && !path.EndsWith(".ScriptHandler") && (setup || x.PageIsVisible)) { try {
       Read_CGameManialinkPage(x.Page, path + ".Page", depth+1);
     } catch { Section(40, path + ".Page", Unreadable); } }
@@ -2270,6 +2299,20 @@ void Read_CTrackManiaNetworkServerInfo(CTrackManiaNetworkServerInfo@ x, const st
     catch { Failure(mark, 62); }
   }
 
+void Queue_CTrackManiaRaceRules(CTrackManiaRaceRules@ x, const string &in path, uint depth = 0) {
+    if (x is null) { Section(12, path + ".PendingEvents", Missing); return; }
+    try {
+      uint n = x.PendingEvents.Length;
+      if (n == 0) Section(12, path + ".PendingEvents", Empty);
+      uint stop = 512;
+      if (n > stop) Section(12, path + ".PendingEvents", Limit);
+      for (uint i = 0; i < n && i < stop && !Full(); i++) {
+        if (objects >= MaxObjects) { Section(12, path + ".PendingEvents", Limit); break; }
+        Read_CTmRaceRulesEvent(x.PendingEvents[i], path + ".PendingEvents" + "[" + i + "]", depth+1);
+      }
+    } catch { Section(12, path + ".PendingEvents", Unreadable); }
+  }
+
 void Read_CTrackManiaRaceRules(CTrackManiaRaceRules@ x, const string &in path, uint depth) {
     if (Full()) return;
     if (depth > 16 || objects >= MaxObjects) { Section(66, path, Limit); return; }
@@ -2420,16 +2463,7 @@ void Read_CTrackManiaRaceRules(CTrackManiaRaceRules@ x, const string &in path, u
         Read_CTmRaceRulesPlayer(x.Players[i], path + ".Players" + "[" + i + "]", depth+1);
       }
     } catch { Section(6, path + ".Players", Unreadable); }
-    try {
-      uint n = x.PendingEvents.Length;
-      if (n == 0) Section(12, path + ".PendingEvents", Empty);
-      uint stop = 512;
-      if (n > stop) Section(12, path + ".PendingEvents", Limit);
-      for (uint i = 0; i < n && i < stop && !Full(); i++) {
-        if (objects >= MaxObjects) { Section(12, path + ".PendingEvents", Limit); break; }
-        Read_CTmRaceRulesEvent(x.PendingEvents[i], path + ".PendingEvents" + "[" + i + "]", depth+1);
-      }
-    } catch { Section(12, path + ".PendingEvents", Unreadable); }
+    Queue_CTrackManiaRaceRules(x, path, depth);
     try {
       uint n = x.AllPlayers.Length;
       if (n == 0) Section(6, path + ".AllPlayers", Empty);
@@ -2989,6 +3023,20 @@ void Read_CTrackManiaRaceInterface(CTrackManiaRaceInterface@ x, const string &in
     } catch { Section(28, path + ".UiPlayerInfo3", Unreadable); }
   }
 
+void Queue_CGameScriptHandlerPlaygroundInterface(CGameScriptHandlerPlaygroundInterface@ x, const string &in path, uint depth = 0) {
+    if (x is null) { Section(16, path + ".PendingEvents", Missing); return; }
+    try {
+      uint n = x.PendingEvents.Length;
+      if (n == 0) Section(16, path + ".PendingEvents", Empty);
+      uint stop = 512;
+      if (n > stop) Section(16, path + ".PendingEvents", Limit);
+      for (uint i = 0; i < n && i < stop && !Full(); i++) {
+        if (objects >= MaxObjects) { Section(16, path + ".PendingEvents", Limit); break; }
+        Read_CGameManialinkScriptEvent(x.PendingEvents[i], path + ".PendingEvents" + "[" + i + "]", depth+1);
+      }
+    } catch { Section(16, path + ".PendingEvents", Unreadable); }
+  }
+
 void Read_CGameScriptHandlerPlaygroundInterface(CGameScriptHandlerPlaygroundInterface@ x, const string &in path, uint depth) {
     if (Full()) return;
     if (depth > 16 || objects >= MaxObjects) { Section(81, path, Limit); return; }
@@ -3038,16 +3086,7 @@ void Read_CGameScriptHandlerPlaygroundInterface(CGameScriptHandlerPlaygroundInte
     mark = body.GetPosition();
     try { body.Write(uint16(14)); body.Write(uint8(x.IsForcedTeams ? 1 : 0)); }
     catch { Failure(mark, 14); }
-    try {
-      uint n = x.PendingEvents.Length;
-      if (n == 0) Section(16, path + ".PendingEvents", Empty);
-      uint stop = 512;
-      if (n > stop) Section(16, path + ".PendingEvents", Limit);
-      for (uint i = 0; i < n && i < stop && !Full(); i++) {
-        if (objects >= MaxObjects) { Section(16, path + ".PendingEvents", Limit); break; }
-        Read_CGameManialinkScriptEvent(x.PendingEvents[i], path + ".PendingEvents" + "[" + i + "]", depth+1);
-      }
-    } catch { Section(16, path + ".PendingEvents", Unreadable); }
+    Queue_CGameScriptHandlerPlaygroundInterface(x, path, depth);
     try {
       Read_CGamePlayerInfo(x.LocalUser, path + ".LocalUser", depth+1);
     } catch { Section(26, path + ".LocalUser", Unreadable); }
@@ -3068,6 +3107,38 @@ void Read_CGameScriptHandlerPlaygroundInterface(CGameScriptHandlerPlaygroundInte
     } catch { Section(115, path + ".Map", Unreadable); }
   }
 
+void Queue_CGameManiaAppPlayground(CGameManiaAppPlayground@ x, const string &in path, uint depth = 0) {
+    if (x is null) { Section(14, path + ".PendingEvents", Missing); return; }
+    try {
+      uint n = x.PendingEvents.Length;
+      if (n == 0) Section(14, path + ".PendingEvents", Empty);
+      uint stop = 512;
+      if (n > stop) Section(14, path + ".PendingEvents", Limit);
+      for (uint i = 0; i < n && i < stop && !Full(); i++) {
+        if (objects >= MaxObjects) { Section(14, path + ".PendingEvents", Limit); break; }
+        Read_CGameManiaAppPlaygroundScriptEvent(x.PendingEvents[i], path + ".PendingEvents" + "[" + i + "]", depth+1);
+      }
+    } catch { Section(14, path + ".PendingEvents", Unreadable); }
+  }
+
+void QueueLayers(CGameManiaAppPlayground@ x, const string &in path) {
+    if (x is null) return;
+    try {
+      uint n = x.UILayers.Length;
+      if (n > 512) Section(38, path + ".UILayers", Limit);
+      for (uint i = 0; i < n && i < 512 && !Full(); i++) {
+        auto layer = x.UILayers[i];
+        if (layer is null || !layer.IsVisible) continue;
+        auto page = layer.LocalPage;
+        if (page is null || page.ScriptHandler is null) continue;
+        string source = path + ".UILayers[" + i + "].LocalPage.ScriptHandler";
+        auto handler = page.ScriptHandler;
+        if (handler is null) Section(42, source, WrongClass);
+        else Queue_CGameManialinkScriptHandler(handler, source);
+      }
+    } catch { Section(38, path + ".UILayers", Unreadable); }
+  }
+
 void Read_CGameManiaAppPlayground(CGameManiaAppPlayground@ x, const string &in path, uint depth) {
     if (Full()) return;
     if (depth > 16 || objects >= MaxObjects) { Section(83, path, Limit); return; }
@@ -3084,16 +3155,7 @@ void Read_CGameManiaAppPlayground(CGameManiaAppPlayground@ x, const string &in p
     mark = body.GetPosition();
     try { body.Write(uint16(3)); body.Write(uint8(x.EnableMenuNavigationInputs ? 1 : 0)); }
     catch { Failure(mark, 3); }
-    try {
-      uint n = x.PendingEvents.Length;
-      if (n == 0) Section(14, path + ".PendingEvents", Empty);
-      uint stop = 512;
-      if (n > stop) Section(14, path + ".PendingEvents", Limit);
-      for (uint i = 0; i < n && i < stop && !Full(); i++) {
-        if (objects >= MaxObjects) { Section(14, path + ".PendingEvents", Limit); break; }
-        Read_CGameManiaAppPlaygroundScriptEvent(x.PendingEvents[i], path + ".PendingEvents" + "[" + i + "]", depth+1);
-      }
-    } catch { Section(14, path + ".PendingEvents", Unreadable); }
+    Queue_CGameManiaAppPlayground(x, path, depth);
     try {
       Read_CGamePlayerInfo(x.LocalUser, path + ".LocalUser", depth+1);
     } catch { Section(26, path + ".LocalUser", Unreadable); }
@@ -3179,6 +3241,24 @@ void Read_CGamePlaygroundUIConfigMgr(CGamePlaygroundUIConfigMgr@ x, const string
         Read_CGameUILayer(x.UIReplayLayers[i], path + ".UIReplayLayers" + "[" + i + "]", depth+1);
       }
     } catch { Section(38, path + ".UIReplayLayers", Unreadable); } }
+  }
+
+void QueueLayers(CGamePlaygroundUIConfig@ x, const string &in path) {
+    if (x is null) return;
+    try {
+      uint n = x.UILayers.Length;
+      if (n > 512) Section(38, path + ".UILayers", Limit);
+      for (uint i = 0; i < n && i < 512 && !Full(); i++) {
+        auto layer = x.UILayers[i];
+        if (layer is null || !layer.IsVisible) continue;
+        auto page = layer.LocalPage;
+        if (page is null || page.ScriptHandler is null) continue;
+        string source = path + ".UILayers[" + i + "].LocalPage.ScriptHandler";
+        auto handler = page.ScriptHandler;
+        if (handler is null) Section(42, source, WrongClass);
+        else Queue_CGameManialinkScriptHandler(handler, source);
+      }
+    } catch { Section(38, path + ".UILayers", Unreadable); }
   }
 
 void Read_CGamePlaygroundUIConfig(CGamePlaygroundUIConfig@ x, const string &in path, uint depth) {
