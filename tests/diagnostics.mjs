@@ -10,7 +10,7 @@ import { tmpdir } from 'node:os'
 import { catalog } from '../dev/catalog.mjs'
 import { generate } from '../dev/generate.mjs'
 import { Framer, decode, MAX_FRAME } from '../dev/receiver/protocol.mjs'
-import { listen } from '../dev/receiver/server.mjs'
+import { isLanClient, lanHost, listen } from '../dev/receiver/server.mjs'
 
 const root = fileURLToPath(new URL('../', import.meta.url))
 const read = name => readFileSync(join(root, name), 'utf8')
@@ -96,6 +96,11 @@ function fixture(game) {
 for (const game of ['turbo', 'next']) {
   test(game + ' generator covers every reviewed source and member', () => {
     const readers = generate(api, game)
+    assert.equal(
+      read('dev/probe/' + game + '.as').replaceAll('\r\n', '\n'),
+      readers,
+      'Refresh the PowerShell build inputs with node dev/build.mjs --update-readers'
+    )
     const sources = api.classes.filter(c => c.g === game)
     assert.equal(sources.length, game === 'next' ? 95 : 82)
     const names = new Set(sources.map(r => r.c))
@@ -212,6 +217,24 @@ test('production archives exclude the development build', () => {
     run('python3', ['scripts/check-release.py', join(tmp, 'tm-webhooks.op')])
   } finally {
     rmSync(tmp, { force: true, recursive: true })
+  }
+})
+
+test('development sender targets the LAN receiver and only its subnet is accepted', () => {
+  const sender = read('dev/probe/Stream.as')
+  assert.ok(sender.includes('ReceiverHost = "' + lanHost + '"'))
+  assert.ok(sender.includes('ReceiverPort = 8765'))
+  assert.equal(isLanClient(lanHost), true)
+  assert.equal(isLanClient('10.0.1.27'), true)
+  for (const address of [
+    '10.0.10.5',
+    '10.0.1.999',
+    '127.0.0.1',
+    '::1',
+    '192.168.1.42',
+    '10.0.1.example',
+  ]) {
+    assert.equal(isLanClient(address), false)
   }
 })
 

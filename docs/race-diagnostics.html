@@ -239,21 +239,21 @@
         "usage": [
           {
             "name": "Compare braking with a wall strike",
-            "summary": "Disable the regular plugin. Install tm-webhooks-dev.op in Developer mode. Launch RaceReceiver.exe on the gaming PC. From source, run",
-            "code": "bun dev/build.mjs\nbun dev/inspect.ts",
-            "result": "Select Start capture. Compare DamageHullRatio in Turbo with its earlier readings. In Next, check whether PendingEvents contains either vehicle collision code."
+            "summary": "Run the receiver on Svetlana. Disable the regular plugin. In PowerShell on the gaming PC, build the development plugin and load it in Developer mode.",
+            "code": ".\\scripts\\build-op.ps1 diagnostics \"$env:USERPROFILE\\OpenplanetTurbo\\Plugins\"",
+            "result": "Select Start capture and open http://10.0.1.2:8766/. Compare DamageHullRatio in Turbo with its earlier readings. In Next, check whether PendingEvents contains either vehicle collision code."
           }
         ],
         "architecture": {
           "summary": "Only the development build includes the probe. Capture starts off. It requires local play or an approved offline screen. It needs no webhook URL.",
           "diagram": {
-            "svg": "\u003csvg xmlns=\"http://www.w3.org/2000/svg\" width=\"570\" viewBox=\"0 0 454 258\" role=\"img\" aria-labelledby=\"race-title race-desc\" fill=\"var(--foreground,#243249)\" font-family=\"var(--font-sans,Segoe UI,sans-serif)\" text-anchor=\"middle\">\n\u003ctitle id=\"race-title\">Two independent outputs from one local race\u003c/title>\n\u003cdesc id=\"race-desc\">The round tracker sends normal webhooks. A separate reader in the development build copies game fields directly to the local inspector.\u003c/desc>\n\u003cdefs>\n\u003cmarker id=\"arr\" markerWidth=\"7\" markerHeight=\"7\" refX=\"5\" refY=\"3\" orient=\"auto\">\u003cpath fill=\"var(--muted-foreground,#62748a)\" d=\"M0 0 6 3 0 6Z\"/>\u003c/marker>\n\u003cmarker id=\"devArr\" markerWidth=\"7\" markerHeight=\"7\" refX=\"5\" refY=\"3\" orient=\"auto\">\u003cpath fill=\"var(--chart-2,#087970)\" d=\"M0 0 6 3 0 6Z\"/>\u003c/marker>\n\u003c/defs>\n\u003crect x=\"4\" y=\"1\" width=\"446\" height=\"40\" rx=\"9\" fill=\"var(--card,#fff)\" stroke=\"var(--border,#d7e0eb)\"/>\n\u003ctext x=\"227\" y=\"27\" font-size=\"17\" font-weight=\"650\">Local race · Turbo or Next\u003c/text>\n\u003cpath d=\"M94 41V81\" stroke=\"var(--muted-foreground,#62748a)\" stroke-width=\"1.6\" marker-end=\"url(#arr)\"/>\n\u003cpath d=\"M360 41V81\" stroke=\"var(--chart-2,#087970)\" stroke-width=\"1.6\" marker-end=\"url(#devArr)\"/>\n\u003cg font-size=\"14\" text-anchor=\"start\" font-weight=\"550\">\n\u003ctext x=\"104\" y=\"66\">Both builds\u003c/text>\u003ctext x=\"370\" y=\"66\" fill=\"var(--chart-2,#087970)\">Dev only\u003c/text>\n\u003c/g>\n\u003cg fill=\"var(--card,#fff)\" stroke=\"var(--border,#d7e0eb)\">\n\u003crect x=\"4\" y=\"85\" width=\"180\" height=\"66\" rx=\"9\"/>\u003crect x=\"4\" y=\"191\" width=\"180\" height=\"65\" rx=\"9\"/>\n\u003c/g>\n\u003cg fill=\"var(--card,#fff)\" stroke=\"var(--chart-2,#087970)\" stroke-width=\"1.3\">\n\u003crect x=\"270\" y=\"85\" width=\"180\" height=\"66\" rx=\"9\"/>\u003crect x=\"270\" y=\"191\" width=\"180\" height=\"65\" rx=\"9\"/>\n\u003c/g>\n\u003cg font-size=\"16\" font-weight=\"650\">\n\u003ctext x=\"94\" y=\"112\">Round tracker\u003c/text>\u003ctext x=\"360\" y=\"112\">Race probe\u003c/text>\n\u003ctext x=\"94\" y=\"218\">Configured URL\u003c/text>\u003ctext x=\"360\" y=\"218\">Local inspector\u003c/text>\n\u003c/g>\n\u003cg font-size=\"14.5\">\n\u003ctext x=\"94\" y=\"134\">Seven webhooks\u003c/text>\u003ctext x=\"360\" y=\"134\">Native values\u003c/text>\n\u003ctext x=\"94\" y=\"240\">Retries enabled\u003c/text>\u003ctext x=\"360\" y=\"240\">127.0.0.1 only\u003c/text>\n\u003c/g>\n\u003cpath d=\"M94 151V187\" stroke=\"var(--muted-foreground,#62748a)\" stroke-width=\"1.6\" marker-end=\"url(#arr)\"/>\n\u003cpath d=\"M360 151V187\" stroke=\"var(--chart-2,#087970)\" stroke-width=\"1.6\" marker-end=\"url(#devArr)\"/>\n\u003cg font-size=\"14\" text-anchor=\"start\">\u003ctext x=\"104\" y=\"175\">Each event\u003c/text>\u003ctext x=\"370\" y=\"175\">Frames\u003c/text>\u003c/g>\n\u003c/svg>"
+            "svg": "\u003csvg xmlns=\"http://www.w3.org/2000/svg\" width=\"570\" viewBox=\"0 0 454 258\" role=\"img\" aria-labelledby=\"race-title race-desc\" fill=\"var(--foreground,#243249)\" font-family=\"var(--font-sans,Segoe UI,sans-serif)\" text-anchor=\"middle\">\n\u003ctitle id=\"race-title\">Two independent outputs from one local race\u003c/title>\n\u003cdesc id=\"race-desc\">The round tracker sends normal webhooks. A separate reader in the development build copies game fields directly to the LAN inspector.\u003c/desc>\n\u003cdefs>\n\u003cmarker id=\"arr\" markerWidth=\"7\" markerHeight=\"7\" refX=\"5\" refY=\"3\" orient=\"auto\">\u003cpath fill=\"var(--muted-foreground,#62748a)\" d=\"M0 0 6 3 0 6Z\"/>\u003c/marker>\n\u003cmarker id=\"devArr\" markerWidth=\"7\" markerHeight=\"7\" refX=\"5\" refY=\"3\" orient=\"auto\">\u003cpath fill=\"var(--chart-2,#087970)\" d=\"M0 0 6 3 0 6Z\"/>\u003c/marker>\n\u003c/defs>\n\u003crect x=\"4\" y=\"1\" width=\"446\" height=\"40\" rx=\"9\" fill=\"var(--card,#fff)\" stroke=\"var(--border,#d7e0eb)\"/>\n\u003ctext x=\"227\" y=\"27\" font-size=\"17\" font-weight=\"650\">Local race · Turbo or Next\u003c/text>\n\u003cpath d=\"M94 41V81\" stroke=\"var(--muted-foreground,#62748a)\" stroke-width=\"1.6\" marker-end=\"url(#arr)\"/>\n\u003cpath d=\"M360 41V81\" stroke=\"var(--chart-2,#087970)\" stroke-width=\"1.6\" marker-end=\"url(#devArr)\"/>\n\u003cg font-size=\"14\" text-anchor=\"start\" font-weight=\"550\">\n\u003ctext x=\"104\" y=\"66\">Both builds\u003c/text>\u003ctext x=\"370\" y=\"66\" fill=\"var(--chart-2,#087970)\">Dev only\u003c/text>\n\u003c/g>\n\u003cg fill=\"var(--card,#fff)\" stroke=\"var(--border,#d7e0eb)\">\n\u003crect x=\"4\" y=\"85\" width=\"180\" height=\"66\" rx=\"9\"/>\u003crect x=\"4\" y=\"191\" width=\"180\" height=\"65\" rx=\"9\"/>\n\u003c/g>\n\u003cg fill=\"var(--card,#fff)\" stroke=\"var(--chart-2,#087970)\" stroke-width=\"1.3\">\n\u003crect x=\"270\" y=\"85\" width=\"180\" height=\"66\" rx=\"9\"/>\u003crect x=\"270\" y=\"191\" width=\"180\" height=\"65\" rx=\"9\"/>\n\u003c/g>\n\u003cg font-size=\"16\" font-weight=\"650\">\n\u003ctext x=\"94\" y=\"112\">Round tracker\u003c/text>\u003ctext x=\"360\" y=\"112\">Race probe\u003c/text>\n\u003ctext x=\"94\" y=\"218\">Configured URL\u003c/text>\u003ctext x=\"360\" y=\"218\">LAN inspector\u003c/text>\n\u003c/g>\n\u003cg font-size=\"14.5\">\n\u003ctext x=\"94\" y=\"134\">Seven webhooks\u003c/text>\u003ctext x=\"360\" y=\"134\">Native values\u003c/text>\n\u003ctext x=\"94\" y=\"240\">Retries enabled\u003c/text>\u003ctext x=\"360\" y=\"240\">LAN · 10.0.1.2\u003c/text>\n\u003c/g>\n\u003cpath d=\"M94 151V187\" stroke=\"var(--muted-foreground,#62748a)\" stroke-width=\"1.6\" marker-end=\"url(#arr)\"/>\n\u003cpath d=\"M360 151V187\" stroke=\"var(--chart-2,#087970)\" stroke-width=\"1.6\" marker-end=\"url(#devArr)\"/>\n\u003cg font-size=\"14\" text-anchor=\"start\">\u003ctext x=\"104\" y=\"175\">Each event\u003c/text>\u003ctext x=\"370\" y=\"175\">Frames\u003c/text>\u003c/g>\n\u003c/svg>"
           }
         },
         "databases": [],
         "contracts": [
           {
-            "name": "Local binary stream",
+            "name": "LAN binary stream",
             "summary": "Separate framing and health information from game values.",
             "fields": [
               {
@@ -295,7 +295,12 @@
               {
                 "path": "dev/build.mjs",
                 "change": "Create",
-                "purpose": "Build development kit"
+                "purpose": "Check readers and build the plugin"
+              },
+              {
+                "path": "scripts/build-op.ps1",
+                "change": "Modify",
+                "purpose": "Install development plugin on the gaming PC"
               },
               {
                 "path": "dev/probe/Stream.as",
@@ -346,7 +351,7 @@
           }
         ],
         "decisions": [
-          "Use a dedicated socket on 127.0.0.1:8765. Cap buffering at 4 MiB. Drop whole frames on overload. Never retry.",
+          "Use a dedicated socket on 10.0.1.2:8765. Cap buffering at 4 MiB. Drop whole frames on overload. Never retry.",
           "Verify each type before sending it. Three opaque fields, name controls and collision visibility need particular attention."
         ],
         "conclusion": "Implement the development probe. The broad inventory can reveal useful hooks. Maintaining two readers and verifying exact copies are the main costs."

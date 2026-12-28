@@ -142,6 +142,7 @@ namespace RaceProbe {
 
 void RenderMenu() {
     if (!UI::BeginMenu("TM Webhooks diagnostics")) return;
+    UI::Text("Receiver: " + RaceProbe::ReceiverHost + ":" + RaceProbe::ReceiverPort);
     UI::Text(RaceProbe::status);
     if (RaceProbe::armed) {
         UI::Text("Dropped frames: " + RaceProbe::dropped);

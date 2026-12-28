@@ -1,5 +1,7 @@
 // Framing is separate from game values. See dev/receiver/protocol.mjs.
 namespace RaceProbe {
+    const string ReceiverHost = "10.0.1.2";
+    const uint16 ReceiverPort = 8765;
     const uint MaxBytes = 4194304;
     const uint MaxItems = 16384;
     const uint MaxObjects = 1800;
@@ -32,7 +34,7 @@ namespace RaceProbe {
             @client = Net::Socket();
             lastReply = Time::Now;
             status = "Connecting to receiver";
-            if (!client.Connect("127.0.0.1", 8765)) Disconnect();
+            if (!client.Connect(ReceiverHost, ReceiverPort)) Disconnect();
             return false;
         }
         if (client.IsHungUp() || ((!client.IsReady() || inFlight > 0) && Time::Now - lastReply > 3000)) {

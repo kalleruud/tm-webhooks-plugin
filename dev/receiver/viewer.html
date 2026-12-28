@@ -416,7 +416,7 @@
           </svg>
           <div>
             <h1>Race inspector</h1>
-            <div id="lamp" role="status">Connecting to local receiver</div>
+            <div id="lamp" role="status">Connecting to LAN receiver</div>
           </div>
         </div>
         <div class="actions">
@@ -483,7 +483,7 @@
           <ol>
             <li>
               Load <strong>TM Webhooks (Development)</strong> with Openplanet in
-              Developer signature mode. Keep this receiver running.
+              Developer signature mode on the gaming PC.
             </li>
             <li>
               In the Openplanet menu, select
@@ -499,7 +499,7 @@
           </ol>
           <p>
             Normal webhooks can also go to
-            <code>http://127.0.0.1:8766/webhook</code>.
+            <code id="webhookUrl"></code>.
           </p>
         </div>
         <table hidden>
@@ -524,6 +524,8 @@
         el.textContent = text
         return el
       }
+      const webhookUrl = location.origin + '/webhook'
+      $('webhookUrl').textContent = webhookUrl
       const table = document.querySelector('table'),
         body = table.tBodies[0],
         empty = $('empty'),
@@ -629,7 +631,7 @@
             ? game + ' · ' + mode
             : live.frames.length
               ? game + ' · Saved in memory'
-              : 'Listening on 127.0.0.1:8765'
+              : 'Listening on ' + location.hostname + ':8765'
         $('lamp').className = error ? 'bad' : live.connected ? 'on' : ''
         $('notice').textContent =
           error ||
@@ -697,7 +699,9 @@
           items = live.webhooks
           head = ['Delivery', 'Type', 'Request body']
           hint =
-            'Set the normal webhook URL to http://127.0.0.1:8766/webhook and leave the authentication token empty.'
+            'Set the normal webhook URL to ' +
+            webhookUrl +
+            ' and leave the authentication token empty.'
         } else if (tab === 'events') {
           items = live.events
           head = ['Frame', 'Event source', 'Native value']
@@ -817,7 +821,8 @@
             await choose(latest.id)
           else if (!paused) draw()
         } catch {
-          error = 'Receiver stopped. Start RaceReceiver.exe to reconnect.'
+          error =
+            'Cannot reach the receiver. Check the LAN connection and server.'
         }
         info()
         setTimeout(poll, 220)

@@ -80,9 +80,17 @@ inspect raw readings from both games. The [API inventory](docs/race-diagnostics-
 lists the fields, event types and source paths. The [test plan](docs/race-diagnostics-research.md)
 explains what to check in each mode.
 
-Run `bun dev/build.mjs --windows` to make the Windows kit, or run
-`bun dev/build.mjs` and `bun dev/inspect.ts` separately. Development files
-stay outside the production plugin. The normal webhook contract is unchanged.
+From PowerShell on the gaming PC, build straight into Turbo's Plugins folder.
+
+```powershell
+.\scripts\build-op.ps1 diagnostics "$env:USERPROFILE\OpenplanetTurbo\Plugins"
+```
+
+For Next use `OpenplanetNext` in the path. Disable the regular copy, load
+**TM Webhooks (Development)** in Developer mode and choose **TM Webhooks
+diagnostics → Start capture**. The plugin sends raw frames to the LAN receiver
+at `10.0.1.2:8765`. Open the [race inspector](http://10.0.1.2:8766/) to watch.
+The production package and normal webhook contract are unchanged.
 
 ## Build
 

@@ -312,7 +312,8 @@ export function generate(catalog, g) {
     catalog.classes.filter(r => r.g === g).map(r => [r.c, r])
   )
   const output = [
-    `#if ${g === 'next' ? 'TMNEXT' : 'TURBO'}
+    `// Generated from the API inventory. Run node dev/build.mjs --update-readers to regenerate.
+#if ${g === 'next' ? 'TMNEXT' : 'TURBO'}
 namespace RaceProbe {
   const uint8 Game = ${g === 'next' ? 2 : 1};
   const uint Schema = 0x${catalog.schema.toString(16)};`,
@@ -362,5 +363,5 @@ namespace RaceProbe {
       output.push(reader(row, game, true))
   }
   output.push('}\n#endif\n')
-  return output.join('\n\n')
+  return output.join('\n\n').replace(/^ +\n/gm, '')
 }

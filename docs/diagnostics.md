@@ -1,16 +1,34 @@
-# TM Webhooks local diagnostics
+# Race diagnostics on the LAN
 
-The development plugin runs the seven normal webhooks and a separate, opt-in raw race probe. The Windows kit supports Trackmania Turbo and Trackmania Next (2020) on x64 PCs. The game and the receiver run on the same PC. No Bun installation is needed for the Windows kit.
+Run **TM Webhooks (Development)** on the gaming PC and open the [race inspector](http://10.0.1.2:8766/) in a browser. The receiver runs on Svetlana. Turbo and Next use the same development plugin. It includes the seven normal webhooks and a separate, opt-in raw race probe.
 
-## Install
+## Install on the gaming PC
 
-1. Install Openplanet for each game. For Next, also install MLHook, MLFeedRaceData and VehicleState. Launch each game once so its Openplanet folders exist. Disable the regular TM Webhooks plugin and close the game before installing the development copy.
-2. Extract **tm-webhooks-windows.zip**. Run **Install.cmd** to copy **tm-webhooks-dev.op** into each detected Openplanet Plugins folder. The script prompts before replacing an existing development file. For a manual installation, copy that one file into the game's Plugins folder. The usual paths are `%USERPROFILE%\OpenplanetNext\Plugins` and `%USERPROFILE%\OpenplanetTurbo\Plugins`.
-3. Start **RaceReceiver.exe** and leave its console open. The [race inspector](http://127.0.0.1:8766/) runs on this PC. The receiver accepts diagnostic TCP connections on `127.0.0.1:8765` and serves the inspector on `127.0.0.1:8766`. Neither listener is exposed to the LAN.
-4. Start the game. Press **F3** to open Openplanet. Under **Developer → Signature Mode**, select **Developer** for this unsigned build. Load **TM Webhooks (Development)** or reload plugins if necessary.
-5. Open **TM Webhooks diagnostics → Start capture** in the Openplanet menu. Enter a local race. The inspector should show the game, the Openplanet frame number, and a count of readings. Capture starts off on each plugin load.
+Install Openplanet for the game and launch it once. Disable the regular **TM Webhooks** plugin to avoid duplicate webhook deliveries, then close the game. Turbo needs no helper plugins. Next requires MLHook, MLFeedRaceData and VehicleState.
 
-Leave the normal webhook URL empty for diagnostics alone. To compare normal events in the **Webhooks** tab, set the development plugin's **Webhook → Endpoint URL** to `http://127.0.0.1:8766/webhook` and leave the authentication token empty. You can also keep using your own normal webhook endpoint. Only normal events go there. Running the regular plugin at the same time can duplicate deliveries.
+From the repository root in PowerShell, switch to the development branch for the first test.
+
+```powershell
+git fetch origin
+git switch feat/race-diagnostic-mode
+```
+
+For Turbo, update the checkout and build directly into the Plugins folder.
+
+```powershell
+git pull --ff-only
+.\scripts\build-op.ps1 diagnostics "$env:USERPROFILE\OpenplanetTurbo\Plugins"
+```
+
+For Next, use `.\scripts\build-op.ps1 diagnostics "$env:USERPROFILE\OpenplanetNext\Plugins"`. The script creates or replaces only `tm-webhooks-dev.op`. The readers for both games are in Git. PowerShell needs no extra build tools. The `all` target still produces the regular `tm-webhooks.op`.
+
+## Start capture
+
+1. Open [http://10.0.1.2:8766/](http://10.0.1.2:8766/). The inspector should be listening on `10.0.1.2:8765`.
+2. Start the game. Press **F3** to open Openplanet. Under **Developer → Signature Mode**, select **Developer** for this unsigned build. Load **TM Webhooks (Development)** or reload plugins if necessary.
+3. Select **TM Webhooks diagnostics → Start capture**. Enter a local race. Look for **Turbo · Local race** or **Next · Local race**, an advancing frame number and a count of readings. Capture starts off on each plugin load.
+
+Diagnostics connect automatically when you start capture. Leave the normal webhook URL empty for diagnostics alone. To compare normal events in the **Webhooks** tab, set the development plugin's **Webhook → Endpoint URL** to `http://10.0.1.2:8766/webhook` and leave the authentication token empty. You can keep using your own normal webhook endpoint instead. Only normal events go there.
 
 ## Try a race
 
@@ -24,20 +42,24 @@ Leave the normal webhook URL empty for diagnostics alone. To compare normal even
 
 **Save capture** downloads a binary `.tmw` file containing the current rolling buffer, including the native enum dictionary. The receiver holds at most 600 diagnostic frames or 32 MiB of frame bytes, whichever comes first. It keeps up to 40 normal webhook requests separately. Those requests are excluded from the binary download. A new diagnostic connection replaces the previous frame buffer. Nothing is logged to disk automatically.
 
-To review a saved capture, close the receiver and drag the `.tmw` file onto the matching **RaceReceiver.exe**. Replay opens the inspector with the recorded frames and keeps the game connection closed. Use the timeline to inspect a frame. Close the console and start the executable normally for the next live test.
-
 The viewer formats values for reading and shows known enum names beside their numeric codes. It retains original bytes independently. Treat saved captures as private because they can contain player names and local map information.
 
 ## Troubleshooting and removal
 
-- **Waiting for receiver** — Start the matching executable on the gaming PC. Close any other receiver or port forward using 8765 or 8766. If the browser did not open, visit [the local inspector](http://127.0.0.1:8766/).
+- **Waiting for receiver** — Check that the gaming PC is on `10.0.1.0/24` and can open the inspector. Run `Test-NetConnection 10.0.1.2 -Port 8765` in PowerShell to check the diagnostic connection. Stop any other active game capture before connecting.
 - **Waiting for local play** — Try a local campaign race with a controlled player. Network sessions and ambiguous contexts are excluded. The offline screen action requires a visible game menu frame outside a playground.
 - **Missing fields** — Available classes, queues and screen controls vary by build and mode. Openplanet reads at render cadence. The game can consume an event between frames. A silent event list is a useful test result. If the plugin fails to load, check the Openplanet log for the first compiler error and confirm the three Next dependencies.
 - **Dropped frames** — A stalled connection can exhaust the 4 MiB sender budget. The probe drops entire unsent frames and reports the count. Try a smaller map. Normal webhook delivery uses a separate queue.
-- **Remove** — Stop capture, close the receiver, disable the development plugin and remove `tm-webhooks-dev.op` from both Plugins folders. Restore your previous signature mode and re-enable the regular plugin.
+- **Remove** — Stop capture, disable the development plugin and remove `tm-webhooks-dev.op` from each Plugins folder where you installed it. Restore your previous signature mode and re-enable the regular plugin.
 
-## Build from source
+## Receiver on Svetlana
 
-From the repository root, run `bun dev/build.mjs` for the development plugin and `bun dev/inspect.ts` for the receiver. The build requires the `zip` command. Use `bun dev/build.mjs --windows` for the full Windows kit. Bun may download its Windows x64 compilation target on first use. Outputs land under `dist/dev/`. To replay a capture from source, append its path to `bun dev/inspect.ts`.
+Run `bun dev/inspect.ts` at the repository root on the server. It binds to `10.0.1.2`, accepts one game connection at a time on TCP 8765 and serves the inspector and optional normal webhook endpoint on HTTP 8766. The receiver accepts source addresses in `10.0.1.0/24`. Anyone on that LAN can read or submit data without a password. Keep the ports private and stop the process with Ctrl+C when testing is done.
 
-Run `node --test tests/diagnostics.mjs` with Node 22 or newer, Python 3, Bash, zip and unzip available. The release scripts keep their original inputs. Only the development build stages the probe and generated readers. The release workflow checks the final archive against the release manifest and source files before uploading it.
+To review a saved capture on the server, stop the live process and run `bun dev/inspect.ts path/to/race.tmw`. Replay serves the saved frames at the same inspector URL with the game connection closed. Restart without the filename for live tests.
+
+## Updating the readers
+
+After editing the [API inventory](race-diagnostics-apis.html) or generator, run `node dev/build.mjs --update-readers` and commit both generated AngelScript readers with the change. Run `node dev/build.mjs` to check for drift and package the development plugin under `dist/dev/`. These commands need the `zip` utility.
+
+Run `node --test tests/diagnostics.mjs` with Node 22 or newer, Python 3, Bash, zip and unzip available. The release workflow checks the production archive against the release manifest and source files before uploading it.

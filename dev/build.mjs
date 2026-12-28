@@ -18,16 +18,21 @@ const root = fileURLToPath(new URL('../', import.meta.url))
 const dev = join(root, 'dev')
 const out = resolve(root, 'dist/dev')
 const plugin = 'tm-webhooks-dev'
-const temp = mkdtempSync(join(tmpdir(), 'tm-webhooks-'))
 const api = catalog(
   readFileSync(join(root, 'docs/race-diagnostics-apis.html'), 'utf8')
 )
 
-function zip(name, dir, files) {
-  const archive = join(temp, name)
-  execFileSync('zip', ['-qr', archive, ...files], { cwd: dir })
-  copyFileSync(archive, join(out, name))
+// Check in the readers so a fresh PowerShell checkout needs no JS runtime.
+for (const game of ['turbo', 'next']) {
+  const path = join(dev, 'probe', game + '.as')
+  const source = generate(api, game)
+  if (process.argv.includes('--update-readers')) writeFileSync(path, source)
+  else if (readFileSync(path, 'utf8').replaceAll('\r\n', '\n') !== source)
+    throw new Error(
+      'Outdated ' + game + ' reader. Run node dev/build.mjs --update-readers'
+    )
 }
+const temp = mkdtempSync(join(tmpdir(), 'tm-webhooks-'))
 try {
   mkdirSync(out, { recursive: true })
   const stage = join(temp, plugin)
@@ -38,47 +43,16 @@ try {
     .replace(/^name = .+$/m, 'name = "TM Webhooks (Development)"')
     .replace(/^siteid = .+\r?\n/m, '')
   writeFileSync(join(stage, 'info.toml'), manifest)
-  for (const game of ['turbo', 'next']) {
-    writeFileSync(join(stage, 'probe', game + '.as'), generate(api, game))
-  }
-  zip(plugin + '.op', stage, ['info.toml', 'src', 'probe'])
+  const archive = join(temp, plugin + '.op')
+  execFileSync('zip', ['-qr', archive, 'info.toml', 'src', 'probe'], {
+    cwd: stage,
+  })
+  copyFileSync(archive, join(out, plugin + '.op'))
   // Only replace our generated staging directory. Never zip the user's dist tree.
   const staged = join(out, plugin)
   rmSync(staged, { recursive: true, force: true })
   cpSync(stage, staged, { recursive: true })
   console.log('Created ' + join(out, plugin + '.op'))
-  if (process.argv.includes('--windows')) {
-    const exe = 'RaceReceiver.exe'
-    execFileSync(
-      'bun',
-      [
-        'build',
-        '--compile',
-        '--target=bun-windows-x64-baseline',
-        '--no-compile-autoload-dotenv',
-        '--no-compile-autoload-bunfig',
-        join(dev, 'inspect.ts'),
-        '--outfile',
-        join(temp, exe),
-      ],
-      { stdio: 'inherit', cwd: root }
-    )
-    writeFileSync(
-      join(temp, 'Install.cmd'),
-      readFileSync(join(dev, 'install.cmd'), 'utf8').replace(/\r?\n/g, '\r\n')
-    )
-    copyFileSync(
-      join(root, 'docs/diagnostics.md'),
-      join(temp, 'Instructions.md')
-    )
-    zip('tm-webhooks-windows.zip', temp, [
-      plugin + '.op',
-      exe,
-      'Install.cmd',
-      'Instructions.md',
-    ])
-    console.log('Created ' + join(out, 'tm-webhooks-windows.zip'))
-  }
 } finally {
   rmSync(temp, { recursive: true, force: true })
 }

@@ -1,19 +1,26 @@
-import { createServer as tcpServer } from 'node:net'
+import { createServer as tcpServer, isIPv4 } from 'node:net'
 import { createServer as httpServer } from 'node:http'
 import { Buffer } from 'node:buffer'
 import { Framer, decode } from './protocol.mjs'
 
 const loopback = '127.0.0.1'
+export const lanHost = '10.0.1.2'
 const maxHistory = 32 * 1024 * 1024
+
+export function isLanClient(address) {
+  return isIPv4(address) && address.startsWith('10.0.1.')
+}
 
 export async function listen({
   api,
   page,
   inventory,
   replay,
+  lan = false,
   tcpPort = 8765,
   httpPort = 8766,
 }) {
+  const host = lan ? lanHost : loopback
   let peer = null,
     session = null,
     history = [],
@@ -48,7 +55,7 @@ export async function listen({
     if (reader.filled || !history.length) throw new Error('Incomplete capture')
   }
   const tcp = tcpServer(socket => {
-    if (peer) {
+    if (peer || (lan && !isLanClient(socket.remoteAddress))) {
       socket.destroy()
       return
     }
@@ -95,8 +102,10 @@ export async function listen({
     const json = obj => send(200, JSON.stringify(obj), 'application/json')
     try {
       const port = http.address()?.port
-      const hosts = [loopback + ':' + port, 'localhost:' + port]
+      const hosts = [host + ':' + port]
+      if (!lan) hosts.push('localhost:' + port)
       if (
+        (lan && !isLanClient(req.socket.remoteAddress)) ||
         !hosts.includes(req.headers.host) ||
         (req.headers.origin &&
           req.headers.origin !== 'http://' + req.headers.host)
@@ -192,7 +201,7 @@ export async function listen({
   function bind(server, port) {
     return new Promise((resolve, reject) => {
       server.once('error', reject)
-      server.listen(port, loopback, () => {
+      server.listen(port, host, () => {
         server.off('error', reject)
         resolve()
       })
@@ -211,5 +220,10 @@ export async function listen({
     close()
     throw e
   }
-  return { close, tcpPort: tcp.address()?.port, httpPort: http.address().port }
+  return {
+    close,
+    host,
+    tcpPort: tcp.address()?.port,
+    httpPort: http.address().port,
+  }
 }

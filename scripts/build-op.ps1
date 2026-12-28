@@ -1,6 +1,6 @@
 [CmdletBinding()]
 param(
-    [ValidateSet("all", "shared", "unified")]
+    [ValidateSet("all", "shared", "unified", "diagnostics")]
     [string]$Target = "all",
     [string]$OutputDirectory
 )
@@ -22,26 +22,35 @@ if (-not (Test-Path -LiteralPath $sourcePath -PathType Container)) {
 $outputDirectoryPath = [System.IO.Path]::GetFullPath($OutputDirectory)
 New-Item -ItemType Directory -Force -Path $outputDirectoryPath | Out-Null
 
-if ($Target -notin @("all", "shared", "unified")) {
-    throw "Target must be all, shared, or unified"
-}
-
 $manifestPath = Join-Path $repositoryRoot "info.toml"
 if (-not (Test-Path -LiteralPath $manifestPath -PathType Leaf)) {
     throw "Could not find $manifestPath"
 }
 
-$artifactPath = Join-Path $outputDirectoryPath "tm-webhooks.op"
-$temporaryZip = Join-Path $outputDirectoryPath "$([guid]::NewGuid()).zip"
+$temporaryDirectory = Join-Path ([System.IO.Path]::GetTempPath()) ([guid]::NewGuid().ToString())
+New-Item -ItemType Directory -Path $temporaryDirectory | Out-Null
 try {
-    Push-Location $repositoryRoot
-    try {
-        Compress-Archive -LiteralPath "info.toml", "src" -DestinationPath $temporaryZip -CompressionLevel Optimal
-    } finally {
-        Pop-Location
+    $temporaryZip = Join-Path $temporaryDirectory "plugin.zip"
+    $artifactPath = Join-Path $outputDirectoryPath "tm-webhooks.op"
+    $inputs = @($manifestPath, $sourcePath)
+    if ($Target -eq "diagnostics") {
+        $artifactPath = Join-Path $outputDirectoryPath "tm-webhooks-dev.op"
+        $probe = Join-Path $repositoryRoot "dev/probe"
+        foreach ($file in "Probe.as", "Stream.as", "turbo.as", "next.as") {
+            if (-not (Test-Path -LiteralPath (Join-Path $probe $file) -PathType Leaf)) {
+                throw "Missing $file in $probe. Update this checkout before building diagnostics."
+            }
+        }
+        $manifest = [System.IO.File]::ReadAllText($manifestPath)
+        $manifest = $manifest -replace '(?m)^name = [^\r\n]+', 'name = "TM Webhooks (Development)"'
+        $manifest = $manifest -replace '(?m)^siteid = [^\r\n]+\r?\n?', ''
+        $developmentManifest = Join-Path $temporaryDirectory "info.toml"
+        [System.IO.File]::WriteAllText($developmentManifest, $manifest, [System.Text.UTF8Encoding]::new($false))
+        $inputs = @($developmentManifest, $sourcePath, $probe)
     }
+    Compress-Archive -LiteralPath $inputs -DestinationPath $temporaryZip -CompressionLevel Optimal
     Copy-Item -LiteralPath $temporaryZip -Destination $artifactPath -Force
     Write-Output "Created $artifactPath"
 } finally {
-    Remove-Item -LiteralPath $temporaryZip -Force -ErrorAction SilentlyContinue
+    Remove-Item -LiteralPath $temporaryDirectory -Recurse -Force -ErrorAction SilentlyContinue
 }
