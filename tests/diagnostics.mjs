@@ -14,9 +14,10 @@ import { execFileSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
-import { catalog } from '../dev/catalog.mjs'
+import { catalog, recordingCatalog } from '../dev/catalog.mjs'
 import { generate } from '../dev/generate.mjs'
 import { Framer, decode, MAX_FRAME } from '../dev/receiver/protocol.mjs'
+import { Recordings } from '../dev/receiver/recordings.mjs'
 import { isLanClient, lanHost, listen } from '../dev/receiver/server.mjs'
 
 const root = fileURLToPath(new URL('../', import.meta.url))
@@ -109,7 +110,7 @@ for (const game of ['turbo', 'next']) {
       'Refresh the PowerShell build inputs with node dev/build.mjs --update-readers'
     )
     const sources = api.classes.filter(c => c.g === game)
-    assert.equal(sources.length, game === 'next' ? 95 : 82)
+    assert.equal(sources.length, game === 'next' ? 100 : 88)
     const names = new Set(sources.map(r => r.c))
     for (const row of sources) {
       if (row.c !== 'CGameCtnApp') {
@@ -142,14 +143,191 @@ for (const game of ['turbo', 'next']) {
       readers,
       /\.PassOn\(|\.Discard\(|\.Login\b|\.KeyName\b|\.ChatText\b|\.CharPressed\b|\.GetName\(|MLFeed::|ViewingPlayerState/
     )
-    assert.match(readers, /!x\.IsPassword && !x\.IsNewPassword/)
+    const probe = read('dev/probe/Probe.as')
+    assert.match(
+      readers,
+      /x\.IsPassword \|\| x\.IsNewPassword \|\| !x\.IsVisible/
+    )
+    assert.match(readers, /!VisibleEntry\(x\)/)
+    assert.match(
+      probe,
+      /!nativeEntry\.IsPassword && !nativeEntry\.IsNewPassword/
+    )
     assert.match(readers, /x\.ControlId == ProbeNameId/)
     assert.match(readers, /Reviewed\(x\.PlaygroundScriptEventType\)/)
     assert.match(
-      readers,
-      /x\.TextFormat != CGameManialinkEntry::ETextFormat::Basic/
+      probe,
+      /entry\.TextFormat != CGameManialinkEntry::ETextFormat::Basic/
     )
+    assert.match(readers, /results && Initials\(x\.Value\)/)
+    assert.match(readers, /results && Initials\(x\.String\)/)
+    assert.match(
+      readers,
+      /!results \|\| !x\.Visible \|\| !Initials\(x\.Value, true\)/
+    )
+    assert.match(
+      readers,
+      /!results \|\| !x\.IsVisible \|\| !Initials\(x\.Label, true\)/
+    )
+    assert.match(
+      readers,
+      /if \(\(setup \|\| results\)\) \{ try \{\s+Read_CGameManialinkPage\(x\.LocalPage/
+    )
+    assert.match(readers, /x\.GhostNickname/)
+    assert.doesNotMatch(
+      readers,
+      /\.GhostLogin|\.GhostUrl|\.Ghost_Release|\.Replay_Save/
+    )
+    assert.ok(
+      readers.includes(
+        'path == "GetApp().' + (game === 'next' ? 'RootMap' : 'Challenge') + '"'
+      )
+    )
+    if (game === 'turbo') {
+      assert.match(readers, /x\.MedalGhosts\[i\]/)
+      assert.match(readers, /x\.ChallengeGhostInfos\[i\]/)
+    } else {
+      assert.match(readers, /x\.MapLoaded && !authorQueried/)
+      assert.match(readers, /x\.Map_GetAuthorGhost\(GetApp\(\)\.RootMap\)/)
+    }
   })
+  test(
+    game +
+      ' records initials, submissions and ghost sources without rewriting values',
+    async () => {
+      const cls = name => api.classes.find(r => r.g === game && r.c === name)
+      const field = (c, name) => cls(c).members.find(m => m.name === name)
+      const section = (c, path, status = 0) => [
+        word(0),
+        word(cls(c).id),
+        byte(status),
+        text(path),
+      ]
+      const event = 'CGameManialinkScriptEvent',
+        type = field(event, 'Type')
+      const header = frame(
+        game,
+        3,
+        word(cls(event).id),
+        word(type.id),
+        word(type.labels.indexOf('EntrySubmit')),
+        number(413)
+      )
+      const menu = 'CGameManialinkEntry',
+        ghost = 'CGameCtnGhost'
+      const source =
+        game === 'turbo'
+          ? 'GetApp().CurrentPlayground.MedalGhosts[2]'
+          : 'GetApp().PlaygroundScript.DataFileMgr.Map_GetAuthorGhost(GetApp().RootMap)'
+      const nickname = '  $fffÅ🚗\u0000e\u0301  '
+      const missing = frame(
+        game,
+        2,
+        ...section(
+          ghost,
+          'GetApp().Challenge.ChallengeParameters.RaceValidateGhost',
+          1
+        )
+      )
+      const results = frame(
+        game,
+        4,
+        ...section(menu, 'Layer.LocalPage.MainFrame.Controls[12]'),
+        word(field(menu, 'Value').id),
+        text('OLE'),
+        ...section('CControlLabel', 'Dialog.Childs[1]'),
+        word(field('CControlLabel', 'Label').id),
+        text('O'),
+        ...section(event, 'Page.ScriptHandler.PendingEvents[0]'),
+        word(type.id),
+        number(413),
+        ...section(ghost, 'ReplayRecord.Ghosts[1]'),
+        word(field(ghost, 'GhostNickname').id),
+        text(nickname),
+        ...section(ghost, 'Map.ChallengeParameters.RaceValidateGhost'),
+        word(field(ghost, 'RaceTime').id),
+        number(26051),
+        ...section(game === 'turbo' ? ghost : 'CGameGhostScript', source),
+        ...(game === 'turbo'
+          ? [word(field(ghost, 'GhostNickname').id), text('Gold')]
+          : [word(field('CGameGhostScript', 'Trigram').id), text('AUT')])
+      )
+      const { codes } = decode(header, api)
+      const { rows, events } = decode(results, api, codes, true)
+      assert.deepEqual(
+        rows.map(r => r.value),
+        [
+          '"OLE"',
+          '"O"',
+          '413',
+          JSON.stringify(nickname),
+          '26051',
+          game === 'turbo' ? '"Gold"' : '"AUT"',
+        ]
+      )
+      assert.equal(rows.at(-1).path, source)
+      assert.equal(events[0].label, 'EntrySubmit')
+      const directory = mkdtempSync(join(tmpdir(), 'tmw-results-'))
+      const options = { directory, api, reserveBytes: 0 }
+      const archive = new Recordings(options)
+      try {
+        archive.start(header, game, codes)
+        const { id } = archive.active.item
+        for (const packet of [missing, results, results, missing, results])
+          archive.append(packet, decode(packet, api, codes).summary)
+        archive.close()
+        const reopened = new Recordings(options)
+        const saved = await reopened.open(id)
+        const names = [
+          'Local results',
+          'Entry text',
+          'Short label',
+          'EntrySubmit',
+          'Validation ghost',
+          game === 'turbo' ? 'Medal ghost' : 'Author ghost',
+        ].sort()
+        const markers = saved.index.bookmarks()
+        assert.equal(markers.length, names.length * 2)
+        for (const ordinal of [2, 5])
+          assert.deepEqual(
+            markers
+              .filter(m => m.id === ordinal)
+              .map(m => m.name)
+              .sort(),
+            names
+          )
+        assert.deepEqual(reopened.read(saved, 3), results)
+      } finally {
+        archive.close()
+        rmSync(directory, { recursive: true, force: true })
+      }
+    }
+  )
+  test(
+    game +
+      ' replays the original inventory while keeping the live protocol strict',
+    async () => {
+      const previous = 0x3b5c29e8
+      assert.equal(recordingCatalog(api, previous).schema, previous)
+      const { header, packet, nativeName } = fixture(game)
+      for (const p of [header, packet]) p.writeUInt32LE(previous, 8)
+      assert.throws(() => decode(header, api), /mismatch/)
+      const directory = mkdtempSync(join(tmpdir(), 'tmw-old-'))
+      const replayFile = join(directory, 'old.tmw')
+      try {
+        appendFileSync(replayFile, Buffer.concat([header, packet]))
+        const archived = new Recordings({ api, replayFile })
+        const saved = await archived.open('replay')
+        assert.equal(
+          decode(archived.read(saved, 1), saved.api, saved.codes, true).rows[0]
+            .value,
+          JSON.stringify(nativeName)
+        )
+      } finally {
+        rmSync(directory, { recursive: true, force: true })
+      }
+    }
+  )
   test(
     game +
       ' preserves typed data, order, duplicate events and unknown enum numbers',

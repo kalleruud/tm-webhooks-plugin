@@ -16,7 +16,8 @@ import {
   writeSync,
 } from 'node:fs'
 import { join } from 'node:path'
-import { Framer, MAX_FRAME, decode } from './protocol.mjs'
+import { Framer, MAX_FRAME, decode, signals } from './protocol.mjs'
+import { recordingCatalog } from '../catalog.mjs'
 
 const entryBytes = 32
 const pageEntries = 1024
@@ -65,7 +66,7 @@ function packetAt(path, offset) {
 }
 
 // Each record stores an offset, the original two 64-bit clocks, packet
-// length, mode and an event flag. No per-frame JS objects stay resident.
+// length, mode and flags. Byte 30 is zero in pre-registration indexes.
 class Index {
   pages = []
   count = 0
@@ -80,6 +81,7 @@ class Index {
     page.writeUInt32LE(packet.length, at + 24)
     page[at + 28] = summary.mode
     page[at + 29] = summary.events ? 1 : 0
+    page[at + 30] = summary.signals
     this.size += packet.length
     this.count++
   }
@@ -115,12 +117,27 @@ class Index {
     }
     return frames
   }
+  bookmarks() {
+    const markers = []
+    let previous = 0
+    for (let i = 0; i < this.count; i++) {
+      const page = this.pages[Math.floor(i / pageEntries)]
+      const flags = page[(i % pageEntries) * entryBytes + 30]
+      const appeared = flags & ~previous
+      if (appeared)
+        for (const [name, bit] of Object.entries(signals))
+          if (appeared & bit) markers.push({ name, id: i + 1 })
+      previous = flags
+    }
+    return markers
+  }
 }
 
-function dictionary(packet, api) {
+function dictionary(packet, current) {
+  const api = recordingCatalog(current, packet.readUInt32LE(8))
   const { codes, summary } = decode(packet, api)
   if (!codes) throw new Error('Missing recording dictionary')
-  return { game: summary.game, codes }
+  return { game: summary.game, codes, api }
 }
 
 export class Recordings {
@@ -200,6 +217,7 @@ export class Recordings {
       const fd = openSync(path, 'wx', 0o600)
       this.active = {
         item,
+        api: this.api,
         fd,
         index,
         codes,
@@ -294,7 +312,7 @@ export class Recordings {
   }
   async load(item) {
     const packet = packetAt(item.path, 0)
-    const { game, codes } = dictionary(packet, this.api)
+    const { game, codes, api } = dictionary(packet, this.api)
     if (game !== item.game) throw new Error('Recording game mismatch')
     const index = new Index()
     index.size = packet.length
@@ -350,7 +368,7 @@ export class Recordings {
         highWaterMark: 1024 * 1024,
       })) {
         reader.push(chunk, p => {
-          const { summary, codes: again } = decode(p, this.api, codes)
+          const { summary, codes: again } = decode(p, api, codes)
           if (again || summary.game !== game)
             throw new Error('Invalid recording')
           index.add(p, summary)
@@ -360,7 +378,7 @@ export class Recordings {
     }
     item.size = index.size
     item.count = index.count
-    return { item, index, codes, markers, partial: index.size !== bytes }
+    return { item, index, codes, api, markers, partial: index.size !== bytes }
   }
   read(record, id) {
     const entry = record.index.at(id)

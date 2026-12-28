@@ -2,6 +2,17 @@ import { Buffer } from 'node:buffer'
 
 export const MAX_FRAME = 4 * 1024 * 1024
 const HEADER = 34
+// Navigation flags in the local seek index only. Each denotes a source that
+// was present, never a guessed name submission or an inferred medal.
+export const signals = {
+  'Local results': 1,
+  'Entry text': 2,
+  'Short label': 4,
+  EntrySubmit: 8,
+  'Medal ghost': 16,
+  'Validation ghost': 32,
+  'Author ghost': 64,
+}
 const states = [
   'ok',
   'null',
@@ -158,7 +169,7 @@ export function decode(buffer, api, labels = {}, includeValues = false) {
   )
   const game = [null, 'turbo', 'next'][b.byte()],
     mode = b.byte()
-  check(game && mode <= 3, 'Unknown game or mode')
+  check(game && mode <= 4, 'Unknown game or mode')
   const summary = {
     game,
     mode,
@@ -169,6 +180,7 @@ export function decode(buffer, api, labels = {}, includeValues = false) {
     fields: 0,
     events: 0,
     problems: 0,
+    signals: mode === 4 ? signals['Local results'] : 0,
   }
   const rows = [],
     codes = {},
@@ -207,6 +219,16 @@ export function decode(buffer, api, labels = {}, includeValues = false) {
         if (includeValues)
           rows.push({ path, c: cls.c, status: states[code], area: cls.area })
       } else if (cls.read === 'Queue' && cls.fields.Type) summary.events++
+      else if (cls.c === 'CGameCtnGhost') {
+        if (path.includes('.MedalGhosts['))
+          summary.signals |= signals['Medal ghost']
+        if (path.endsWith('.RaceValidateGhost'))
+          summary.signals |= signals['Validation ghost']
+      } else if (
+        cls.c === 'CGameGhostScript' &&
+        path.includes('.Map_GetAuthorGhost(')
+      )
+        summary.signals |= signals['Author ghost']
       continue
     }
     const field = cls?.members[(id & 0x7fff) - 1]
@@ -240,6 +262,18 @@ export function decode(buffer, api, labels = {}, includeValues = false) {
       ].includes(field.name)
     const v = b.read(field.type, includeValues || event)
     const label = field.labels ? labels[[cls.id, field.id, v]] : undefined
+    if (cls.c === 'CGameManialinkScriptEvent' && label === 'EntrySubmit')
+      summary.signals |= signals.EntrySubmit
+    if (
+      (cls.c === 'CControlEntry' && field.name === 'String') ||
+      (cls.c === 'CGameManialinkEntry' && field.name === 'Value')
+    )
+      summary.signals |= signals['Entry text']
+    if (
+      (cls.c === 'CControlLabel' && field.name === 'Label') ||
+      (cls.c === 'CGameManialinkLabel' && field.name === 'Value')
+    )
+      summary.signals |= signals['Short label']
     summary.fields++
     if (event && events.length < 96 && v !== '') {
       events.push({

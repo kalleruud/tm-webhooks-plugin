@@ -1,4 +1,4 @@
-[Setting name="Verified name control ID" category="Local diagnostics" description="Optional. Copy an exact control ID after checking the offline name form. Empty keeps entry text private."]
+[Setting name="Verified name control ID" category="Local diagnostics" description="Optional. Allow the exact name field on an approved setup screen or local results screen. Local results already include three-letter initials."]
 string ProbeNameId = "";
 
 [Setting name="Verified race event name" category="Local diagnostics" description="Optional. Only include extra arguments for this exact game-owned event name after checking its purpose."]
@@ -11,11 +11,25 @@ namespace RaceProbe {
     const uint MapChunk = 4;
     string mapId;
     CGameMenuFrame@ approvedFrame;
+    CGamePlayground@ finishedPlayground;
+    bool results = false;
+#if TMNEXT
+    bool authorQueried = false;
+#endif
 
-    void ResetMap() {
+    void ScanMap() {
         mapActive = true;
         mapOffset = 0;
+#if TMNEXT
+        authorQueried = false;
+#endif
+    }
+
+    void ResetMap() {
+        ScanMap();
         mapId = "";
+        @finishedPlayground = null;
+        results = false;
     }
 
     void ForgetSetup() {
@@ -69,6 +83,72 @@ namespace RaceProbe {
         auto entry = cast<CControlEntry>(menu.CurrentFocusedControl);
         return entry !is null && !entry.IsPassword && !entry.IsNewPassword && entry.IsVisible &&
             entry.IsFocused && entry.IdName == ProbeNameId;
+    }
+
+    // In Turbo Arcade the game resets RaceState before opening the initials
+    // screen. The same interactive clip also runs before the first countdown.
+    bool LocalResults(CGameCtnApp@ app) {
+        auto pg = app.CurrentPlayground;
+        if (pg !is finishedPlayground) @finishedPlayground = null;
+        bool finished = false, interactive = false;
+#if TURBO
+        for (uint i = 0; i < pg.Players.Length; i++) {
+            auto player = cast<CTrackManiaPlayer>(pg.Players[i]);
+            if (player is null || player.RaceStartTime == 0) continue;
+            if (player.RaceState == CTrackManiaPlayer::ERaceState::Finished
+                && player.CurCheckpointRaceTime != 0xffffffff) finished = true;
+            else @finishedPlayground = null;
+        }
+#endif
+        for (uint i = 0; i < pg.UIConfigs.Length; i++) {
+            auto ui = pg.UIConfigs[i];
+            if (ui is null) continue;
+            auto seq = ui.UISequence;
+            if (seq == CGamePlaygroundUIConfig::EUISequence::EndRound ||
+                seq == CGamePlaygroundUIConfig::EUISequence::Podium) finished = true;
+            if (seq == CGamePlaygroundUIConfig::EUISequence::UIInteraction ||
+                seq == CGamePlaygroundUIConfig::EUISequence::CustomMTClip_WithUIInteraction) interactive = true;
+#if TMNEXT
+            if (seq == CGamePlaygroundUIConfig::EUISequence::Finish) finished = true;
+            if (seq == CGamePlaygroundUIConfig::EUISequence::Playing) @finishedPlayground = null;
+#endif
+        }
+        if (app.PlaygroundScript !is null && app.PlaygroundScript.Solo_NewRecordSequenceInProgress) finished = true;
+        if (finished) @finishedPlayground = pg;
+        return finished || (interactive && finishedPlayground is pg);
+    }
+
+    bool HexDigit(uint8 c) {
+        return (c >= 48 && c <= 57) || (c >= 65 && c <= 70) || (c >= 97 && c <= 102);
+    }
+
+    // Plain entries must be exactly three uppercase letters. Display labels
+    // may have separate letters, spaces and game styling. Only use this test
+    // to select a control. Wide() writes the original text including styling.
+    bool Initials(const wstring &in value, bool label = false) {
+        if (!results || value.Length > 48 || (!label && value.Length != 3)) return false;
+        string s = value;
+        uint letters = 0;
+        for (uint i = 0; i < uint(s.Length); i++) {
+            uint8 c = s[i];
+            if (c >= 65 && c <= 90) {
+                letters++;
+            } else if (label && c == 32) {
+                continue;
+            } else if (label && c == 36 && i+1 < uint(s.Length)) {
+                // A color ($rgb) or a one-character font/reset code.
+                if (i+3 < uint(s.Length) && HexDigit(s[i+1]) && HexDigit(s[i+2]) && HexDigit(s[i+3])) i += 3;
+                else if ("ioswnmzg".Contains(s.SubStr(i+1, 1))) i++;
+                else return false;
+            } else return false;
+        }
+        return letters == 3 || (label && letters == 1);
+    }
+
+    bool VisibleEntry(CGameManialinkEntry@ entry) {
+        if (!entry.Visible || entry.TextFormat != CGameManialinkEntry::ETextFormat::Basic) return false;
+        auto nativeEntry = cast<CControlEntry>(entry.Control);
+        return nativeEntry is null || (nativeEntry.IsVisible && !nativeEntry.IsPassword && !nativeEntry.IsNewPassword);
     }
 
     void ShowContext(const string &in message) {
@@ -143,7 +223,6 @@ namespace RaceProbe {
             ShowContext("Offline setup");
             ResetMap();
         } else {
-            ShowContext("Local race");
 #if TMNEXT
             string uid = app.RootMap.IdName;
 #endif
@@ -154,9 +233,12 @@ namespace RaceProbe {
                 ResetMap();
                 mapId = uid;
             }
+            try { results = LocalResults(app); }
+            catch { results = false; @finishedPlayground = null; }
+            ShowContext(results ? "Local results" : "Local race");
         }
         moreMap = false;
-        StartFrame(setup ? 1 : 2);
+        StartFrame(setup ? 1 : (results ? 4 : 2));
         Read_CTrackMania(app, "GetApp()", 0);
         if (Send() && mapActive && !setup) {
             mapActive = moreMap;
@@ -169,10 +251,11 @@ void RenderMenu() {
     if (!UI::BeginMenu("TM Webhooks diagnostics")) return;
     UI::Text("Receiver: " + RaceProbe::ReceiverHost + ":" + RaceProbe::ReceiverPort);
     UI::Text(RaceProbe::status);
+    UI::Text("Includes local result initials and ghost nicknames.");
     if (RaceProbe::armed) {
         UI::Text("Dropped frames: " + RaceProbe::dropped);
         if (UI::MenuItem("Stop capture")) RaceProbe::Stop();
-        if (RaceProbe::armed && UI::MenuItem("Read map again")) RaceProbe::ResetMap();
+        if (RaceProbe::armed && UI::MenuItem("Read map again")) RaceProbe::ScanMap();
     } else if (UI::MenuItem("Start capture")) {
         RaceProbe::Start();
     }

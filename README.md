@@ -92,6 +92,8 @@ diagnostics → Start capture**. The plugin sends raw frames to the LAN receiver
 at `10.0.1.2:8765`. Open the [race inspector](http://10.0.1.2:8766/) to watch.
 The receiver automatically records every complete frame on the server. Choose a
 session under **Recording** to review a whole race or download the raw file.
+Keep capture running through name registration. The inspector can jump to
+[local results, visible initials and ghost sources](docs/diagnostics.md#test-initials-and-ghosts).
 See [recording and storage](docs/diagnostics.md#record-and-review-a-full-race)
 for retention and disk usage. The production package and normal webhook
 contract are unchanged.

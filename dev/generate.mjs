@@ -21,13 +21,14 @@ const argumentSources = {
 }
 const scopeChecks = {
   'CGameManialinkEntry.Value':
-    'setup && x.Visible && x.TextFormat == CGameManialinkEntry::ETextFormat::Basic && ProbeNameId.Length > 0 && x.ControlId == ProbeNameId',
+    '(ProbeNameId.Length > 0 && x.ControlId == ProbeNameId) || (results && Initials(x.Value))',
   'CControlEntry.String':
-    'setup && x.IsVisible && !x.IsPassword && !x.IsNewPassword && ProbeNameId.Length > 0 && x.IdName == ProbeNameId',
+    '(ProbeNameId.Length > 0 && x.IdName == ProbeNameId) || (results && Initials(x.String))',
   'CGameCtnMenusManiaPlanet.SelectedName':
-    'setup && ProbeNameId.Length > 0 && x.Menus !is null && x.Menus.CurrentFrame is approvedFrame && VerifiedFocus(x.Menus)',
+    'results || (setup && ProbeNameId.Length > 0 && x.Menus !is null && x.Menus.CurrentFrame is approvedFrame && VerifiedFocus(x.Menus))',
+  'CGameCtnMenusManiaPlanet.SelectedNickname': 'results',
 }
-const menuOnly = new Set([
+const menuSources = new Set([
   'CGameMenu',
   'CGameMenuFrame',
   'CGameManiaAppTitle',
@@ -35,6 +36,8 @@ const menuOnly = new Set([
   'CGameManialinkFrame',
   'CGameManialinkEntry',
   'CGameManialinkPage',
+  'CGameManialinkLabel',
+  'CControlLabel',
 ])
 const geometry = new Set([
   'Blocks',
@@ -125,8 +128,14 @@ function callChild(target, field, declared, array, childPath, owner) {
   if (!declared.includes('@') && child === 'NSceneVehiclePhy_SStuntFigure')
     return `ReadLatestFigure(${value}, ${path}, depth+1);`
   if (child === base) return `${read}(${value}, ${path}, depth+1);`
-  const quiet = ['Childs', 'Controls'].includes(field)
-  return `{
+  const quiet = ['Childs', 'Controls', 'Blocks'].includes(field)
+  // The HUD tree also runs during ordinary driving. Only try the extra
+  // entry and label casts on local result screens.
+  const resultControl =
+    (field === 'Childs' &&
+      ['CControlEntry', 'CControlLabel'].includes(child)) ||
+    child === 'CGameManialinkLabel'
+  return `${resultControl ? 'if (results) ' : ''}{
     auto candidate = cast<${child}>(${value});
     if (candidate !is null) ${read}(candidate, ${path}, depth+1);
     ${quiet ? '' : `else Section(${target.id}, ${path}, ${value} is null ? Missing : WrongClass);`}
@@ -161,14 +170,19 @@ function edge(row, field, link, game) {
       }`
   }
   const conditions = []
+  const mediaTrack = row.c === 'CGameCtnMediaTrack'
+  const chunk = !mediaTrack && mapArray(field)
   if (
     row.c === 'CTrackMania' &&
     !['MenuManager', 'ActiveMenus', 'LoadProgress'].includes(field)
   )
     conditions.push('!setup')
-  if (names.every(c => menuOnly.has(c))) conditions.push('setup')
+  if (names.every(c => menuSources.has(c)))
+    conditions.push('(setup || results)')
   if (field === 'Page' && row.c === 'CGameManialinkScriptHandler')
-    conditions.push('!path.EndsWith(".ScriptHandler")')
+    conditions.push(
+      '!path.EndsWith(".ScriptHandler") && (setup || x.PageIsVisible)'
+    )
   if (
     row.c === 'CGameCtnMenusManiaPlanet' &&
     ![
@@ -179,20 +193,44 @@ function edge(row, field, link, game) {
     ].includes(field)
   )
     conditions.push('!setup')
-  if (row.c === 'CGameMenu' && field === 'CurrentFocusedControl')
-    conditions.push('x.CurrentFrame is approvedFrame')
-  if (field === 'ManialinkScriptHandlerMenus') conditions.push('setup')
-  if (row.c === 'CGameManiaAppTitle' && field === 'UILayers')
-    conditions.push('setup')
+  if (field === 'ManialinkScriptHandlerMenus')
+    conditions.push('(setup || results)')
+  if (
+    row.c === 'CGameMenuFrame' ||
+    field === 'ManialinkPage' ||
+    field === 'UIReplayLayers' ||
+    (field === 'UILayers' &&
+      !['CGameManiaAppTitle', 'CGameManiaAppPlayground'].includes(row.c))
+  )
+    conditions.push('results')
+  // The same UI config is also reachable from a large number of script
+  // handles. Walk its layers through the local playground's slots only.
+  if (row.c === 'CGamePlaygroundUIConfig' && field === 'UILayers')
+    conditions.push('path.StartsWith("GetApp().CurrentPlayground.UIConfigs[")')
+  if (row.c === 'CGameManialinkScriptEvent' && field === 'Control')
+    conditions.push(
+      '(setup || x.Type == CGameManialinkScriptEvent::EType::EntrySubmit)'
+    )
+  if (field === 'DataFileMgr') conditions.push('x.MapLoaded && !authorQueried')
+  if (row.c === 'CGameDataFileManagerScript') {
+    // The returned object is a script ghost. Never serialize a handle or
+    // load, save, release or play an asset on the game's behalf.
+    visit = 'authorQueried = true;\n      ' + visit
+  }
   const nestedInMap = [
     'CGameCtnBlock',
     'CGameCtnAnchoredObject',
     'CGameCtnBlockInfo',
     'CSmScriptMapLandmark',
   ].includes(row.c)
-  if (mapArray(field) || field === 'CurrentCampaign')
+  if (chunk || field === 'CurrentCampaign')
     conditions.push('mapActive && !setup')
-  else if (
+  else if (field === 'ChallengeParameters') {
+    const root = row.g === 'turbo' ? 'Challenge' : 'RootMap'
+    conditions.push(
+      `((mapActive && mapOffset == 0) || path == "GetApp().${root}")`
+    )
+  } else if (
     !nestedInMap &&
     targets.every(t => t.read === 'Map') &&
     ![
@@ -203,7 +241,6 @@ function edge(row, field, link, game) {
   )
     conditions.push('mapActive && mapOffset == 0')
   if (array) {
-    const chunk = mapArray(field)
     const max =
       field === 'Childs' || field === 'Controls'
         ? 128
@@ -263,15 +300,25 @@ function reader(row, game, copy = false) {
     gates.push(`if (${comparisons.join(' || ')}) return;`)
   }
   if (c === 'CGameMenu')
-    gates.push('if (x.CurrentFrame !is approvedFrame) return;')
+    gates.push(
+      'if (x.CurrentFrame is null || !x.CurrentFrame.IsVisible || (!results && x.CurrentFrame !is approvedFrame)) return;'
+    )
   if (c === 'CGameUILayer') gates.push('if (!x.IsVisible) return;')
   if (c === 'CControlContainer') gates.push('if (!x.IsVisible) return;')
   if (c === 'CGameManialinkFrame') gates.push('if (!x.Visible) return;')
   if (c === 'CControlEntry')
-    gates.push('if (x.IsPassword || x.IsNewPassword || !x.IsVisible) return;')
-  if (c === 'CGameManialinkEntry')
     gates.push(
-      'if (!x.Visible || x.TextFormat != CGameManialinkEntry::ETextFormat::Basic) return;'
+      'if ((!setup && !results) || x.IsPassword || x.IsNewPassword || !x.IsVisible) return;'
+    )
+  if (c === 'CGameManialinkEntry')
+    gates.push('if ((!setup && !results) || !VisibleEntry(x)) return;')
+  if (c === 'CGameManialinkLabel')
+    gates.push(
+      'if (!results || !x.Visible || !Initials(x.Value, true)) return;'
+    )
+  if (c === 'CControlLabel')
+    gates.push(
+      'if (!results || !x.IsVisible || !Initials(x.Label, true)) return;'
     )
   const values = members.filter(m => !m.name.startsWith('CanRespawnPlayer('))
   const linksInOrder = Object.entries(links).sort(

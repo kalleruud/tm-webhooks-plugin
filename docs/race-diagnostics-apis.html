@@ -494,9 +494,9 @@
       <footer>
         <p>
           Each game has its own list. Fields keep their declared types. Six Next
-          queries return additional values if verified read-only. Object links
-          show how to reach a source. The probe never sends object handles. Enum
-          labels are for reference only.
+          queries return scalar values. The map author query returns a ghost
+          object. Object links show how to reach a source. The probe never sends
+          object handles. Enum labels are for reference only.
         </p>
         <details>
           <summary>How to read and test the list</summary>
@@ -509,10 +509,10 @@
           <p>
             Read live values and pending entries every rendered frame. Read
             setup and result sources while present. Read map data on load,
-            selection or capture start. Verify eligible local name controls
-            before reading their text. For event arguments and custom arrays,
-            verify the game-owned race source first. Withhold unknown payloads
-            and unsupported types.
+            selection or capture start. Result screens include uppercase
+            initials. Verify the exact name control before reading longer text.
+            For event arguments and custom arrays, verify the game-owned race
+            source first. Withhold unknown payloads and unsupported types.
           </p>
           <p>
             Export uses the active filters and includes columns for game build,
@@ -2295,12 +2295,13 @@
             "Visible": "bool",
             "IsFocused": "bool"
           },
-          "note": "Only a known local page and its name form. Walk a bounded set of child controls.",
+          "note": "Bounded traversal of visible controls on approved offline setup and local result pages.",
           "links": {
             "Controls": [
               "MwFastBuffer\u003cCGameManialinkControl@>",
               "CGameManialinkFrame",
-              "CGameManialinkEntry"
+              "CGameManialinkEntry",
+              "CGameManialinkLabel"
             ]
           }
         },
@@ -2319,12 +2320,13 @@
             "Visible": "bool",
             "IsFocused": "bool"
           },
-          "note": "Only a known local page and its name form. Walk a bounded set of child controls.",
+          "note": "Bounded traversal of visible controls on approved offline setup and local result pages.",
           "links": {
             "Controls": [
               "MwFastBuffer\u003cCGameManialinkControl@>",
               "CGameManialinkFrame",
-              "CGameManialinkEntry"
+              "CGameManialinkEntry",
+              "CGameManialinkLabel"
             ]
           }
         },
@@ -2505,7 +2507,8 @@
             "MenuChooseChallenge_ChallengesCount": "uint",
             "MenuChooseChallenge_Flatten": "bool",
             "MenuChooseChallenge_SortByName": "bool",
-            "MenuChooseChallenge_SortOrderAsc": "bool"
+            "MenuChooseChallenge_SortOrderAsc": "bool",
+            "SelectedNickname": "wstring"
           },
           "enums": {
             "HotSeatGameMode": ["_HotSeat_Time", "_HotSeat_Tries"],
@@ -2536,7 +2539,8 @@
             ]
           },
           "when": {
-            "SelectedName": "Only on a verified offline name screen. Its meaning needs testing."
+            "SelectedName": "Approved setup with verified focus or local results. A selection alone does not prove submission.",
+            "SelectedNickname": "Local results only. Compare with submitted initials and the recorded ghost."
           }
         },
         {
@@ -2564,7 +2568,8 @@
             "MenuChooseChallenge_ChallengesCount": "uint",
             "MenuChooseChallenge_Flatten": "bool",
             "MenuChooseChallenge_SortByName": "bool",
-            "MenuChooseChallenge_SortOrderAsc": "bool"
+            "MenuChooseChallenge_SortOrderAsc": "bool",
+            "SelectedNickname": "wstring"
           },
           "enums": {
             "HotSeatGameMode": ["_HotSeat_Time", "_HotSeat_Tries"],
@@ -2595,7 +2600,8 @@
             ]
           },
           "when": {
-            "SelectedName": "Only on a verified offline name screen. Its meaning needs testing."
+            "SelectedName": "Approved setup with verified focus or local results. A selection alone does not prove submission.",
+            "SelectedNickname": "Local results only. Compare with submitted initials and the recorded ghost."
           }
         },
         {
@@ -2718,6 +2724,14 @@
             "IsVisible": "bool",
             "IsFocused": "bool",
             "IsSelected": "bool"
+          },
+          "links": {
+            "Childs": [
+              "MwFastArray\u003cCControlBase@>",
+              "CControlEntry",
+              "CControlLabel",
+              "CControlContainer"
+            ]
           }
         },
         {
@@ -2732,6 +2746,14 @@
             "IsVisible": "bool",
             "IsFocused": "bool",
             "IsSelected": "bool"
+          },
+          "links": {
+            "Childs": [
+              "MwFastArray\u003cCControlBase@>",
+              "CControlEntry",
+              "CControlLabel",
+              "CControlContainer"
+            ]
           }
         },
         {
@@ -2782,7 +2804,10 @@
           "area": "Offline setup and roster",
           "via": [
             "CGameManiaAppTitle.UILayers[]",
-            "CGameManiaAppPlayground.UILayers[]"
+            "CGameManiaAppPlayground.UILayers[]",
+            "CGamePlaygroundUIConfig.UILayers[]",
+            "CGamePlaygroundUIConfigMgr.UILayers[]",
+            "CGamePlaygroundUIConfigMgr.UIReplayLayers[]"
           ],
           "read": "Setup",
           "doc": "https://turbo.openplanet.dev/Game/CGameUILayer",
@@ -2859,7 +2884,10 @@
           "area": "Offline setup and roster",
           "via": [
             "CGameManiaAppTitle.UILayers[]",
-            "CGameManiaAppPlayground.UILayers[]"
+            "CGameManiaAppPlayground.UILayers[]",
+            "CGamePlaygroundUIConfig.UILayers[]",
+            "CGamePlaygroundUIConfigMgrScript.UILayers[]",
+            "CGamePlaygroundUIConfigMgrScript.UIReplayLayers[]"
           ],
           "read": "Setup",
           "doc": "https://next.openplanet.dev/Game/CGameUILayer",
@@ -3045,7 +3073,7 @@
             "IsFocused": "bool",
             "MaxLine": "int"
           },
-          "note": "Value only for a verified local player-name field in basic text mode.",
+          "note": "Visible plain text only. Keep a verified name field on approved setup or local results, or three uppercase initials on local results. Exclude passwords.",
           "enums": {
             "TextFormat": ["Basic", "Script", "Password", "Newpassword"]
           },
@@ -3071,7 +3099,7 @@
             "MaxLine": "int",
             "MaxLength": "int"
           },
-          "note": "Value only for a verified local player-name field in basic text mode.",
+          "note": "Visible plain text only. Keep a verified name field on approved setup or local results, or three uppercase initials on local results. Exclude passwords.",
           "enums": {
             "TextFormat": ["Basic", "Script", "Password", "Newpassword"],
             "GetValueType()": [
@@ -3104,7 +3132,9 @@
           "area": "Offline setup and roster",
           "via": [
             "CGameMenu.CurrentFocusedControl",
-            "CGameManialinkEntry.Control"
+            "CGameManialinkEntry.Control",
+            "CControlContainer.Childs[]",
+            "CGameMenuFrame.Childs[]"
           ],
           "read": "Setup",
           "doc": "https://turbo.openplanet.dev/Control/CControlEntry",
@@ -3120,7 +3150,7 @@
             "IsVisible": "bool",
             "ValidateOnLostFocus": "bool"
           },
-          "note": "Only verified offline player-name controls. Never read password or unrelated text fields.",
+          "note": "Visible plain text only. Keep a verified name field on approved setup or local results, or three uppercase initials on local results. Exclude passwords.",
           "enums": {
             "Type": [
               "Unknown",
@@ -3149,7 +3179,9 @@
           "area": "Offline setup and roster",
           "via": [
             "CGameMenu.CurrentFocusedControl",
-            "CGameManialinkEntry.Control"
+            "CGameManialinkEntry.Control",
+            "CControlContainer.Childs[]",
+            "CGameMenuFrame.Childs[]"
           ],
           "read": "Setup",
           "doc": "https://next.openplanet.dev/Control/CControlEntry",
@@ -3165,7 +3197,7 @@
             "IsVisible": "bool",
             "SetValueOnFocusLost": "bool"
           },
-          "note": "Only verified offline player-name controls. Never read password or unrelated text fields.",
+          "note": "Visible plain text only. Keep a verified name field on approved setup or local results, or three uppercase initials on local results. Exclude passwords.",
           "enums": {
             "Type": [
               "Unknown",
@@ -3252,7 +3284,8 @@
               "CTrackManiaRaceMultiLocal",
               "CGamePlayground",
               "CTrackManiaRace",
-              "CGameCtnPlayground"
+              "CGameCtnPlayground",
+              "CTrackManiaRace1PGhosts"
             ],
             "MenuManager": [
               "CGameCtnMenusManiaPlanet@",
@@ -3595,6 +3628,10 @@
             "MapList": [
               "MwFastBuffer\u003cCGameCtnChallengeInfo@>",
               "CGameCtnChallengeInfo"
+            ],
+            "DataFileMgr": [
+              "CGameDataFileManagerScript@",
+              "CGameDataFileManagerScript"
             ]
           }
         },
@@ -4866,6 +4903,11 @@
             "LocalPlayerConfig3": [
               "CGamePlaygroundUIConfig@",
               "CGamePlaygroundUIConfig"
+            ],
+            "UILayers": ["MwFastBuffer\u003cCGameUILayer@>", "CGameUILayer"],
+            "UIReplayLayers": [
+              "MwFastBuffer\u003cCGameUILayer@>",
+              "CGameUILayer"
             ]
           }
         },
@@ -4909,6 +4951,11 @@
             "LocalPlayerConfig3": [
               "CGamePlaygroundUIConfig@",
               "CGamePlaygroundUIConfig"
+            ],
+            "UILayers": ["MwFastBuffer\u003cCGameUILayer@>", "CGameUILayer"],
+            "UIReplayLayers": [
+              "MwFastBuffer\u003cCGameUILayer@>",
+              "CGameUILayer"
             ]
           }
         },
@@ -5057,6 +5104,9 @@
               "Forbidden",
               "Manual"
             ]
+          },
+          "links": {
+            "UILayers": ["MwFastBuffer\u003cCGameUILayer@>", "CGameUILayer"]
           }
         },
         {
@@ -5224,6 +5274,9 @@
               "Forbidden",
               "Manual"
             ]
+          },
+          "links": {
+            "UILayers": ["MwFastBuffer\u003cCGameUILayer@>", "CGameUILayer"]
           }
         },
         {
@@ -5368,6 +5421,12 @@
             "Name": "wstring",
             "StopOnRespawn": "bool",
             "LocalPlayerGhostId": "uint"
+          },
+          "links": {
+            "Tracks": [
+              "MwFastBuffer\u003cCGameCtnMediaTrack@>",
+              "CGameCtnMediaTrack"
+            ]
           }
         },
         {
@@ -5390,6 +5449,12 @@
             "StopWhenRespawn": "bool",
             "StopWhenLeave": "bool",
             "TriggersBeforeRaceStart": "bool"
+          },
+          "links": {
+            "Tracks": [
+              "MwFastBuffer\u003cCGameCtnMediaTrack@>",
+              "CGameCtnMediaTrack"
+            ]
           }
         },
         {
@@ -5407,7 +5472,8 @@
             "IsCustom": "bool",
             "RecordTime": "uint",
             "Record": "uint",
-            "OldRecord": "uint"
+            "OldRecord": "uint",
+            "MustUploadReplay": "bool"
           },
           "note": "Read only when a local record object exists.",
           "enums": {
@@ -5422,6 +5488,9 @@
               "Uploading",
               "Completed"
             ]
+          },
+          "links": {
+            "ChallengeInfo": ["CGameCtnChallengeInfo@", "CGameCtnChallengeInfo"]
           }
         },
         {
@@ -5653,12 +5722,17 @@
           "via": [
             "CGamePlaygroundScript.Ghosts[]",
             "CSmArenaRulesMode.GhostRecorder_Ghosts[]",
-            "CGameManiaAppPlaygroundScriptEvent.Ghost"
+            "CGameManiaAppPlaygroundScriptEvent.Ghost",
+            "CGameDataFileManagerScript.Map_GetAuthorGhost(GetApp().RootMap)"
           ],
           "read": "Results",
           "doc": "https://next.openplanet.dev/Game/CGameGhostScript",
-          "fields": { "Id": "MwId" },
-          "note": "Use the object ID and its result only.",
+          "fields": {
+            "Id": "MwId",
+            "Nickname": "wstring",
+            "Trigram": "string"
+          },
+          "note": "Read the script ghost identity and result. Compare the author query with replay, recorder and playground sources.",
           "links": { "Result": ["CTmRaceResultNod@", "CTmRaceResultNod"] }
         },
         {
@@ -5670,7 +5744,9 @@
             "CGameCtnPlayground.PlayerBestGhost",
             "CGameCtnReplayRecord.Ghosts[]",
             "CGameCtnChallengeParameters.RaceValidateGhost",
-            "CTrackManiaRace.RaceGhosts[]"
+            "CTrackManiaRace.RaceGhosts[]",
+            "CGameCtnMediaBlockGhost.GhostModel",
+            "CTrackManiaRace1PGhosts.MedalGhosts[]"
           ],
           "read": "Results",
           "doc": "https://turbo.openplanet.dev/Game/CGameCtnGhost",
@@ -5684,9 +5760,11 @@
             "RaceTime": "uint",
             "NbRespawns": "uint",
             "StuntsScore": "uint",
-            "EventsDuration": "uint"
+            "EventsDuration": "uint",
+            "GhostNickname": "wstring",
+            "Id": "MwId"
           },
-          "note": "Keep local playback metadata separate from live car state."
+          "note": "Keep nickname, time and recording context on the original ghost path. Player, validation, medal and replay ghosts have different sources."
         },
         {
           "g": "next",
@@ -5696,7 +5774,8 @@
             "CGameCtnPlayground.PlayerRecordedGhost",
             "CGameCtnPlayground.PlayerBestGhost",
             "CGameCtnReplayRecord.Ghosts[]",
-            "CGameCtnChallengeParameters.RaceValidateGhost"
+            "CGameCtnChallengeParameters.RaceValidateGhost",
+            "CGameCtnMediaBlockGhostTM.GhostModel"
           ],
           "read": "Results",
           "doc": "https://next.openplanet.dev/Game/CGameCtnGhost",
@@ -5713,9 +5792,12 @@
             "ModelIdentCollection_Text": "SConstString",
             "Validate_ChallengeUid": "MwId",
             "Validate_GameMode": "string",
-            "Validate_TitleId": "string"
+            "Validate_TitleId": "string",
+            "GhostNickname": "wstring",
+            "Id": "MwId",
+            "GhostTrigram": "string"
           },
-          "note": "Keep local playback metadata separate from live car state.",
+          "note": "Keep nickname, time and recording context on the original ghost path. Player, validation, medal and replay ghosts have different sources.",
           "blocked": ["ModelIdentCollection_Text"],
           "enums": { "ModelIdentCollection": ["Dummy"] }
         },
@@ -5766,7 +5848,8 @@
             "Rank": "uint",
             "Count": "uint",
             "Medal": "CGameHighScore::EMedal",
-            "Name": "wstring"
+            "Name": "wstring",
+            "GhostName": "string"
           },
           "enums": {
             "Medal": ["None", "Finished", "Bronze", "Silver", "Gold", "Author"]
@@ -6005,7 +6088,8 @@
           "via": [
             "CGameCtnChallenge.MapInfo",
             "CGameCtnMenusManiaPlanet.SelectedChallengeInfo",
-            "CGamePlaygroundScript.MapList[]"
+            "CGamePlaygroundScript.MapList[]",
+            "CGameOfficialRecord.ChallengeInfo"
           ],
           "read": "Map",
           "doc": "https://turbo.openplanet.dev/Game/CGameCtnChallengeInfo",
@@ -6143,7 +6227,8 @@
             "Style": "wstring",
             "IsValidatedForScriptModes": "bool"
           },
-          "links": { "RaceValidateGhost": ["CGameCtnGhost@", "CGameCtnGhost"] }
+          "links": { "RaceValidateGhost": ["CGameCtnGhost@", "CGameCtnGhost"] },
+          "note": "Recheck the active map and RaceValidateGhost every local frame, including after loading. Other map aliases are sampled on map load."
         },
         {
           "g": "next",
@@ -6164,7 +6249,8 @@
             "Style": "wstring",
             "IsValidatedForScriptModes": "bool"
           },
-          "links": { "RaceValidateGhost": ["CGameCtnGhost@", "CGameCtnGhost"] }
+          "links": { "RaceValidateGhost": ["CGameCtnGhost@", "CGameCtnGhost"] },
+          "note": "Recheck the active map and RaceValidateGhost every local frame, including after loading. Other map aliases are sampled on map load."
         },
         {
           "g": "turbo",
@@ -7317,7 +7403,8 @@
             ],
             "Challenge": ["CGameCtnChallenge@", "CGameCtnChallenge"],
             "InterfaceRoot": ["CControlContainer@", "CControlContainer"],
-            "Podium": ["CGamePodium@", "CGamePodium"]
+            "Podium": ["CGamePodium@", "CGamePodium"],
+            "ManialinkPage": ["CControlFrame@", "CControlContainer"]
           }
         },
         {
@@ -7338,7 +7425,8 @@
               "CGameScriptHandlerPlaygroundInterface"
             ],
             "Challenge": ["CGameCtnChallenge@", "CGameCtnChallenge"],
-            "InterfaceRoot": ["CControlContainer@", "CControlContainer"]
+            "InterfaceRoot": ["CControlContainer@", "CControlContainer"],
+            "ManialinkPage": ["CControlFrame@", "CControlContainer"]
           }
         },
         {
@@ -7347,19 +7435,23 @@
           "area": "Object access",
           "via": [
             "CGamePlaygroundInterface.InterfaceRoot",
-            "CControlContainer.Childs[]"
+            "CControlContainer.Childs[]",
+            "CGameMenuFrame.Childs[]",
+            "CGamePlaygroundInterface.ManialinkPage"
           ],
           "read": "Route",
           "doc": "https://turbo.openplanet.dev/Control/CControlContainer",
           "fields": {},
-          "note": "Only follow the local score panel and its known child controls.",
+          "note": "Read race score controls and, during local results, visible name entries and initials labels.",
           "links": {
             "Childs": [
               "MwFastArray\u003cCControlBase@>",
               "CGamePlaygroundControlScores",
               "CTrackManiaControlPlayerInfoCard",
               "CTrackManiaControlRaceScoreCard",
-              "CControlContainer"
+              "CControlContainer",
+              "CControlEntry",
+              "CControlLabel"
             ]
           }
         },
@@ -7369,17 +7461,21 @@
           "area": "Object access",
           "via": [
             "CGamePlaygroundInterface.InterfaceRoot",
-            "CControlContainer.Childs[]"
+            "CControlContainer.Childs[]",
+            "CGameMenuFrame.Childs[]",
+            "CGamePlaygroundInterface.ManialinkPage"
           ],
           "read": "Route",
           "doc": "https://next.openplanet.dev/Control/CControlContainer",
           "fields": {},
-          "note": "Only follow the local score panel and its known child controls.",
+          "note": "Read race score controls and, during local results, visible name entries and initials labels.",
           "links": {
             "Childs": [
               "MwFastArray\u003cCControlBase@>",
               "CGamePlaygroundControlScores",
-              "CControlContainer"
+              "CControlContainer",
+              "CControlEntry",
+              "CControlLabel"
             ]
           }
         },
@@ -7533,6 +7629,180 @@
               "NSceneDyna_SItemState"
             ]
           }
+        },
+        {
+          "g": "turbo",
+          "c": "CGameManialinkLabel",
+          "area": "Offline setup and roster",
+          "via": ["CGameManialinkFrame.Controls[]"],
+          "read": "Results",
+          "doc": "https://turbo.openplanet.dev/Game/CGameManialinkLabel",
+          "fields": {
+            "ControlId": "string",
+            "Visible": "bool",
+            "Value": "wstring",
+            "AbsolutePosition_V3": "vec2"
+          },
+          "note": "Visible local result labels only. Include three uppercase initials or a single uppercase letter, including game formatting and spaces."
+        },
+        {
+          "g": "turbo",
+          "c": "CControlLabel",
+          "area": "Offline setup and roster",
+          "via": ["CControlContainer.Childs[]", "CGameMenuFrame.Childs[]"],
+          "read": "Results",
+          "doc": "https://turbo.openplanet.dev/Control/CControlLabel",
+          "fields": {
+            "IdName": "string",
+            "IsVisible": "bool",
+            "Label": "wstring"
+          },
+          "note": "Visible local result labels only. Include three uppercase initials or a single uppercase letter, including game formatting and spaces."
+        },
+        {
+          "g": "turbo",
+          "c": "CGameCtnMediaTrack",
+          "area": "Results and ghosts",
+          "via": ["CGameCtnMediaClip.Tracks[]"],
+          "read": "Route",
+          "doc": "https://turbo.openplanet.dev/Game/CGameCtnMediaTrack",
+          "fields": {},
+          "note": "Follow only ghost blocks. Preserve the actual track and block indices.",
+          "links": {
+            "Blocks": [
+              "MwFastBuffer\u003cCGameCtnMediaBlock@>",
+              "CGameCtnMediaBlockGhost"
+            ]
+          }
+        },
+        {
+          "g": "turbo",
+          "c": "CGameCtnMediaBlockGhost",
+          "area": "Results and ghosts",
+          "via": ["CGameCtnMediaTrack.Blocks[]"],
+          "read": "Results",
+          "doc": "https://turbo.openplanet.dev/Game/CGameCtnMediaBlockGhost",
+          "fields": {
+            "Start": "float",
+            "End": "float",
+            "StartOffset": "float",
+            "IsActive": "bool",
+            "IsInstalled": "bool"
+          },
+          "note": "An embedded ghost can belong to a replay or map clip. Its presence does not establish a medal.",
+          "links": { "GhostModel": ["CGameCtnGhost@", "CGameCtnGhost"] }
+        },
+        {
+          "g": "turbo",
+          "c": "CTrackManiaRace1PGhosts",
+          "area": "Results and ghosts",
+          "via": ["CTrackMania.CurrentPlayground"],
+          "read": "Route",
+          "doc": "https://turbo.openplanet.dev/TrackMania/CTrackManiaRace1PGhosts",
+          "fields": {},
+          "note": "Only on playgrounds supporting this class. No medal is inferred from a slot number.",
+          "links": {
+            "MedalGhosts": [
+              "MwFastArray\u003cCGameCtnGhost@>",
+              "CGameCtnGhost"
+            ],
+            "ChallengeGhostInfos": [
+              "MwFastBuffer\u003cCGameCtnGhostInfo@>",
+              "CGameCtnGhostInfo"
+            ]
+          }
+        },
+        {
+          "g": "turbo",
+          "c": "CGameCtnGhostInfo",
+          "area": "Results and ghosts",
+          "via": ["CTrackManiaRace1PGhosts.ChallengeGhostInfos[]"],
+          "read": "Results",
+          "doc": "https://turbo.openplanet.dev/Game/CGameCtnGhostInfo",
+          "fields": {
+            "Time": "uint",
+            "StuntsScore": "uint",
+            "Nickname": "wstring"
+          },
+          "note": "Challenge ghost list metadata. Keep the original buffer index."
+        },
+        {
+          "g": "next",
+          "c": "CGameManialinkLabel",
+          "area": "Offline setup and roster",
+          "via": ["CGameManialinkFrame.Controls[]"],
+          "read": "Results",
+          "doc": "https://next.openplanet.dev/Game/CGameManialinkLabel",
+          "fields": {
+            "ControlId": "string",
+            "Visible": "bool",
+            "Value": "wstring",
+            "AbsolutePosition_V3": "vec2"
+          },
+          "note": "Visible local result labels only. Include three uppercase initials or a single uppercase letter, including game formatting and spaces."
+        },
+        {
+          "g": "next",
+          "c": "CControlLabel",
+          "area": "Offline setup and roster",
+          "via": ["CControlContainer.Childs[]", "CGameMenuFrame.Childs[]"],
+          "read": "Results",
+          "doc": "https://next.openplanet.dev/Control/CControlLabel",
+          "fields": {
+            "IdName": "string",
+            "IsVisible": "bool",
+            "Label": "wstring"
+          },
+          "note": "Visible local result labels only. Include three uppercase initials or a single uppercase letter, including game formatting and spaces."
+        },
+        {
+          "g": "next",
+          "c": "CGameCtnMediaTrack",
+          "area": "Results and ghosts",
+          "via": ["CGameCtnMediaClip.Tracks[]"],
+          "read": "Route",
+          "doc": "https://next.openplanet.dev/Game/CGameCtnMediaTrack",
+          "fields": {},
+          "note": "Follow only ghost blocks. Preserve the actual track and block indices.",
+          "links": {
+            "Blocks": [
+              "MwFastBuffer\u003cCGameCtnMediaBlock@>",
+              "CGameCtnMediaBlockGhostTM"
+            ]
+          }
+        },
+        {
+          "g": "next",
+          "c": "CGameCtnMediaBlockGhostTM",
+          "area": "Results and ghosts",
+          "via": ["CGameCtnMediaTrack.Blocks[]"],
+          "read": "Results",
+          "doc": "https://next.openplanet.dev/Game/CGameCtnMediaBlockGhostTM",
+          "fields": {
+            "Start": "float",
+            "End": "float",
+            "StartOffset": "float",
+            "IsActive": "bool",
+            "IsInstalled": "bool"
+          },
+          "note": "An embedded ghost can belong to a replay or map clip. Its presence does not establish a medal.",
+          "links": { "GhostModel": ["CGameCtnGhost@", "CGameCtnGhost"] }
+        },
+        {
+          "g": "next",
+          "c": "CGameDataFileManagerScript",
+          "area": "Results and ghosts",
+          "via": ["CGamePlaygroundScript.DataFileMgr"],
+          "read": "Route",
+          "doc": "https://next.openplanet.dev/Game/CGameDataFileManagerScript",
+          "fields": {},
+          "note": "Request the active map author ghost once after map load or Read map again. Follow its public result fields only.",
+          "links": {
+            "Map_GetAuthorGhost(GetApp().RootMap)": [
+              "CGameGhostScript@",
+              "CGameGhostScript"
+            ]
+          }
         }
       ]
     </script>
@@ -7548,7 +7818,7 @@
       const games = { turbo: 'Turbo', next: 'Next' }
       const timing = {
         Frame: 'Every frame',
-        Setup: 'Local setup',
+        Setup: 'Local setup and results',
         Results: 'When present',
         Map: 'Map load',
         Queue: 'Pending entries',
@@ -7556,7 +7826,8 @@
       }
       const topics = {
         'Offline names':
-          /EntrySubmit|CGameManialinkEntry\.|CControlEntry\.|PlayerName\d|SelectedName|^(CGameHighScore|CGamePlayerInfo|CTrackManiaPlayerInfo|CTrackManiaPlayer|CTmRaceRulesPlayer|CSmScriptPlayer)\.Name$|StrPlayerName|\.StrName$|MultiLocalPlayerInfos|CurrentFocusedControl|ControlId/i,
+          /EntrySubmit|CGameManialinkEntry\.|CControlEntry\.|PlayerName\d|SelectedName|SelectedNickname|CGameManialinkLabel\.|CControlLabel\.|Nickname|Trigram|^(CGameHighScore|CGamePlayerInfo|CTrackManiaPlayerInfo|CTrackManiaPlayer|CTmRaceRulesPlayer|CSmScriptPlayer)\.Name$|StrPlayerName|\.StrName$|MultiLocalPlayerInfos|CurrentFocusedControl|ControlId/i,
+        Ghosts: /ghost|replay|CGameOfficialRecord|RecordingContext/i,
         'Car position':
           /^(CTrackManiaPlayer|CTmRaceRulesPlayer|CSmScriptPlayer|CGameScriptVehicle|CSceneVehicleVisState|CSmArenaRulesEvent)\.(Position|SpawnLoc|PlayerLastPosition|Velocity|WorldVel|Up|Dir|Left|AimDirection|UpDirection|LeftDirection|Speed|DisplaySpeed|FrontSpeed|IsEntityStateAvailable)$/i,
         Crashes:

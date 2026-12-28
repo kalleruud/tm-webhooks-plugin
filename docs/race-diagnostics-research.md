@@ -6,28 +6,40 @@ See the [installation guide](diagnostics.md) for the implemented development kit
 
 ## What the probe would read
 
-The first pass includes **2,104 candidate fields**, **six read queries** and **341 object links** across 121 different class names. A class in both games has two entries. Count fields once per game, class and member, including inherited fields. Several classes can expose the same underlying state. The totals describe the test list. They do not predict the number of distinct events or readings per frame.
+The inventory includes **2,142 candidate fields**, **six scalar queries** and **362 object links** across 129 different class names. The links include the Next map author ghost query. A class in both games has two entries. Count fields once per game, class and member, including inherited fields. Several classes can expose the same underlying state. The totals describe the test list. They do not predict the number of distinct events or readings per frame.
 
 | Area                         | Turbo fields | Next fields | What to look for                                                               |
 | ---------------------------- | -----------: | ----------: | ------------------------------------------------------------------------------ |
 | Drivers and vehicles         |          161 |         237 | Each car's position, orientation, motion, inputs, handling, damage and stunts  |
 | Pending events               |           56 |         102 | Native event codes and event-specific fields, including simultaneous entries   |
-| Offline setup and roster     |          137 |          93 | Menu state, names, focus, hot-seat slots, split-screen choices and teams       |
+| Offline setup and roster     |          145 |         101 | Menu state, names, focus, result labels, hot-seat slots and teams              |
 | Sessions and rules           |          230 |         262 | Start, warm-up, round, lap, respawn, local rules, loading and performance      |
 | Clocks, screens and cameras  |          151 |         103 | Per-screen time and rank, sequence, countdown, camera, replay and overlays     |
-| Results and ghosts           |           85 |          52 | Checkpoints, scores, medals, previous and best runs, ghost and replay metadata |
+| Results and ghosts           |           97 |          62 | Checkpoints, scores, medals, previous and best runs, ghost and replay metadata |
 | Map and campaign             |          120 |         115 | Selection, objectives, vehicle, map size, collection, mood and water           |
 | Track geometry and landmarks |           65 |         117 | Blocks, items, paths, gates, sectors, waypoints and dynamic map objects        |
 | Scene physics                |            0 |          18 | Collision geometry counters and moving scenery in Next                         |
-| **Total**                    |    **1,005** |   **1,099** | **82 Turbo and 95 Next class entries**, including access-only classes          |
+| **Total**                    |    **1,025** |   **1,117** | **88 Turbo and 100 Next class entries**, including access-only classes         |
 
 ### Offline names
+
+The first full Turbo Arcade recording showed a transition from `Finished` to `BeforeStart` before `CustomMTClip_WithUIInteraction`, then `EndRound` and the replay context `Arcade_0`. Turbo used the same interactive clip before the first start. The probe remembers a finish in the same local playground to distinguish the two. Next can signal `Finish` directly. Both readers check for the podium, round end and solo record sequence.
+
+During local results, compare `SelectedName` and `SelectedNickname` with visible entries, submitted control IDs and ghost nicknames. The UI may use one label per letter. Preserve each separate `CGameManialinkLabel.Value` or `CControlLabel.Label`, its index and any game formatting. The automatic filter admits three uppercase letters in plain entries and one or three on display labels. Other entry text requires the verified name ID. A visible word or selected name alone cannot prove registration.
+
+For a separate offline setup screen, the manual workflow still applies.
 
 Arm capture before entering the local setup screen. Begin reading only when the local screen is recognized. Follow the [Turbo](https://turbo.openplanet.dev/Game/CGameCtnMenusManiaPlanet) or [Next](https://next.openplanet.dev/Game/CGameCtnMenusManiaPlanet) menu's `ManialinkScriptHandlerMenus` and any verified local layer's `LocalPage.ScriptHandler`. The [Next page](https://next.openplanet.dev/Game/CGameManialinkPage) exposes a generic handler. A cast can fail.
 
 1. Use a disposable name. Identify the offline screen and the name control by their IDs, visibility and type before reading text. Treat password, unrelated and unidentified controls as out of scope.
 2. While that exact control is visible, read `CGameManialinkEntry.Value` or `CControlEntry.String` at its own path. Keep both if both exist. The [Turbo](https://turbo.openplanet.dev/Game/CGameManialinkScriptEvent) and [Next](https://next.openplanet.dev/Game/CGameManialinkScriptEvent) event lists include `EntrySubmit`. Observe the control ID and event code separately. The entry can change or disappear before the next frame. Also check `CGameCtnMenusManiaPlanet.SelectedName` on that screen in both games. Verify what it refers to before treating it as a player name.
 3. In [Turbo local multiplayer](https://turbo.openplanet.dev/TrackMania/CTrackManiaRaceMultiLocal), inspect all eight `PlayerName` and best-score slots, `MultiLocalPlayerInfos` and the four [race interface](https://turbo.openplanet.dev/TrackMania/CTrackManiaRaceInterface) slots. In [Next](https://next.openplanet.dev/Game/CGameTerminal), follow `ControlledPlayer.User.Name` and `GUIPlayer.User.Name` separately. Retain each source index, even if two names are identical. A roster value alone cannot establish submission.
+
+### Official and recorded ghosts
+
+- On both games, inspect `ChallengeParameters.RaceValidateGhost` on the active map every frame because it can be null at load. Compare its path and `RaceTime` with `PlayerRecordedGhost`, `PlayerBestGhost`, `ReplayRecord.Ghosts`, `PrevReplayRecord.Ghosts` and any clip track's `GhostModel`. Keep `GhostNickname` and `RecordingContext` unchanged. Ghost identity and the player's current display name can differ.
+- Turbo's [single-player ghost playground](https://turbo.openplanet.dev/TrackMania/CTrackManiaRace1PGhosts) exposes `MedalGhosts` and `ChallengeGhostInfos`. Check these alongside `RaceGhosts` and the medal visibility flags. A failed cast in another mode is expected. Retain the native slots without assigning medals. A personal replay cannot by itself establish an official result.
+- In Next, [DataFileMgr.Map_GetAuthorGhost](https://next.openplanet.dev/Game/CGameDataFileManagerScript) can return a script ghost for the loaded map. Read its `Nickname`, `Trigram` and `Result`. Recheck via **Read map again**. Inspect the existing recorder and race ghost lists separately. The diagnostic stream contains exposed fields, with no playable replay serialization.
 
 ### Position, inputs and contact
 
@@ -75,7 +87,7 @@ Three Next fields have opaque types in the reviewed references. Withhold `CSmPla
 
 ### Implemented limits
 
-Each game uses its own generated readers. The snapshot includes 1,005 Turbo fields and 1,099 Next fields. Three opaque Next fields produce status records. The six extra queries run only in the relevant Next classes. The source catalog and receiver share an inventory identifier. The receiver rejects mismatches. A separate connection header supplies native numeric codes for selected enum labels.
+Each game uses its own generated readers. Three opaque Next fields produce status records. The source catalog and receiver share an inventory identifier. The receiver rejects mismatched live senders. For older saved recordings the decoder reconstructs and checks the original inventory before reading any samples. A separate connection header supplies native numeric codes for selected enum labels. Mode 4 identifies local result frames. The seek index stores availability flags for navigation without copying names into the index.
 
 The probe processes at most 1,800 object visits per frame and follows paths to depth 16. It reads four elements per frame from each large geometry, landmark and campaign array. Ordinary object lists are limited to 512 entries, or 128 for control children and scene item states. Value arrays over 16,384 elements produce a status instead of a partial value. Repeated readings are separate records. The inspector samples the display independently of reception. The live Events view is a recent index. In recorded sessions, Events shows the selected frame. The complete binary stream is stored independently of the live view.
 
@@ -96,7 +108,7 @@ The [field inventory](race-diagnostics-apis.html) contains every selected member
 
 ### Offline setup and roster
 
-- **Both games** · `CGameManialinkFrame`, `CGamePlayerInfo`, `CGameCtnMenusManiaPlanet`, `CGameMenu`, `CGameMenuFrame`, `CGameManiaAppTitle`, `CGameUILayer`, `CGameManialinkPage`, `CGameManialinkScriptHandler`, `CGameManialinkEntry`, `CControlEntry`, `CGameTeamProfile`
+- **Both games** · `CGameManialinkFrame`, `CGamePlayerInfo`, `CGameCtnMenusManiaPlanet`, `CGameMenu`, `CGameMenuFrame`, `CGameManiaAppTitle`, `CGameUILayer`, `CGameManialinkPage`, `CGameManialinkScriptHandler`, `CGameManialinkEntry`, `CControlEntry`, `CGameManialinkLabel`, `CControlLabel`, `CGameTeamProfile`
 - **Turbo only** · `CTrackManiaRaceMultiLocal`, `CTrackManiaPlayerInfo`, `CTrackManiaMenus`
 
 ### Sessions and rules
@@ -113,9 +125,9 @@ The [field inventory](race-diagnostics-apis.html) contains every selected member
 
 ### Results and ghosts
 
-- **Both games** · `CTmRaceResultNod`, `CGamePlaygroundControlScores`, `CGameCtnGhost`, `CGameCtnReplayRecord`
-- **Turbo only** · `CGameOfficialRecord`, `CTrackManiaScore`, `CTmRaceRulesScore`, `CTrackManiaControlPlayerInfoCard`, `CTrackManiaControlRaceScoreCard`, `CGameHighScore`
-- **Next only** · `CSmArenaScore`, `CGameGhostScript`
+- **Both games** · `CTmRaceResultNod`, `CGamePlaygroundControlScores`, `CGameCtnGhost`, `CGameCtnReplayRecord`, `CGameCtnMediaTrack`
+- **Turbo only** · `CGameOfficialRecord`, `CTrackManiaScore`, `CTmRaceRulesScore`, `CTrackManiaControlPlayerInfoCard`, `CTrackManiaControlRaceScoreCard`, `CGameHighScore`, `CTrackManiaRace1PGhosts`, `CGameCtnGhostInfo`, `CGameCtnMediaBlockGhost`
+- **Next only** · `CSmArenaScore`, `CGameGhostScript`, `CGameDataFileManagerScript`, `CGameCtnMediaBlockGhostTM`
 
 ### Map and campaign
 

@@ -508,7 +508,7 @@
           </div>
           <div class="legend">
             <span>Frame size</span><span>Game event</span
-            ><span id="markKey" hidden>Webhook arrival</span>
+            ><span id="markKey" hidden>Jump point</span>
           </div>
         </div>
         <div id="timeline">
@@ -531,7 +531,7 @@
           <span id="elapsed"></span>
           <select
             id="marks"
-            aria-label="Jump to a webhook arrival"
+            aria-label="Jump to a result, name control, ghost or webhook"
             hidden></select>
           <button id="refresh" hidden>Load latest frames</button>
         </div>
@@ -688,7 +688,7 @@
         $('marks').hidden = $('markKey').hidden = true
         document.querySelector('[data-tab="webhooks"]').hidden = !!saved
         $('retention').textContent = saved
-          ? 'Choose any sample. Events shows the selected frame. Webhook marks indicate arrival at the receiver.'
+          ? 'Jump to the first sample of a result screen, entry or ghost. Webhook marks indicate arrival at the receiver.'
           : 'The live timeline shows up to 600 frames or 32 MiB. Choose a recording to review the full session.'
         selectTab('values')
         if (!saved) return
@@ -702,7 +702,7 @@
           $('ordinal').max = record.count
           $('total').textContent = 'of ' + fmt(record.count)
           const marks = $('marks')
-          marks.replaceChildren(new Option('Jump to webhook…', ''))
+          marks.replaceChildren(new Option('Jump to sample…', ''))
           for (const marker of record.markers)
             marks.add(
               new Option(marker.name + ' · sample ' + fmt(marker.id), marker.id)
@@ -821,9 +821,13 @@
               ? 'Turbo'
               : 'Openplanet'
         const mode =
-          ['Waiting for local play', 'Offline setup', 'Local race'][
-            live.frames.at(-1)?.mode
-          ] || 'Connecting'
+          [
+            'Waiting for local play',
+            'Offline setup',
+            'Local race',
+            null,
+            'Local results',
+          ][live.frames.at(-1)?.mode] || 'Connecting'
         $('lamp').textContent = error
           ? saved
             ? 'Recording unavailable'

@@ -198,7 +198,9 @@ export async function listen({
             frames: index.overview(),
             first: index.at(1),
             last: index.at(index.count),
-            markers,
+            markers: markers
+              .concat(index.bookmarks())
+              .sort((a, b) => a.id - b.id),
             partial: !!partial,
             events: [],
             webhooks: [],
@@ -224,7 +226,12 @@ export async function listen({
         if (!packet) return send(404, 'Unknown recorded frame')
         if (action === 'raw')
           return send(200, packet, 'application/octet-stream')
-        const { summary, rows, events } = decode(packet, api, codes, true)
+        const { summary, rows, events } = decode(
+          packet,
+          recording.api,
+          codes,
+          true
+        )
         return json({
           summary: { ...summary, id },
           rows,
