@@ -45,7 +45,15 @@ namespace RaceProbe {
         status = "Waiting for receiver";
     }
 
-    CGameMenuFrame@ OfflineFrame(CTrackMania@ app) {
+#if TURBO
+    CGameManiaPlanet@ Application() { return cast<CGameManiaPlanet>(GetApp()); }
+#endif
+#if TMNEXT
+    CTrackMania@ Application() { return cast<CTrackMania>(GetApp()); }
+#endif
+
+    CGameMenuFrame@ OfflineFrame() {
+        auto app = Application();
         if (app is null || app.CurrentPlayground !is null || app.MenuManager is null) return null;
         if (app.Network !is null && app.Network.IsMultiInternet) return null;
         auto menu = app.MenuManager.Menus;
@@ -63,25 +71,43 @@ namespace RaceProbe {
             entry.IsFocused && entry.IdName == ProbeNameId;
     }
 
-    bool Local(CTrackMania@ app) {
-        if (app is null || app.CurrentPlayground is null || app.Network is null) return false;
-        auto net = cast<CTrackManiaNetwork>(app.Network);
-        if (net is null || net.IsMultiInternet) return false;
-        auto server = cast<CTrackManiaNetworkServerInfo>(net.ServerInfo);
-        if (server !is null && server.IsOnline) return false;
+    void ShowContext(const string &in message) {
+        if (status == message) return;
+        status = message;
+        print("[diagnostics] " + status);
+    }
+
+    bool Waiting(const string &in reason) {
+        ShowContext("Waiting for local play: " + reason);
+        return false;
+    }
+
+    bool Local(CGameCtnApp@ app) {
+        if (app is null) return Waiting("game application unavailable");
         auto pg = app.CurrentPlayground;
-        if (pg.GameTerminals.Length == 0) return false;
+        if (pg is null) return Waiting("no playground");
+        if (pg.GameTerminals.Length == 0) return Waiting("no local terminal");
+        auto net = app.Network;
+        if (net is null) return Waiting("network state unavailable");
+        if (net.IsMultiInternet) return Waiting("internet multiplayer");
 #if TMNEXT
-        return app.RootMap !is null && net.PlaygroundClientScriptAPI !is null &&
-            net.PlaygroundClientScriptAPI.IsServerOrSolo;
+        if (app.RootMap is null) return Waiting("no root map");
+        auto clientApi = net.PlaygroundClientScriptAPI;
+        if (clientApi is null) return Waiting("playground client unavailable");
+        if (!clientApi.IsServerOrSolo) return Waiting("remote playground");
+        return true;
 #endif
 #if TURBO
-        if (app.Challenge is null) return false;
+        if (app.Challenge is null) return Waiting("no challenge");
+        if (cast<CTrackManiaRaceNet>(pg) !is null) return Waiting("network race");
+        // The Arcade and split-screen playgrounds derive from Race1P.
+        // Other players and the server browser can have independent online flags.
+        if (cast<CTrackManiaRace1P>(pg) !is null) return true;
         for (uint i = 0; i < pg.Players.Length; i++) {
             auto driver = cast<CTrackManiaPlayer>(pg.Players[i]);
-            if (driver !is null && driver.EnableOnlineMode) return false;
+            if (driver !is null && !driver.EnableOnlineMode && !driver.AutoPilotEnabled) return true;
         }
-        return true;
+        return Waiting("no local driver");
 #endif
     }
 
@@ -90,8 +116,8 @@ namespace RaceProbe {
     }
 
     void Tick() {
-        auto app = cast<CTrackMania>(GetApp());
-        setup = approvedFrame !is null && OfflineFrame(app) is approvedFrame;
+        auto app = Application();
+        setup = approvedFrame !is null && OfflineFrame() is approvedFrame;
         if (!setup) ForgetSetup();
         if (!Ready()) {
             ResetMap();
@@ -105,7 +131,6 @@ namespace RaceProbe {
             nextIdle = 0;
         }
         if (!setup && !Local(app)) {
-            status = "Waiting for local play";
             ResetMap();
             if (Time::Now < nextIdle) return;
             nextIdle = Time::Now + 1000;
@@ -115,10 +140,10 @@ namespace RaceProbe {
         }
         nextIdle = 0;
         if (setup) {
-            status = "Offline setup";
+            ShowContext("Offline setup");
             ResetMap();
         } else {
-            status = "Local race";
+            ShowContext("Local race");
 #if TMNEXT
             string uid = app.RootMap.IdName;
 #endif
@@ -155,7 +180,7 @@ void RenderMenu() {
         if (RaceProbe::approvedFrame !is null) {
             if (UI::MenuItem("Stop inspecting setup")) RaceProbe::ForgetSetup();
         } else {
-            auto frame = RaceProbe::OfflineFrame(cast<CTrackMania>(GetApp()));
+            auto frame = RaceProbe::OfflineFrame();
             if (frame !is null && UI::MenuItem("Inspect this offline setup screen")) {
                 @RaceProbe::approvedFrame = frame;
             }

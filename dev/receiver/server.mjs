@@ -17,17 +17,24 @@ export async function listen({
   inventory,
   replay,
   lan = false,
+  sender,
   tcpPort = 8765,
   httpPort = 8766,
 }) {
+  if (sender !== undefined && !isIPv4(sender))
+    throw new Error('Expected a single IPv4 address for --sender')
   const host = lan ? lanHost : loopback
+  const canRead = lan ? isLanClient : address => address === loopback
+  const canSubmit = address =>
+    canRead(address) || (sender !== undefined && address === sender)
   let peer = null,
     session = null,
     history = [],
     webhooks = [],
     size = 0,
     seq = 0,
-    lastError = ''
+    lastError = '',
+    lastWebhookError = ''
   function newStream() {
     let ready = false
     return packet => {
@@ -55,7 +62,7 @@ export async function listen({
     if (reader.filled || !history.length) throw new Error('Incomplete capture')
   }
   const tcp = tcpServer(socket => {
-    if (peer || (lan && !isLanClient(socket.remoteAddress))) {
+    if (peer || !canSubmit(socket.remoteAddress)) {
       socket.destroy()
       return
     }
@@ -101,23 +108,33 @@ export async function listen({
     }
     const json = obj => send(200, JSON.stringify(obj), 'application/json')
     try {
-      const port = http.address()?.port
+      const path = req.url
+      const webhook = req.method === 'POST' && path === '/webhook'
+      // An explicitly allowed game PC may send data, but the inspector and
+      // every read endpoint remain limited to the receiver's local network.
+      const allowed = webhook ? canSubmit : canRead
+      if (!allowed(req.socket.remoteAddress))
+        return send(403, 'Client outside the receiver LAN')
+      const reject = (code, message) => {
+        if (webhook) lastWebhookError = message
+        return send(code, message)
+      }
+      const port = http.address().port
       const hosts = [host + ':' + port]
       if (!lan) hosts.push('localhost:' + port)
+      if (!hosts.includes(req.headers.host))
+        return reject(403, 'Unexpected receiver host or port')
       if (
-        (lan && !isLanClient(req.socket.remoteAddress)) ||
-        !hosts.includes(req.headers.host) ||
-        (req.headers.origin &&
-          req.headers.origin !== 'http://' + req.headers.host)
+        req.headers.origin !== undefined &&
+        req.headers.origin !== 'http://' + req.headers.host
       )
-        return send(403, 'Local access only')
-      const path = req.url
-      if (req.method === 'POST' && path === '/webhook') {
+        return reject(403, 'Unexpected request origin')
+      if (webhook) {
         const parts = []
         let bytes = 0
         for await (const part of req) {
           bytes += part.length
-          if (bytes > 256 * 1024) return send(413)
+          if (bytes > 256 * 1024) return reject(413, 'Webhook exceeds 256 KiB')
           parts.push(part)
         }
         const text = Buffer.concat(parts).toString('utf8')
@@ -125,10 +142,11 @@ export async function listen({
         try {
           event = JSON.parse(text)
         } catch {
-          return send(400, 'Invalid JSON')
+          return reject(400, 'Invalid JSON')
         }
         if (!event || typeof event.type !== 'string')
-          return send(400, 'Expected webhook type')
+          return reject(400, 'Expected webhook type')
+        lastWebhookError = ''
         webhooks.unshift({ id: ++seq, name: event.type.slice(0, 80), text })
         if (webhooks.length > 40) webhooks.pop()
         return send(204)
@@ -154,6 +172,7 @@ export async function listen({
           connected: !!peer,
           game: session?.game,
           lastError,
+          lastWebhookError,
           size,
           frames: history.map(f => f.summary),
           events,

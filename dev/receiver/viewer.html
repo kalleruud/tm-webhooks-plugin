@@ -636,6 +636,8 @@
         $('notice').textContent =
           error ||
           live.lastError ||
+          (live.lastWebhookError &&
+            'Webhook rejected. ' + live.lastWebhookError) ||
           (f?.problems
             ? f.problems +
               ' failed or limited reads. Inspect Availability for paths.'

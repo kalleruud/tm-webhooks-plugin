@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { once } from 'node:events'
+import { request } from 'node:http'
 import { connect } from 'node:net'
 import { readFileSync, mkdtempSync, rmSync } from 'node:fs'
 import { execFileSync } from 'node:child_process'
@@ -122,7 +123,11 @@ for (const game of ['turbo', 'next']) {
       for (const [key, [type, ...children]] of Object.entries(
         row.links ?? {}
       )) {
-        assert.ok(readers.includes('x.' + key), key)
+        const owner =
+          game === 'turbo' && row.c === 'CTrackMania' && key === 'MatchSettings'
+            ? 'tm'
+            : 'x'
+        assert.ok(readers.includes(owner + '.' + key), key)
         for (const child of children.length ? children : [type])
           assert.ok(names.has(child))
       }
@@ -220,7 +225,7 @@ test('production archives exclude the development build', () => {
   }
 })
 
-test('development sender targets the LAN receiver and only its subnet is accepted', () => {
+test('development sender targets the LAN receiver and its subnet is recognized', () => {
   const sender = read('dev/probe/Stream.as')
   assert.ok(sender.includes('ReceiverHost = "' + lanHost + '"'))
   assert.ok(sender.includes('ReceiverPort = 8765'))
@@ -235,6 +240,91 @@ test('development sender targets the LAN receiver and only its subnet is accepte
     '10.0.1.example',
   ]) {
     assert.equal(isLanClient(address), false)
+  }
+})
+
+test('one additional sender can submit frames and webhooks without inspector access', async () => {
+  const sender = '127.0.0.2'
+  const other = '127.0.0.3'
+  const options = { tcpPort: 0, httpPort: 0, api, page: 'test', inventory }
+  await assert.rejects(
+    listen({ ...options, sender: '127.0.0.0/8' }),
+    /single IPv4/
+  )
+  const svc = await listen({ ...options, sender })
+  const url = 'http://' + svc.host + ':' + svc.httpPort
+  const status = async () => (await fetch(url + '/status')).json()
+  function send(localAddress, path, body, headers = {}) {
+    return new Promise((resolve, reject) => {
+      const req = request(
+        url + path,
+        { localAddress, method: body ? 'POST' : 'GET', headers },
+        res => {
+          res.resume()
+          res.once('end', () => resolve(res.statusCode))
+        }
+      )
+      req.on('error', reject)
+      req.end(body)
+    })
+  }
+  const open = localAddress =>
+    connect({ host: svc.host, port: svc.tcpPort, localAddress })
+  try {
+    const blocked = open(other)
+    await once(blocked, 'close')
+    const socket = open(sender)
+    try {
+      await once(socket, 'connect')
+      const { header } = fixture('turbo')
+      const ack = once(socket, 'data')
+      socket.write(header)
+      assert.deepEqual((await ack)[0], header.subarray(0, 4))
+      assert.equal((await status()).game, 'turbo')
+    } finally {
+      socket.destroy()
+    }
+    for (const path of [
+      '/',
+      '/status',
+      '/inventory',
+      '/capture',
+      '/webhook/1',
+      '/frame/1',
+      '/raw/1',
+    ])
+      assert.equal(await send(sender, path), 403)
+    assert.equal(await send(sender, '/other', '{}'), 403)
+    assert.equal(await send(other, '/webhook', '{}'), 403)
+    for (const file of ['events', 'events.next']) {
+      const raw = JSON.stringify(
+        JSON.parse(read('tests/fixtures/' + file + '.json'))[0],
+        null,
+        2
+      )
+      assert.equal(
+        await send(sender, '/webhook', raw, { Host: 'outside.invalid' }),
+        403
+      )
+      assert.match((await status()).lastWebhookError, /host or port/)
+      assert.equal(
+        await send(sender, '/webhook', raw, {
+          Origin: 'https://outside.invalid',
+        }),
+        403
+      )
+      assert.match((await status()).lastWebhookError, /origin/)
+      assert.equal(await send(sender, '/webhook', raw), 204)
+      const live = await status()
+      assert.equal(live.lastWebhookError, '')
+      assert.equal(
+        await (await fetch(url + '/webhook/' + live.webhooks[0].id)).text(),
+        raw
+      )
+    }
+    assert.equal((await status()).webhooks.length, 2)
+  } finally {
+    svc.close()
   }
 })
 

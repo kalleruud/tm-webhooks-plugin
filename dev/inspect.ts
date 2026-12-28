@@ -5,13 +5,16 @@ import { listen } from './receiver/server.mjs'
 import { readFileSync, statSync } from 'node:fs'
 
 try {
-  const file = process.argv
-    .slice(2)
-    .find(name => name.toLowerCase().endsWith('.tmw'))
+  const args = process.argv.slice(2)
+  const file = args.find(name => name.toLowerCase().endsWith('.tmw'))
+  const sender = args
+    .find(arg => arg.startsWith('--sender='))
+    ?.slice('--sender='.length)
   if (file && statSync(file).size > 36 * 1024 * 1024)
     throw new Error('Capture is larger than the receiver buffer')
   const server = await listen({
     lan: true,
+    sender,
     api: catalog(inventory),
     inventory,
     page,
@@ -28,8 +31,9 @@ try {
       mode +
       '\n  Optional webhooks ' +
       url +
-      '/webhook\n\nOnly 10.0.1.0/24 clients are accepted. Ctrl+C clears the buffer and stops the receiver.'
+      '/webhook\n\nInspector restricted to 10.0.1.0/24. Ctrl+C clears the buffer and stops the receiver.'
   )
+  if (sender) console.log('Additional submission-only client: ' + sender)
   process.once('SIGINT', () => {
     server.close()
     process.exit(0)

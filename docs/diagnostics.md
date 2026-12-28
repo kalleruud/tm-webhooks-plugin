@@ -47,14 +47,17 @@ The viewer formats values for reading and shows known enum names beside their nu
 ## Troubleshooting and removal
 
 - **Waiting for receiver** — Check that the gaming PC is on `10.0.1.0/24` and can open the inspector. Run `Test-NetConnection 10.0.1.2 -Port 8765` in PowerShell to check the diagnostic connection. Stop any other active game capture before connecting.
-- **Waiting for local play** — Try a local campaign race with a controlled player. Network sessions and ambiguous contexts are excluded. The offline screen action requires a visible game menu frame outside a playground.
+- **HTTP 403** — The Openplanet log identifies a rejected client address, Host or Origin. If the PC reaches the receiver through a private overlay network, its source IP can differ from its home LAN address. See the receiver option below. Keep using `http://10.0.1.2:8766/webhook`.
+- **Waiting for local play** — Check the reason shown in the diagnostics menu or the latest `[diagnostics]` log entry. Try a local Arcade or campaign race with a controlled player. Network sessions and ambiguous contexts are excluded. The offline screen action requires a visible game menu frame outside a playground.
 - **Missing fields** — Available classes, queues and screen controls vary by build and mode. Openplanet reads at render cadence. The game can consume an event between frames. A silent event list is a useful test result. If the plugin fails to load, check the Openplanet log for the first compiler error and confirm the three Next dependencies.
 - **Dropped frames** — A stalled connection can exhaust the 4 MiB sender budget. The probe drops entire unsent frames and reports the count. Try a smaller map. Normal webhook delivery uses a separate queue.
 - **Remove** — Stop capture, disable the development plugin and remove `tm-webhooks-dev.op` from each Plugins folder where you installed it. Restore your previous signature mode and re-enable the regular plugin.
 
 ## Receiver on Svetlana
 
-Run `bun dev/inspect.ts` at the repository root on the server. It binds to `10.0.1.2`, accepts one game connection at a time on TCP 8765 and serves the inspector and optional normal webhook endpoint on HTTP 8766. The receiver accepts source addresses in `10.0.1.0/24`. Anyone on that LAN can read or submit data without a password. Keep the ports private and stop the process with Ctrl+C when testing is done.
+Run `bun dev/inspect.ts` at the repository root on the server. It binds to `10.0.1.2`, accepts one game connection at a time on TCP 8765 and serves the inspector and optional normal webhook endpoint on HTTP 8766. By default the receiver accepts source addresses in `10.0.1.0/24`. Anyone on that LAN can read or submit data without a password. Keep the ports private and stop the process with Ctrl+C when testing is done.
+
+If the gaming PC connects through Tailscale, use `bun dev/inspect.ts --sender=100.100.100.20` with the example address replaced by that PC’s exact IPv4 address as seen by the server. The additional address can send the binary stream and post normal webhooks. The inspector, downloaded captures and all other reads remain restricted to the LAN. The host and origin checks still apply. The option lasts for that receiver process.
 
 To review a saved capture on the server, stop the live process and run `bun dev/inspect.ts path/to/race.tmw`. Replay serves the saved frames at the same inspector URL with the game connection closed. Restart without the filename for live tests.
 

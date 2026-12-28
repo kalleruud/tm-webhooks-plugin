@@ -1588,7 +1588,7 @@ void Read_CGameTeamProfile(CGameTeamProfile@ x, const string &in path, uint dept
     catch { Failure(mark, 9); }
   }
 
-void Read_CTrackMania(CTrackMania@ x, const string &in path, uint depth) {
+void Read_CTrackMania(CGameManiaPlanet@ x, const string &in path, uint depth) {
     if (Full()) return;
     if (depth > 16 || objects >= MaxObjects) { Section(50, path, Limit); return; }
     objects++;
@@ -1648,15 +1648,17 @@ Read_CGamePlayground(x.CurrentPlayground, path + ".CurrentPlayground", depth+1);
       }
     } catch { Section(32, path + ".ActiveMenus", Unreadable); } }
     if (!setup) { try {
-      uint n = x.MatchSettings.Length;
+      auto tm = cast<CTrackMania>(x);
+      if (tm is null) Section(62, path + ".MatchSettings", WrongClass);
+      else { uint n = tm.MatchSettings.Length;
       if (n == 0) Section(62, path + ".MatchSettings", Empty);
       uint stop = 512;
       if (n > stop) Section(62, path + ".MatchSettings", Limit);
       for (uint i = 0; i < n && i < stop && !Full(); i++) {
         if (objects >= MaxObjects) { Section(62, path + ".MatchSettings", Limit); break; }
-        if (x.MatchSettings[i] is null || !x.MatchSettings[i].Selected) continue;
-        Read_CTrackManiaMatchSettings(x.MatchSettings[i], path + ".MatchSettings" + "[" + i + "]", depth+1);
-      }
+        if (tm.MatchSettings[i] is null || !tm.MatchSettings[i].Selected) continue;
+        Read_CTrackManiaMatchSettings(tm.MatchSettings[i], path + ".MatchSettings" + "[" + i + "]", depth+1);
+      } }
     } catch { Section(62, path + ".MatchSettings", Unreadable); } }
     if (!setup) { try {
       Read_CGameCamera(x.GameCamera, path + ".GameCamera", depth+1);

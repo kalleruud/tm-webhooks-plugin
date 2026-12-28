@@ -116,9 +116,9 @@ function memberCode(row, member) {
     catch { Failure(mark, ${id}); }`
 }
 
-function callChild(target, field, declared, array, childPath) {
+function callChild(target, field, declared, array, childPath, owner) {
   const base = declared.replace(/^.*</, '').replace(/[@>]/g, '')
-  const value = 'x.' + field + (array ? '[i]' : '')
+  const value = owner + '.' + field + (array ? '[i]' : '')
   const child = target.c
   const path = childPath
   const read = `Read_${child}`
@@ -142,8 +142,12 @@ function edge(row, field, link, game) {
   const path = array ? `${basePath} + "[" + i + "]"` : basePath
   const targets = names.map(c => game.get(c))
   const cls = targets[0].id
+  // All Turbo root reads except MatchSettings exist on CGameManiaPlanet.
+  const needsTrackMania =
+    row.g === 'turbo' && row.c === 'CTrackMania' && field === 'MatchSettings'
+  const owner = needsTrackMania ? 'tm' : 'x'
   let visit = targets
-    .map(target => callChild(target, field, declared, array, path))
+    .map(target => callChild(target, field, declared, array, path, owner))
     .join('\n')
   if (row.c === 'CSmArenaRulesMode' && field === 'Players') {
     const query = row.members.find(m => m.name.startsWith('CanRespawnPlayer('))
@@ -208,9 +212,9 @@ function edge(row, field, link, game) {
           : MaxArrayLength
     const filter =
       field === 'MatchSettings'
-        ? 'if (x.MatchSettings[i] is null || !x.MatchSettings[i].Selected) continue;'
+        ? `if (${owner}.MatchSettings[i] is null || !${owner}.MatchSettings[i].Selected) continue;`
         : ''
-    visit = `uint n = x.${field}.Length;
+    visit = `uint n = ${owner}.${field}.Length;
       if (n == 0) Section(${cls}, ${basePath}, Empty);
       ${
         chunk
@@ -225,6 +229,10 @@ function edge(row, field, link, game) {
         ${visit}
       }`
   }
+  if (needsTrackMania)
+    visit = `auto tm = cast<CTrackMania>(x);
+      if (tm is null) Section(${cls}, ${basePath}, WrongClass);
+      else { ${visit} }`
   const block = `try {
       ${visit}
     } catch { Section(${cls}, ${basePath}, Unreadable); }`
@@ -237,7 +245,9 @@ const MaxArrayLength = 512
 function reader(row, game, copy = false) {
   const { c, id, members, links = {} } = row
   const value = copy || byValue.has(c)
-  const arg = value ? `const ${c} &in` : `${c}@`
+  const owner =
+    row.g === 'turbo' && c === 'CTrackMania' ? 'CGameManiaPlanet' : c
+  const arg = value ? `const ${c} &in` : `${owner}@`
   const fn = copy ? 'ReadLatestFigure' : 'Read_' + c
   const gates = []
   if (!value)
