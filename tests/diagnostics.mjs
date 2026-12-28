@@ -1,0 +1,286 @@
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import { once } from 'node:events'
+import { connect } from 'node:net'
+import { readFileSync, mkdtempSync, rmSync } from 'node:fs'
+import { execFileSync } from 'node:child_process'
+import { fileURLToPath } from 'node:url'
+import { join } from 'node:path'
+import { tmpdir } from 'node:os'
+import { catalog } from '../dev/catalog.mjs'
+import { generate } from '../dev/generate.mjs'
+import { Framer, decode, MAX_FRAME } from '../dev/receiver/protocol.mjs'
+import { listen } from '../dev/receiver/server.mjs'
+
+const root = fileURLToPath(new URL('../', import.meta.url))
+const read = name => readFileSync(join(root, name), 'utf8')
+const inventory = read('docs/race-diagnostics-apis.html')
+const api = catalog(inventory)
+function number(value, n = 4) {
+  const bytes = Buffer.alloc(n)
+  bytes.writeUIntLE(value, 0, n)
+  return bytes
+}
+const word = n => number(n, 2),
+  byte = n => number(n, 1)
+function text(value) {
+  const bytes = Buffer.from(value)
+  return Buffer.concat([number(bytes.length), bytes])
+}
+function frame(game, mode, ...payload) {
+  const packet = Buffer.concat([
+    number(0),
+    Buffer.from('TMW1'),
+    number(api.schema),
+    byte(game === 'next' ? 2 : 1),
+    byte(mode),
+    Buffer.from('ffffffffffffffff0807060504030201', 'hex'),
+    number(3),
+    ...payload,
+  ])
+  packet.writeUInt32LE(packet.length)
+  return packet
+}
+
+function fixture(game) {
+  const find = c => api.classes.find(r => r.g === game && r.c === c)
+  const car = find(game === 'next' ? 'CSmScriptPlayer' : 'CTrackManiaPlayer')
+  const event = find(
+    game === 'next' ? 'CSmArenaRulesEvent' : 'CTmRaceRulesEvent'
+  )
+  const type = event.members.find(m => m.name === 'Type')
+  const label = game === 'next' ? 'OnVehicleCollision' : 'WayPoint'
+  const member = name => word(car.members.find(m => m.name === name).id)
+  const section = (row, path) => [word(0), word(row.id), byte(0), text(path)]
+  const header = frame(
+    game,
+    3,
+    word(event.id),
+    word(type.id),
+    word(type.labels.indexOf(label)),
+    number(704)
+  )
+  const position = Buffer.from('00000080010000000200c07f', 'hex')
+  const nativeName = '  $fffÅ🚗\u0000e\u0301  '
+  const packet = frame(
+    game,
+    2,
+    ...section(car, 'GetApp().CurrentPlayground.Players[0]'),
+    member('Name'),
+    text(nativeName),
+    member('DisplaySpeed'),
+    number(0xffffffff),
+    member('Position'),
+    position,
+    member('InputIsBraking'),
+    byte(0),
+    ...(game === 'next'
+      ? [
+          member('RaceWaypointTimes'),
+          number(3),
+          number(8),
+          number(8),
+          number(9),
+        ]
+      : []),
+    ...section(event, 'Rules.PendingEvents[0]'),
+    word(type.id),
+    number(704),
+    ...section(event, 'Rules.PendingEvents[1]'),
+    word(type.id),
+    number(704)
+  )
+  return { header, packet, position, nativeName, label }
+}
+
+for (const game of ['turbo', 'next']) {
+  test(game + ' generator covers every reviewed source and member', () => {
+    const readers = generate(api, game)
+    const sources = api.classes.filter(c => c.g === game)
+    assert.equal(sources.length, game === 'next' ? 95 : 82)
+    const names = new Set(sources.map(r => r.c))
+    for (const row of sources) {
+      if (row.c !== 'CGameCtnApp') {
+        const start = readers.indexOf('void Read_' + row.c + '(')
+        assert.notEqual(start, -1, row.c)
+        const fn = readers.slice(start, readers.indexOf('\n  }', start))
+        for (const field of row.members) {
+          if (field.blocked)
+            assert.ok(fn.includes('Skip(' + field.id + ', Unsupported)'))
+          else
+            assert.ok(
+              fn.includes('x.' + field.name.split('(')[0]),
+              row.c + '.' + field.name
+            )
+        }
+      }
+      for (const [key, [type, ...children]] of Object.entries(
+        row.links ?? {}
+      )) {
+        assert.ok(readers.includes('x.' + key), key)
+        for (const child of children.length ? children : [type])
+          assert.ok(names.has(child))
+      }
+    }
+    assert.doesNotMatch(
+      readers,
+      /\.PassOn\(|\.Discard\(|\.Login\b|\.KeyName\b|\.ChatText\b|\.CharPressed\b|\.GetName\(|MLFeed::|ViewingPlayerState/
+    )
+    assert.match(readers, /!x\.IsPassword && !x\.IsNewPassword/)
+    assert.match(readers, /x\.ControlId == ProbeNameId/)
+    assert.match(readers, /Reviewed\(x\.PlaygroundScriptEventType\)/)
+    assert.match(
+      readers,
+      /x\.TextFormat != CGameManialinkEntry::ETextFormat::Basic/
+    )
+  })
+  test(
+    game +
+      ' preserves typed data, order, duplicate events and unknown enum numbers',
+    () => {
+      const { header, packet, nativeName, position, label } = fixture(game)
+      const stream = Buffer.concat([header, packet, packet])
+      const input = new Framer(),
+        got = []
+      for (let i = 0; i < stream.length; i++)
+        input.push(stream.subarray(i, i + 1), p => got.push(p))
+      assert.deepEqual(got, [header, packet, packet])
+      const { codes } = decode(header, api)
+      const { rows, summary, events } = decode(got[1], api, codes, true)
+      assert.equal(summary.frame, '18446744073709551615')
+      assert.equal(summary.dropped, 3)
+      assert.equal(summary.events, 2)
+      assert.deepEqual(
+        rows.slice(0, 4).map(r => r.value),
+        [
+          JSON.stringify(nativeName),
+          '4294967295',
+          '[-0, 1.401298464324817e-45, NaN]',
+          'false',
+        ]
+      )
+      assert.deepEqual(
+        packet.subarray(rows[2].offset, rows[2].offset + rows[2].length),
+        position
+      )
+      if (game === 'next') assert.equal(rows[4].value, '[8, 8, 9]')
+      assert.deepEqual(
+        events.map(e => [e.code, e.label]),
+        [
+          ['704', label],
+          ['704', label],
+        ]
+      )
+      const unknown = Buffer.from(packet)
+      unknown.writeInt32LE(-9, unknown.length - 4)
+      const last = decode(unknown, api, codes).events.at(-1)
+      assert.equal(last.code, '-9')
+      assert.equal(last.label, undefined)
+    }
+  )
+}
+
+test('reject malformed messages, incompatible inventories and partial data', () => {
+  const p = fixture('turbo').packet
+  const f = new Framer()
+  f.push(p.subarray(0, p.length - 1), () => assert.fail('incomplete frame'))
+  assert.equal(f.filled, p.length - 1)
+  for (const bad of [0, 33, MAX_FRAME + 1])
+    assert.throws(() => new Framer().push(number(bad), () => {}), /length/)
+  assert.throws(() => decode(p, { ...api, schema: api.schema + 1 }), /mismatch/)
+  assert.throws(() => decode(frame('turbo', 0, byte(1)), api), /local play/)
+  assert.throws(() => decode(frame('next', 2, word(0), word(0)), api), /class/)
+  assert.throws(() => decode(frame('turbo', 2, word(0)), api), /Truncated/)
+})
+
+test('production archives exclude the development build', () => {
+  const tmp = mkdtempSync(join(tmpdir(), 'tm-webhooks-release-'))
+  try {
+    const run = (cmd, args) =>
+      execFileSync(cmd, args, { cwd: root, stdio: 'pipe' })
+    run(process.execPath, ['dev/build.mjs'])
+    const dev = join(root, 'dist/dev/tm-webhooks-dev.op')
+    const list = run('unzip', ['-Z1', dev]).toString().split('\n')
+    for (const f of ['Probe', 'Stream', 'next', 'turbo'])
+      assert.ok(list.includes('probe/' + f + '.as'))
+    assert.doesNotMatch(
+      run('unzip', ['-p', dev, 'info.toml']).toString(),
+      /siteid/
+    )
+    assert.throws(() => run('python3', ['scripts/check-release.py', dev]))
+    run('bash', ['scripts/build-op.sh', 'all', tmp])
+    run('python3', ['scripts/check-release.py', join(tmp, 'tm-webhooks.op')])
+  } finally {
+    rmSync(tmp, { force: true, recursive: true })
+  }
+})
+
+test('loopback receiver acknowledges only complete frames and supports replay and normal hooks', async () => {
+  const setup = { tcpPort: 0, httpPort: 0, api, page: 'test', inventory }
+  const svc = await listen(setup)
+  const url = 'http://127.0.0.1:' + svc.httpPort
+  const socket = connect(svc.tcpPort, '127.0.0.1')
+  const { header, packet } = fixture('next')
+  const stream = Buffer.concat([header, packet, packet])
+  try {
+    await once(socket, 'connect')
+    const received = []
+    const ack = new Promise(resolve =>
+      socket.on('data', b => {
+        received.push(b)
+        if (Buffer.concat(received).length === 12)
+          resolve(Buffer.concat(received))
+      })
+    )
+    socket.write(stream.subarray(0, 7))
+    socket.write(stream.subarray(7))
+    assert.deepEqual(
+      await ack,
+      Buffer.concat([header, packet, packet].map(p => p.subarray(0, 4)))
+    )
+    const status = await (await fetch(url + '/status')).json()
+    assert.equal(status.events.length, 4)
+    assert.equal(status.frames.length, 2)
+    assert.equal(
+      (
+        await fetch(url + '/status', {
+          headers: { Origin: 'http://outside.invalid' },
+        })
+      ).status,
+      403
+    )
+    assert.deepEqual(
+      Buffer.from(await (await fetch(url + '/capture')).arrayBuffer()),
+      stream
+    )
+    const replay = await listen({ ...setup, replay: stream })
+    try {
+      const snapshot = await (
+        await fetch('http://127.0.0.1:' + replay.httpPort + '/status')
+      ).json()
+      assert.deepEqual(snapshot.frames, status.frames)
+    } finally {
+      replay.close()
+    }
+    for (const file of ['events', 'events.next']) {
+      for (const hook of JSON.parse(read('tests/fixtures/' + file + '.json'))) {
+        assert.equal(
+          (
+            await fetch(url + '/webhook', {
+              method: 'POST',
+              body: JSON.stringify(hook),
+            })
+          ).status,
+          204
+        )
+      }
+    }
+    assert.equal(
+      (await (await fetch(url + '/status')).json()).webhooks.length,
+      12
+    )
+  } finally {
+    socket.destroy()
+    svc.close()
+  }
+})

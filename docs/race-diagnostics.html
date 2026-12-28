@@ -1,0 +1,653 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Implementation design</title>
+    <style>
+      body {
+        margin: 0;
+        color: var(--foreground, #243249);
+        font: 15px/1.55 var(--font-sans, 'Segoe UI', sans-serif);
+      }
+      main {
+        max-width: 66rem;
+        margin-inline: auto;
+      }
+      header {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        gap: 1.5rem;
+        align-items: start;
+      }
+      h1 {
+        font-size: 1.5rem;
+        line-height: 1.25;
+        font-weight: 650;
+        margin: 0 0 0.6rem;
+      }
+      h2 {
+        font-size: 1.05rem;
+        margin: 0 0 0.5rem;
+        font-weight: 650;
+      }
+      h3 {
+        font-size: 0.95rem;
+        margin: 1rem 0 0.4rem;
+        font-weight: 650;
+      }
+      p {
+        margin: 0.35rem 0 0.8rem;
+        max-width: 78ch;
+      }
+      section {
+        margin-top: 1.5rem;
+      }
+      ul {
+        padding-left: 1.2rem;
+        margin: 0.4rem 0;
+      }
+      li {
+        margin-block: 0.3rem;
+      }
+      .metrics {
+        display: grid;
+        gap: 0.5rem;
+        margin: 0.1rem 0;
+        min-width: 9rem;
+      }
+      .metric {
+        display: grid;
+        grid-template-columns: 1fr auto auto;
+        align-items: center;
+        gap: 0.6rem;
+        font-size: 0.85rem;
+      }
+      .metric strong {
+        font-size: 1.15rem;
+        font-variant-numeric: tabular-nums;
+      }
+      .light {
+        width: 0.65rem;
+        height: 0.65rem;
+        border-radius: 50%;
+        background: var(--muted-foreground, #8994a5);
+      }
+      .green {
+        background: var(--success, #197347);
+      }
+      .yellow {
+        background: var(--warning, #bb880e);
+      }
+      .red {
+        background: var(--destructive, #c74450);
+      }
+      table {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 0.9rem;
+        margin: 0.5rem 0;
+      }
+      th,
+      td {
+        padding: 0.5rem 0.6rem;
+        text-align: left;
+        border-bottom: 1px solid var(--border, #dce1e8);
+        vertical-align: top;
+        overflow-wrap: anywhere;
+      }
+      th {
+        color: var(--muted-foreground, #637086);
+        font-weight: 600;
+      }
+      code,
+      pre {
+        font-family: var(--font-mono, Consolas, monospace);
+        font-size: 0.85em;
+      }
+      pre {
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
+        padding: 1rem;
+        background: var(--code-background, #f1f4f8);
+        border-radius: var(--radius, 6px);
+      }
+      .diagram {
+        overflow-x: auto;
+        padding: 1rem;
+        background: var(--secondary, #f4f6f9);
+        border-radius: var(--radius, 6px);
+      }
+      .diagram svg {
+        display: block;
+        margin: auto;
+        max-width: none;
+        height: auto;
+      }
+      .file-tree,
+      .file-tree ul {
+        list-style: none;
+        padding: 0;
+      }
+      .file-tree ul {
+        margin-left: 0.6rem;
+        padding-left: 0.8rem;
+        border-left: 1px solid var(--border, #dce1e8);
+      }
+      .folder {
+        display: block;
+        font-size: 0.85rem;
+        color: var(--muted-foreground, #637086);
+        margin-top: 0.5rem;
+        overflow-wrap: anywhere;
+      }
+      .file-row {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) 4.2rem minmax(8rem, 0.8fr);
+        gap: 0.7rem;
+        align-items: baseline;
+        padding: 0.35rem 0;
+      }
+      .file-row code {
+        overflow-wrap: anywhere;
+      }
+      .action {
+        font-size: 0.75rem;
+        color: var(--muted-foreground, #637086);
+      }
+      .purpose {
+        font-size: 0.85rem;
+      }
+      .conclusion {
+        border-left: 2px solid var(--primary, #42689d);
+        padding-left: 1rem;
+      }
+      .mockup {
+        border: 1px solid var(--border, #dce1e8);
+        border-radius: var(--radius, 6px);
+        padding: 1rem;
+      }
+      .mockup label {
+        display: grid;
+        gap: 0.25rem;
+        margin-bottom: 0.75rem;
+      }
+      .mockup input,
+      .mockup button {
+        font: inherit;
+        padding: 0.4rem 0.6rem;
+        color: inherit;
+        background: var(--card, #f4f6f9);
+        border: 1px solid var(--border, #dce1e8);
+        border-radius: 4px;
+      }
+      .sr-only {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+      }
+      @media (max-width: 540px) {
+        header {
+          grid-template-columns: 1fr;
+          gap: 0.5rem;
+        }
+        .metrics {
+          display: flex;
+          gap: 1.5rem;
+          flex-wrap: wrap;
+        }
+        .metric {
+          min-width: 8rem;
+        }
+        .file-row {
+          grid-template-columns: minmax(0, 1fr) auto;
+          gap: 0.15rem 0.5rem;
+        }
+        .purpose {
+          grid-column: 1 / -1;
+        }
+        .file-tree ul {
+          margin-left: 0.25rem;
+          padding-left: 0.55rem;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main id="report"></main>
+    <script id="report-data" type="application/json">
+      {
+        "title": "Raw race diagnostics for Turbo and Next",
+        "summary": "Test what the game exposes during name entry, a wall strike or a finish. Inspect each source alongside the seven normal webhooks.",
+        "metrics": {
+          "scale": "10+",
+          "complexity": 7
+        },
+        "glossary": [],
+        "behavior": {
+          "summary": "Test 1,005 Turbo fields, 1,099 Next fields and six Next queries. Narrow the inventory after live testing.",
+          "rules": [
+            "Read live fields and pending events every rendered frame. Keep repeated values, duplicate entries and array order. Copy verified local race payloads intact. Short events can vanish between reads.",
+            "Read verified offline name controls, EntrySubmit and roster slots independently. Skip keystrokes, chat and account data.",
+            "Keep each car’s Position, speed, inputs and wheel readings under their original paths. Preserve every component, unit, type and bit exposed by the binding.",
+            "Inspect Turbo damage and Next collision events independently. Never infer a crash, calculate a delta, clean a name or replace a missing value.",
+            "Capture map geometry on load. Inspect checkpoints, landmarks, effects, clocks, scores, ghosts and camera state while available."
+          ]
+        },
+        "usage": [
+          {
+            "name": "Compare braking with a wall strike",
+            "summary": "Disable the regular plugin. Install tm-webhooks-dev.op in Developer mode. Launch RaceReceiver.exe on the gaming PC. From source, run",
+            "code": "bun dev/build.mjs\nbun dev/inspect.ts",
+            "result": "Select Start capture. Compare DamageHullRatio in Turbo with its earlier readings. In Next, check whether PendingEvents contains either vehicle collision code."
+          }
+        ],
+        "architecture": {
+          "summary": "Only the development build includes the probe. Capture starts off. It requires local play or an approved offline screen. It needs no webhook URL.",
+          "diagram": {
+            "svg": "\u003csvg xmlns=\"http://www.w3.org/2000/svg\" width=\"570\" viewBox=\"0 0 454 258\" role=\"img\" aria-labelledby=\"race-title race-desc\" fill=\"var(--foreground,#243249)\" font-family=\"var(--font-sans,Segoe UI,sans-serif)\" text-anchor=\"middle\">\n\u003ctitle id=\"race-title\">Two independent outputs from one local race\u003c/title>\n\u003cdesc id=\"race-desc\">The round tracker sends normal webhooks. A separate reader in the development build copies game fields directly to the local inspector.\u003c/desc>\n\u003cdefs>\n\u003cmarker id=\"arr\" markerWidth=\"7\" markerHeight=\"7\" refX=\"5\" refY=\"3\" orient=\"auto\">\u003cpath fill=\"var(--muted-foreground,#62748a)\" d=\"M0 0 6 3 0 6Z\"/>\u003c/marker>\n\u003cmarker id=\"devArr\" markerWidth=\"7\" markerHeight=\"7\" refX=\"5\" refY=\"3\" orient=\"auto\">\u003cpath fill=\"var(--chart-2,#087970)\" d=\"M0 0 6 3 0 6Z\"/>\u003c/marker>\n\u003c/defs>\n\u003crect x=\"4\" y=\"1\" width=\"446\" height=\"40\" rx=\"9\" fill=\"var(--card,#fff)\" stroke=\"var(--border,#d7e0eb)\"/>\n\u003ctext x=\"227\" y=\"27\" font-size=\"17\" font-weight=\"650\">Local race · Turbo or Next\u003c/text>\n\u003cpath d=\"M94 41V81\" stroke=\"var(--muted-foreground,#62748a)\" stroke-width=\"1.6\" marker-end=\"url(#arr)\"/>\n\u003cpath d=\"M360 41V81\" stroke=\"var(--chart-2,#087970)\" stroke-width=\"1.6\" marker-end=\"url(#devArr)\"/>\n\u003cg font-size=\"14\" text-anchor=\"start\" font-weight=\"550\">\n\u003ctext x=\"104\" y=\"66\">Both builds\u003c/text>\u003ctext x=\"370\" y=\"66\" fill=\"var(--chart-2,#087970)\">Dev only\u003c/text>\n\u003c/g>\n\u003cg fill=\"var(--card,#fff)\" stroke=\"var(--border,#d7e0eb)\">\n\u003crect x=\"4\" y=\"85\" width=\"180\" height=\"66\" rx=\"9\"/>\u003crect x=\"4\" y=\"191\" width=\"180\" height=\"65\" rx=\"9\"/>\n\u003c/g>\n\u003cg fill=\"var(--card,#fff)\" stroke=\"var(--chart-2,#087970)\" stroke-width=\"1.3\">\n\u003crect x=\"270\" y=\"85\" width=\"180\" height=\"66\" rx=\"9\"/>\u003crect x=\"270\" y=\"191\" width=\"180\" height=\"65\" rx=\"9\"/>\n\u003c/g>\n\u003cg font-size=\"16\" font-weight=\"650\">\n\u003ctext x=\"94\" y=\"112\">Round tracker\u003c/text>\u003ctext x=\"360\" y=\"112\">Race probe\u003c/text>\n\u003ctext x=\"94\" y=\"218\">Configured URL\u003c/text>\u003ctext x=\"360\" y=\"218\">Local inspector\u003c/text>\n\u003c/g>\n\u003cg font-size=\"14.5\">\n\u003ctext x=\"94\" y=\"134\">Seven webhooks\u003c/text>\u003ctext x=\"360\" y=\"134\">Native values\u003c/text>\n\u003ctext x=\"94\" y=\"240\">Retries enabled\u003c/text>\u003ctext x=\"360\" y=\"240\">127.0.0.1 only\u003c/text>\n\u003c/g>\n\u003cpath d=\"M94 151V187\" stroke=\"var(--muted-foreground,#62748a)\" stroke-width=\"1.6\" marker-end=\"url(#arr)\"/>\n\u003cpath d=\"M360 151V187\" stroke=\"var(--chart-2,#087970)\" stroke-width=\"1.6\" marker-end=\"url(#devArr)\"/>\n\u003cg font-size=\"14\" text-anchor=\"start\">\u003ctext x=\"104\" y=\"175\">Each event\u003c/text>\u003ctext x=\"370\" y=\"175\">Frames\u003c/text>\u003c/g>\n\u003c/svg>"
+          }
+        },
+        "databases": [],
+        "contracts": [
+          {
+            "name": "Local binary stream",
+            "summary": "Separate framing and health information from game values.",
+            "fields": [
+              {
+                "key": "Descriptor",
+                "value": "Required. Game, class, member path, indices, declared type and frame."
+              },
+              {
+                "key": "Reading",
+                "value": "Original typed value when a lossless copy is possible. Preserve enum codes and text exactly."
+              },
+              {
+                "key": "Status",
+                "value": "Separate records for unavailable sources, unsupported types and dropped frames."
+              }
+            ],
+            "format": "Binary"
+          }
+        ],
+        "repositories": [
+          {
+            "name": "tm-webhooks-plugin",
+            "summary": "Release archives contain only info.toml and src/. Webhook schema 1.1.0 stays unchanged.",
+            "files": [
+              {
+                "path": "dev/inspect.ts",
+                "change": "Create",
+                "purpose": "Start receiver"
+              },
+              {
+                "path": "dev/probe/Probe.as",
+                "change": "Create",
+                "purpose": "Gate local capture"
+              },
+              {
+                "path": "dev/generate.mjs",
+                "change": "Create",
+                "purpose": "Generate both game readers"
+              },
+              {
+                "path": "dev/build.mjs",
+                "change": "Create",
+                "purpose": "Build development kit"
+              },
+              {
+                "path": "dev/probe/Stream.as",
+                "change": "Create",
+                "purpose": "Copy typed values"
+              },
+              {
+                "path": "tests/diagnostics.mjs",
+                "change": "Create",
+                "purpose": "Check fidelity and packaging"
+              },
+              {
+                "path": ".github/workflows/publish.yml",
+                "change": "Modify",
+                "purpose": "Verify archive before upload"
+              },
+              {
+                "path": "docs/race-diagnostics-apis.html",
+                "change": "Modify",
+                "purpose": "Define and track tested APIs"
+              },
+              {
+                "path": "docs/race-diagnostics-research.md",
+                "change": "Modify",
+                "purpose": "Record game test results"
+              },
+              {
+                "path": "dev/catalog.mjs",
+                "change": "Create",
+                "purpose": "Index game fields"
+              },
+              {
+                "path": "dev/receiver/*",
+                "change": "Create",
+                "purpose": "Decode and display frames"
+              },
+              {
+                "path": "scripts/check-release.py",
+                "change": "Create",
+                "purpose": "Validate production archive"
+              },
+              {
+                "path": "docs/diagnostics.md",
+                "change": "Create",
+                "purpose": "Explain installation"
+              }
+            ]
+          }
+        ],
+        "decisions": [
+          "Use a dedicated socket on 127.0.0.1:8765. Cap buffering at 4 MiB. Drop whole frames on overload. Never retry.",
+          "Verify each type before sending it. Three opaque fields, name controls and collision visibility need particular attention."
+        ],
+        "conclusion": "Implement the development probe. The broad inventory can reveal useful hooks. Maintaining two readers and verifying exact copies are the main costs."
+      }
+    </script>
+    <script>
+      'use strict'
+      const data = JSON.parse(
+        document.getElementById('report-data').textContent
+      )
+      const root = document.getElementById('report')
+      function element(tag, text, className) {
+        const node = document.createElement(tag)
+        if (text != null) node.textContent = text
+        if (className) node.className = className
+        return node
+      }
+      function section(title, summary, parent = root, level = 2) {
+        const node = element('section')
+        node.append(element(`h${level}`, title))
+        if (summary) node.append(element('p', summary))
+        parent.append(node)
+        return node
+      }
+      function table(parent, headers, rows) {
+        const node = element('table'),
+          head = element('tr'),
+          body = element('tbody')
+        headers.forEach(text => head.append(element('th', text)))
+        const thead = element('thead')
+        thead.append(head)
+        node.append(thead)
+        rows.forEach(values => {
+          const row = element('tr')
+          values.forEach(text => row.append(element('td', text)))
+          body.append(row)
+        })
+        node.append(body)
+        parent.append(node)
+      }
+      function scoreState(score, allowOverflow = false) {
+        if (score == null)
+          throw Error(
+            'Scale and Complexity estimates are required; replace null placeholders before rendering.'
+          )
+        if (allowOverflow && score === '10+')
+          return { text: '10+', color: 'red', status: 'red' }
+        if (!Number.isInteger(score) || score < 0 || score > 10)
+          throw Error(
+            'Scores must be integers from 0 to 10; Scale also permits 10+.'
+          )
+        if (!allowOverflow && ![0, 1, 3, 5, 7, 9, 10].includes(score))
+          throw Error(
+            'Complexity must use the CPLX class mapping: 0, 1, 3, 5, 7, 9, or 10.'
+          )
+        const color = score <= 3 ? 'green' : score <= 7 ? 'yellow' : 'red'
+        return { text: String(score), color, status: color }
+      }
+      function metric(parent, label, score) {
+        const state = scoreState(score, label === 'Scale'),
+          node = element('div', null, 'metric')
+        const light = element('span', null, `light ${state.color}`)
+        light.setAttribute('aria-hidden', 'true')
+        node.append(
+          element('span', label),
+          element('strong', state.text),
+          light
+        )
+        node.append(element('span', state.status, 'sr-only'))
+        parent.append(node)
+      }
+      function diagram(parent, source) {
+        if (!source) return
+        if (typeof source !== 'object' || typeof source.svg !== 'string')
+          throw Error('Supply a self-contained SVG diagram object.')
+        const doc = new DOMParser().parseFromString(source.svg, 'image/svg+xml')
+        if (
+          doc.querySelector('parsererror') ||
+          doc.documentElement.localName !== 'svg'
+        )
+          throw Error('Diagram SVG is invalid.')
+        doc
+          .querySelectorAll('script, foreignObject, iframe, object, embed')
+          .forEach(node => node.remove())
+        doc.querySelectorAll('*').forEach(node =>
+          [...node.attributes].forEach(attr => {
+            if (
+              /^on/i.test(attr.name) ||
+              (/href$/i.test(attr.name) && !attr.value.startsWith('#'))
+            )
+              node.removeAttribute(attr.name)
+          })
+        )
+        const wrap = element('div', null, 'diagram')
+        const svg = document.importNode(doc.documentElement, true)
+        svg.style.maxWidth = '100%'
+        svg.style.height = 'auto'
+        wrap.append(svg)
+        parent.append(wrap)
+      }
+      function fileTree(parent, files) {
+        const tree = { children: new Map() }
+        files.forEach(file => {
+          if (!file.path) return
+          const segments = file.path.split('/').filter(Boolean)
+          let node = tree
+          segments.forEach((name, index) => {
+            if (!node.children.has(name))
+              node.children.set(name, { name, children: new Map() })
+            node = node.children.get(name)
+            if (index === segments.length - 1) node.file = file
+          })
+        })
+        function branch(node) {
+          const list = element('ul')
+          const sorted = [...node.children.values()].sort(
+            (a, b) =>
+              Number(!!a.file) - Number(!!b.file) ||
+              a.name.localeCompare(b.name)
+          )
+          sorted.forEach(child => {
+            let label = child.name
+            while (
+              !child.file &&
+              child.children.size === 1 &&
+              ![...child.children.values()][0].file
+            ) {
+              child = [...child.children.values()][0]
+              label += '/' + child.name
+            }
+            const item = element('li')
+            if (child.file) {
+              const row = element('div', null, 'file-row'),
+                file = child.file
+              row.append(
+                element('code', label + (file.group ? ' (group)' : '')),
+                element('span', file.change, 'action'),
+                element('span', file.purpose, 'purpose')
+              )
+              item.append(row)
+            } else {
+              item.append(element('code', label + '/', 'folder'), branch(child))
+            }
+            list.append(item)
+          })
+          return list
+        }
+        const list = branch(tree)
+        list.className = 'file-tree'
+        parent.append(list)
+      }
+      if (!data.title || !data.summary)
+        throw Error('Fill report-data before rendering.')
+      document.title = data.title
+      const header = element('header'),
+        intro = element('div'),
+        metrics = element('div', null, 'metrics')
+      intro.append(element('h1', data.title), element('p', data.summary))
+      metric(metrics, 'Scale', data.metrics.scale)
+      metric(metrics, 'Complexity', data.metrics.complexity)
+      header.append(intro, metrics)
+      root.append(header)
+      const glossary = (data.glossary || []).filter(item => item.term)
+      if (glossary.length)
+        table(
+          section('Glossary'),
+          ['Term', 'Meaning'],
+          glossary.map(item => [item.term, item.meaning])
+        )
+      if (data.behavior?.summary || data.behavior?.rules?.length) {
+        const target = section('Proposed behavior', data.behavior.summary)
+        if (data.behavior.rules?.length) {
+          const list = element('ul')
+          data.behavior.rules.forEach(rule => list.append(element('li', rule)))
+          target.append(list)
+        }
+      }
+      const usages = (data.usage || []).filter(item => item.name)
+      if (usages.length) {
+        const target = section('Usage examples')
+        usages.forEach(item => {
+          const block = section(item.name, item.summary, target, 3)
+          if (item.code) {
+            const pre = element('pre')
+            pre.append(element('code', item.code))
+            block.append(pre)
+          }
+          if (item.mockup) {
+            const preview = element('div', null, 'mockup')
+            ;(item.mockup.fields || []).forEach(field => {
+              const label = element('label', field.label),
+                input = element('input')
+              input.value = field.value || ''
+              input.readOnly = true
+              label.append(input)
+              preview.append(label)
+            })
+            if (item.mockup.action) {
+              const button = element('button', item.mockup.action)
+              button.disabled = true
+              preview.append(button)
+            }
+            if (item.mockup.feedback)
+              preview.append(element('p', item.mockup.feedback))
+            block.append(preview)
+          }
+          if (item.result) block.append(element('p', item.result))
+        })
+      }
+      if (data.architecture?.summary || data.architecture?.diagram)
+        diagram(
+          section('Architecture', data.architecture.summary),
+          data.architecture.diagram
+        )
+      const databases = (data.databases || []).filter(item => item.name)
+      if (databases.length) {
+        const target = section('Database changes')
+        databases.forEach(item =>
+          table(
+            section(item.name, item.summary, target, 3),
+            ['attribute', 'change', 'description'],
+            item.attributes.map(row => [
+              row.attribute,
+              row.change,
+              row.description,
+            ])
+          )
+        )
+      }
+      const contracts = (data.contracts || []).filter(item => item.name)
+      if (contracts.length) {
+        const target = section('Contracts and data transfer')
+        contracts.forEach(item => {
+          const block = section(item.name, item.summary, target, 3)
+          table(
+            block,
+            ['Key', 'Value'],
+            item.fields.map(row => [row.key, row.value])
+          )
+          if (item.example) {
+            const pre = element('pre')
+            pre.append(element('code', item.example))
+            block.append(pre)
+          }
+        })
+      }
+      if (data.flows?.diagram)
+        diagram(section('Flows', data.flows.summary), data.flows.diagram)
+      const repositories = (data.repositories || []).filter(item => item.name)
+      if (repositories.length) {
+        const target = section('Files to change')
+        repositories.forEach(item =>
+          fileTree(section(item.name, item.summary, target, 3), item.files)
+        )
+      }
+      if (data.decisions?.length)
+        section('Decisions and assumptions', data.decisions.join(' '))
+      if (typeof data.conclusion !== 'string' || !data.conclusion.trim())
+        throw Error(
+          'Conclusion with a benefit-versus-cost assessment and implementation recommendation is required.'
+        )
+      section('Conclusion', data.conclusion).className = 'conclusion'
+      function diagnostics() {
+        const text = [],
+          walk = document.createTreeWalker(root, NodeFilter.SHOW_TEXT)
+        while (walk.nextNode())
+          if (!walk.currentNode.parentElement.closest('svg, .sr-only'))
+            text.push(walk.currentNode.textContent)
+        root
+          .querySelectorAll('svg text')
+          .forEach(node => text.push(node.textContent))
+        root
+          .querySelectorAll('.mockup input')
+          .forEach(node => text.push(node.value))
+        const words = text
+          .join(' ')
+          .split(/\s+/u)
+          .filter(word => /[\p{L}\p{N}?]/u.test(word)).length
+        const diagramsFit = [...root.querySelectorAll('.diagram')].every(
+          node => node.scrollWidth <= node.clientWidth + 1
+        )
+        window.designCheck = {
+          visibleWords: words,
+          withinLimit: words <= 500,
+          diagrams: root.querySelectorAll('svg').length,
+          diagramsFit,
+        }
+        document.documentElement.dataset.reportReady = 'true'
+        console.info(
+          JSON.stringify({ implementationDesign: window.designCheck })
+        )
+        if (words > 500)
+          console.error(
+            'Report exceeds 500 visible words; increase abstraction.'
+          )
+        if (!diagramsFit)
+          console.error(
+            'Diagram exceeds report width; simplify or group nodes.'
+          )
+      }
+      diagnostics()
+    </script>
+  </body>
+</html>

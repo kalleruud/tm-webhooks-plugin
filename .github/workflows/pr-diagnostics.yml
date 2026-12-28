@@ -1,0 +1,26 @@
+name: PR local diagnostics
+
+on:
+  pull_request:
+    paths:
+      - 'dev/**'
+      - 'docs/race-diagnostics-apis.html'
+      - 'tests/diagnostics.mjs'
+      - 'scripts/check-release.py'
+      - 'scripts/build-op.*'
+      - 'src/**'
+      - 'info.toml'
+      - '.github/workflows/pr-diagnostics.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  diagnostics:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - run: node --test --test-timeout=15000 tests/diagnostics.mjs

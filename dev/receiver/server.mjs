@@ -1,0 +1,215 @@
+import { createServer as tcpServer } from 'node:net'
+import { createServer as httpServer } from 'node:http'
+import { Buffer } from 'node:buffer'
+import { Framer, decode } from './protocol.mjs'
+
+const loopback = '127.0.0.1'
+const maxHistory = 32 * 1024 * 1024
+
+export async function listen({
+  api,
+  page,
+  inventory,
+  replay,
+  tcpPort = 8765,
+  httpPort = 8766,
+}) {
+  let peer = null,
+    session = null,
+    history = [],
+    webhooks = [],
+    size = 0,
+    seq = 0,
+    lastError = ''
+  function newStream() {
+    let ready = false
+    return packet => {
+      const { summary, codes, events } = decode(packet, api, session?.codes)
+      if (codes) {
+        if (ready) throw new Error('Unexpected second dictionary')
+        session = { game: summary.game, packet, codes }
+        history = []
+        size = 0
+        lastError = ''
+        ready = true
+      } else {
+        if (!ready || summary.game !== session.game)
+          throw new Error('Missing game dictionary')
+        history.push({ packet, summary: { ...summary, id: ++seq }, events })
+        size += packet.length
+        while (size > maxHistory || history.length > 600)
+          size -= history.shift().packet.length
+      }
+    }
+  }
+  if (replay) {
+    const reader = new Framer()
+    reader.push(replay, newStream())
+    if (reader.filled || !history.length) throw new Error('Incomplete capture')
+  }
+  const tcp = tcpServer(socket => {
+    if (peer) {
+      socket.destroy()
+      return
+    }
+    peer = socket
+    const input = new Framer()
+    const accept = newStream()
+    socket.setNoDelay(true)
+    socket.setTimeout(6500, () => socket.destroy())
+    socket.on('error', () => socket.destroy())
+    socket.on('close', () => {
+      if (input.filled)
+        lastError =
+          'Disconnected during a frame. The partial frame was discarded.'
+      if (peer === socket) peer = null
+    })
+    socket.on('data', chunk => {
+      try {
+        input.push(chunk, packet => {
+          accept(packet)
+          // The sender subtracts acknowledged bytes from its in-flight budget.
+          if (!socket.write(packet.subarray(0, 4))) {
+            socket.pause()
+            socket.once('drain', () => socket.resume())
+          }
+        })
+      } catch (e) {
+        lastError = e.message
+        socket.destroy()
+      }
+    })
+  })
+  const http = httpServer(async (req, res) => {
+    const send = (code, data = '', type = 'text/plain; charset=utf-8') => {
+      res.writeHead(code, {
+        'Content-Type': type,
+        'Cache-Control': 'no-store',
+        'X-Content-Type-Options': 'nosniff',
+        'Content-Security-Policy':
+          "default-src 'none'; connect-src 'self'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
+        'Cross-Origin-Resource-Policy': 'same-origin',
+      })
+      res.end(data)
+    }
+    const json = obj => send(200, JSON.stringify(obj), 'application/json')
+    try {
+      const port = http.address()?.port
+      const hosts = [loopback + ':' + port, 'localhost:' + port]
+      if (
+        !hosts.includes(req.headers.host) ||
+        (req.headers.origin &&
+          req.headers.origin !== 'http://' + req.headers.host)
+      )
+        return send(403, 'Local access only')
+      const path = req.url
+      if (req.method === 'POST' && path === '/webhook') {
+        const parts = []
+        let bytes = 0
+        for await (const part of req) {
+          bytes += part.length
+          if (bytes > 256 * 1024) return send(413)
+          parts.push(part)
+        }
+        const text = Buffer.concat(parts).toString('utf8')
+        let event
+        try {
+          event = JSON.parse(text)
+        } catch {
+          return send(400, 'Invalid JSON')
+        }
+        if (!event || typeof event.type !== 'string')
+          return send(400, 'Expected webhook type')
+        webhooks.unshift({ id: ++seq, name: event.type.slice(0, 80), text })
+        if (webhooks.length > 40) webhooks.pop()
+        return send(204)
+      }
+      if (req.method !== 'GET') return send(405)
+      if (path === '/') return send(200, page, 'text/html; charset=utf-8')
+      if (path === '/inventory')
+        return send(200, inventory, 'text/html; charset=utf-8')
+      if (path === '/status') {
+        const events = []
+        for (let i = history.length - 1; i >= 0 && events.length < 150; i--) {
+          const frame = history[i]
+          for (const event of frame.events) {
+            events.push({
+              ...event,
+              id: frame.summary.id,
+              frame: frame.summary.frame,
+            })
+            if (events.length === 150) break
+          }
+        }
+        return json({
+          connected: !!peer,
+          game: session?.game,
+          lastError,
+          size,
+          frames: history.map(f => f.summary),
+          events,
+          webhooks: webhooks.map(({ id, name }) => ({ id, name })),
+        })
+      }
+      if (path === '/capture') {
+        if (!session || !history.length) return send(404, 'No capture yet')
+        res.setHeader(
+          'Content-Disposition',
+          'attachment; filename="race-' +
+            session.game +
+            '-' +
+            Date.now() +
+            '.tmw"'
+        )
+        return send(
+          200,
+          Buffer.concat([session.packet, ...history.map(f => f.packet)]),
+          'application/octet-stream'
+        )
+      }
+      const m = /^\/(frame|raw|webhook)\/(\d+)$/.exec(path)
+      if (m) {
+        const id = Number(m[2])
+        if (m[1] === 'webhook') {
+          const hook = webhooks.find(w => w.id === id)
+          return hook ? send(200, hook.text, 'application/json') : send(404)
+        }
+        const entry = history.find(f => f.summary.id === id)
+        if (!entry) return send(404, 'Frame expired')
+        if (m[1] === 'raw')
+          return send(200, entry.packet, 'application/octet-stream')
+        return json({
+          summary: entry.summary,
+          rows: decode(entry.packet, api, session.codes, true).rows,
+        })
+      }
+      return send(404)
+    } catch {
+      if (!res.headersSent) send(500, 'Receiver error')
+      else res.destroy()
+    }
+  })
+  function bind(server, port) {
+    return new Promise((resolve, reject) => {
+      server.once('error', reject)
+      server.listen(port, loopback, () => {
+        server.off('error', reject)
+        resolve()
+      })
+    })
+  }
+  function close() {
+    peer?.destroy()
+    http.closeAllConnections?.()
+    tcp.close()
+    http.close()
+  }
+  try {
+    if (!replay) await bind(tcp, tcpPort)
+    await bind(http, httpPort)
+  } catch (e) {
+    close()
+    throw e
+  }
+  return { close, tcpPort: tcp.address()?.port, httpPort: http.address().port }
+}

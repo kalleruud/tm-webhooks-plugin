@@ -1,0 +1,179 @@
+# Local race diagnostics for Turbo and Next
+
+[Open the API inventory](race-diagnostics-apis.html) to search every candidate field, method, object link and documented event label by game. Select a class to see its access paths and Openplanet reference. **Export CSV** saves the current selection with blank columns for build, mode, observed status and notes. Clear the filters for the full test sheet.
+
+See the [installation guide](diagnostics.md) for the implemented development kit and the [original design](race-diagnostics.html) for its scope. The readers have run with simulated bindings. Both games still need live tests. The inventory uses the [Turbo reference build from 2016-11-07](https://turbo.openplanet.dev/TrackMania/CTrackManiaPlayer) and the [Next reference build from 2026-01-26](https://next.openplanet.dev/ShootMania/CSmScriptPlayer). A documented member can be unavailable, inactive or unsafe to read in a particular game mode.
+
+## What the probe would read
+
+The first pass includes **2,104 candidate fields**, **six read queries** and **341 object links** across 121 different class names. A class in both games has two entries. Count fields once per game, class and member, including inherited fields. Several classes can expose the same underlying state. The totals describe the test list. They do not predict the number of distinct events or readings per frame.
+
+| Area                         | Turbo fields | Next fields | What to look for                                                               |
+| ---------------------------- | -----------: | ----------: | ------------------------------------------------------------------------------ |
+| Drivers and vehicles         |          161 |         237 | Each car's position, orientation, motion, inputs, handling, damage and stunts  |
+| Pending events               |           56 |         102 | Native event codes and event-specific fields, including simultaneous entries   |
+| Offline setup and roster     |          137 |          93 | Menu state, names, focus, hot-seat slots, split-screen choices and teams       |
+| Sessions and rules           |          230 |         262 | Start, warm-up, round, lap, respawn, local rules, loading and performance      |
+| Clocks, screens and cameras  |          151 |         103 | Per-screen time and rank, sequence, countdown, camera, replay and overlays     |
+| Results and ghosts           |           85 |          52 | Checkpoints, scores, medals, previous and best runs, ghost and replay metadata |
+| Map and campaign             |          120 |         115 | Selection, objectives, vehicle, map size, collection, mood and water           |
+| Track geometry and landmarks |           65 |         117 | Blocks, items, paths, gates, sectors, waypoints and dynamic map objects        |
+| Scene physics                |            0 |          18 | Collision geometry counters and moving scenery in Next                         |
+| **Total**                    |    **1,005** |   **1,099** | **82 Turbo and 95 Next class entries**, including access-only classes          |
+
+### Offline names
+
+Arm capture before entering the local setup screen. Begin reading only when the local screen is recognized. Follow the [Turbo](https://turbo.openplanet.dev/Game/CGameCtnMenusManiaPlanet) or [Next](https://next.openplanet.dev/Game/CGameCtnMenusManiaPlanet) menu's `ManialinkScriptHandlerMenus` and any verified local layer's `LocalPage.ScriptHandler`. The [Next page](https://next.openplanet.dev/Game/CGameManialinkPage) exposes a generic handler. A cast can fail.
+
+1. Use a disposable name. Identify the offline screen and the name control by their IDs, visibility and type before reading text. Treat password, unrelated and unidentified controls as out of scope.
+2. While that exact control is visible, read `CGameManialinkEntry.Value` or `CControlEntry.String` at its own path. Keep both if both exist. The [Turbo](https://turbo.openplanet.dev/Game/CGameManialinkScriptEvent) and [Next](https://next.openplanet.dev/Game/CGameManialinkScriptEvent) event lists include `EntrySubmit`. Observe the control ID and event code separately. The entry can change or disappear before the next frame. Also check `CGameCtnMenusManiaPlanet.SelectedName` on that screen in both games. Verify what it refers to before treating it as a player name.
+3. In [Turbo local multiplayer](https://turbo.openplanet.dev/TrackMania/CTrackManiaRaceMultiLocal), inspect all eight `PlayerName` and best-score slots, `MultiLocalPlayerInfos` and the four [race interface](https://turbo.openplanet.dev/TrackMania/CTrackManiaRaceInterface) slots. In [Next](https://next.openplanet.dev/Game/CGameTerminal), follow `ControlledPlayer.User.Name` and `GUIPlayer.User.Name` separately. Retain each source index, even if two names are identical. A roster value alone cannot establish submission.
+
+### Position, inputs and contact
+
+- In Turbo, compare [CTrackManiaPlayer](https://turbo.openplanet.dev/TrackMania/CTrackManiaPlayer) with [CTmRaceRulesPlayer](https://turbo.openplanet.dev/TrackMania/CTmRaceRulesPlayer). Keep each `Position` as the returned `vec3`. `SpawnLoc`, `AimDirection`, `Speed`, `DisplaySpeed` and the four speed displays have distinct meanings. Inspect co-op controller assignments, bonus timers, jump mode, gear, RPM, skids, water, air time and wheel counts.
+- In Next, follow [CSmPlayer.ScriptAPI](https://next.openplanet.dev/ShootMania/CSmPlayer) to [CSmScriptPlayer](https://next.openplanet.dev/ShootMania/CSmScriptPlayer). Check `IsEntityStateAvailable` before entity-dependent reads. Try [CGameScriptVehicle](https://next.openplanet.dev/Game/CGameScriptVehicle) separately. Use [VehicleState::GetVis](https://openplanet.dev/docs/reference/vehiclestate) only to locate the given player's native `CSceneVehicleVis` through `GetApp().GameScene`. Never substitute the viewed car. Read [AsyncState](https://next.openplanet.dev/Scene/CSceneVehicleVisState) directly for `Position`, `WorldVel`, axes, pedals, wheel materials, slip, wear, icing, reactor, wetness and roof contact. Script and visual state can represent different instants.
+- Use the coordinates exactly as exposed at each read. Keep block grid coordinates, spawn transforms and [landmark positions](https://next.openplanet.dev/ShootMania/CSmScriptMapLandmark) separate. Never project onto the track, interpolate between frames or compute a distance to a crash.
+- Turbo exposes `DamageHullRatio`, `DamageWindowRatio` and [event Damages](https://turbo.openplanet.dev/TrackMania/CTmRaceRulesEvent). Its race event enum has no general collision entry. Check Next for [OnVehicleCollision and OnVehicleVsVehicleCollision](https://next.openplanet.dev/ShootMania/CSmArenaRulesEvent). Either can remain silent in an ordinary race. [Wreck](https://next.openplanet.dev/MetaNotPersistent/NSceneVehiclePhy_SStuntFigure) belongs to a stunt figure. [Scene counters](https://next.openplanet.dev/MetaNotPersistent/NHmsCollision_SMgr) and [moving item velocities](https://next.openplanet.dev/MetaNotPersistent/NSceneDyna_SItemState) do not identify a collision or a specific car. The probe emits no crash verdict.
+
+### Event queues
+
+Read each available `PendingEvents` buffer without consuming, passing on or discarding entries. Preserve its order, indices and repeated observations over multiple frames. Copy the eligible values before returning from the callback. An event with the same code and payload can occur twice. An entry can also persist. Leave that distinction open.
+
+| Where to read                                                                                                                                                                        | What to test                                                                                                                                                                                                                                                |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Turbo [CTrackManiaRaceRules](https://turbo.openplanet.dev/TrackMania/CTrackManiaRaceRules) via `Network.TmRaceRules` and `PlaygroundScript`                                          | `StartLine`, `WayPoint`, `GiveUp`, `Respawn`, `Stunt`, `OnPlayerAdded` and `OnPlayerRemoved`. Check `IsEndLap` and `IsEndRace` on waypoint entries.                                                                                                         |
+| Next [CSmArenaRulesMode](https://next.openplanet.dev/ShootMania/CSmArenaRulesMode) via `PlaygroundScript` and `Arena.Rules.RulesMode`                                                | Player addition, removal, respawn request, give-up flags, sector and waypoint triggers, items, collisions, hits, fall damage and stunt figures. Check the event's referenced player, object and landmark while still available.                             |
+| [Turbo](https://turbo.openplanet.dev/Game/CGameManiaAppPlaygroundScriptEvent) and [Next](https://next.openplanet.dev/Game/CGameManiaAppPlaygroundScriptEvent) client playground apps | `PlaygroundScriptEventType` and local custom event names. In Next, read `Type` and `PlaygroundType` separately. Look for records, ghosts, waypoint times and special blocks including reactor, roulette, no grip, no brakes, cruise and vehicle transforms. |
+| Both games' title apps, menu handlers, local page handlers and playground interface handlers                                                                                         | Verified local navigation, named local events, control focus and submission. A menu may use a different UI system.                                                                                                                                          |
+| Next [UI manager](https://next.openplanet.dev/Game/CGamePlaygroundUIConfigEvent) and [local server plugin](https://next.openplanet.dev/Game/CGameServerPluginEvent)                  | Race module visibility and local custom events, map load and unload, match and round boundaries, end ranks and callback types. The local host may expose neither queue.                                                                                     |
+
+The inventory includes documented enum labels for the selected event types. These are search aids. Record native codes, including unfamiliar codes on eligible race queues. Skip keyboard, chat, external messages, purchases and unrelated entries. For an identified game-owned local race event, include its original `PlaygroundScriptEventData`, `CustomEventData`, module data, action parameters, `ModeCallbackData` or typed command arguments where present. Verify the source and payload purpose before reading them. Keep arrays intact, including empty strings and duplicate entries. If the payload is unknown or mixes in private data, withhold the entire payload and report the omission separately. Preserve the original indices across skipped entries. Never send passwords, account identifiers, login names, credentials, private messages or unreviewed UI text.
+
+## Exact-copy rule
+
+**Every game value the probe sends must round-trip unchanged as the type exposed by Openplanet.** The accessible value is the boundary of this guarantee. The game or its public binding may already have formatted text, calculated statistics or interpolated a visual position. The probe cannot recover unavailable engine state.
+
+| Reading                        | Required behavior                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| ------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Source                         | Use the actual API member, declared type, object path and original array indices. Copy every successful read, including repeated values and aliases. Keep `Speed` and `DisplaySpeed` independently even if they disagree.                                                                                                                                                                                                                                                                 |
+| Integers, flags, enums and IDs | Preserve width, signedness, zero, sentinel values, boolean state and underlying enum code. Carry the enum type separately. Keep [MwId.Value](https://openplanet.dev/docs/api/global/MwId) as the original unsigned value with the `MwId` type. Never resolve it to a name. A separately exposed `IdName` remains a separate reading.                                                                                                                                                      |
+| Floats, vectors and matrices   | Require a bit-for-bit round trip at the binding's precision. Test negative zero, subnormal values and nonfinite patterns. Keep component order, including all 12 [iso4 components](https://openplanet.dev/docs/api/global/iso4). No normalization, rounding, unit changes or derived magnitudes.                                                                                                                                                                                          |
+| Strings                        | Preserve empty values, original code units, whitespace, case, game formatting, embedded zeros and Unicode. Use explicit lengths. [wstring](https://openplanet.dev/docs/api/global/wstring) reports length differently across generations. [MemoryBuffer](https://openplanet.dev/docs/api/global/MemoryBuffer) documents a `string` writer. Verify an exact `wstring` path independently on both games before enabling wide text. Withhold any text that would require a lossy conversion. |
+| Arrays and references          | Preserve native container type, length, order, repeats, null references and original indices. A referenced object supplies its own fields under that path. Never serialize pointers. Follow only listed links along finite paths. Stop cycles within the current path. Preserve separate routes to the same object.                                                                                                                                                                       |
+| Unavailable readings           | Distinguish missing binding, failed cast, null link, unreadable value, unsupported representation, excluded scope, empty collection and dropped frame. Keep failure information outside game values. Never fill a field with a default or the previous reading.                                                                                                                                                                                                                           |
+
+Three Next fields have opaque types in the reviewed references. Withhold `CSmPlayer.FocusableEntitySceneUId`, `CSmArenaClient.PredictionSmoothFromExtrapolationDuration` and `CGameCtnGhost.ModelIdentCollection_Text` until their representations are verified. Apply the same rule to any other type that fails a round-trip test. Compile against each game separately. A member that fails compilation stays in the test sheet with its status and stays out of that reader.
+
+### Transport and timing
+
+1. The development folder adds a read-only [Render callback](https://openplanet.dev/docs/reference/plugin-callbacks) and a `RenderMenu` start/stop control. Start disabled. Require a verified offline setup screen or confirmed local session before reading game values. Check local terminals and mode flags, including Turbo `EnableOnlineMode` and Next `IsServerOrSolo`. A single flag cannot distinguish all local and network cases. Stop on loss of local context. Never broaden capture to an unknown menu.
+2. Read live state and queues every rendered frame. Read setup, scores, ghosts and replay sources each frame while available in their local context. Copy large map arrays in bounded chunks on capture start, selection or load. Label each chunk with the actual read frame. Read event-linked landmarks immediately. Keep live gates, gauges and objects in the frame loop. Cancel pending map work when the map changes. A frame can miss a physics step or an event that was already consumed.
+3. Put the game, API paths, typed descriptors, lengths, original indices and [Time::FrameCount](https://openplanet.dev/docs/api/Time/get_FrameCount) in framing separate from value bytes. This is the Openplanet frame count. Include [Time::Now](https://openplanet.dev/docs/api/Time/get_Now) as read, with no elapsed-time calculation. Keep health records separate. No tracker ID, normalized race time, inferred slot, deltas, estimated events or plugin-generated labels enter the readings.
+4. Use a dedicated [nonblocking TCP socket](https://openplanet.dev/docs/api/Net/Socket) and length-delimited `MemoryBuffer` frames to a Bun listener bound only to `127.0.0.1:8765`. This avoids JSON numeric conversion and string formatting. Check readiness and write success. Keep at most 4 MiB in flight or queued. Drop entire unsent frames when full, report gaps separately and discard incomplete frames on disconnect. Close on a failed write. Never block gameplay, retry, redirect, forward credentials or send through the production webhook queue. Stop clears transient buffers. The receiver keeps a rolling in-memory history. Save a capture explicitly to retain it.
+5. The inspector can show enum labels and counts beside a raw view. Keep the original bytes available in memory for inspection. The exported API sheet contains definitions only. It never contains captured names or race data.
+
+### Implemented limits
+
+Each game uses its own generated readers. The snapshot includes 1,005 Turbo fields and 1,099 Next fields. Three opaque Next fields produce status records. The six extra queries run only in the relevant Next classes. The source catalog and receiver share an inventory identifier. The receiver rejects mismatches. A separate connection header supplies native numeric codes for selected enum labels.
+
+The probe processes at most 1,800 object visits per frame and follows paths to depth 16. It reads four elements per frame from each large geometry, landmark and campaign array. Ordinary object lists are limited to 512 entries, or 128 for control children and scene item states. Value arrays over 16,384 elements produce a status instead of a partial value. Repeated readings are separate records. The inspector samples the display independently of reception. Its Events view is a recent index. Save the binary capture to retain all complete buffered frames.
+
+## Complete class list
+
+The [field inventory](race-diagnostics-apis.html) contains every selected member and its declared type. Each object link shows its declared target type and the class to try after a cast. `[]` means each original array slot. Routes are relative to the named owner. Begin at [GetApp()](https://openplanet.dev/docs/api/global/GetApp) and cast the application to `CTrackMania`. The only helper used to locate a vehicle is the Next `VehicleState::GetVis(sceneVis, player)` call.
+
+### Drivers and vehicles
+
+- **Turbo only** · `CTrackManiaPlayer`, `CTmRaceRulesPlayer`, `CGameMobil`, `CSceneMobil`
+- **Next only** · `CSmScriptPlayer`, `CSceneVehicleVisState`, `CSceneVehicleVis`, `CSmPlayer`, `CGameScriptVehicle`, `NSceneVehiclePhy_SStuntStatus`, `NSceneVehiclePhy_SStuntFigure`
+
+### Pending events
+
+- **Both games** · `CGameManiaAppPlaygroundScriptEvent`, `CGameManialinkScriptEvent`, `CGameManiaAppScriptEvent`
+- **Turbo only** · `CTmRaceRulesEvent`
+- **Next only** · `CSmArenaRulesEvent`, `CGamePlaygroundUIConfigEvent`, `CGameServerPluginEvent`, `CGameScriptEntity`
+
+### Offline setup and roster
+
+- **Both games** · `CGameManialinkFrame`, `CGamePlayerInfo`, `CGameCtnMenusManiaPlanet`, `CGameMenu`, `CGameMenuFrame`, `CGameManiaAppTitle`, `CGameUILayer`, `CGameManialinkPage`, `CGameManialinkScriptHandler`, `CGameManialinkEntry`, `CControlEntry`, `CGameTeamProfile`
+- **Turbo only** · `CTrackManiaRaceMultiLocal`, `CTrackManiaPlayerInfo`, `CTrackManiaMenus`
+
+### Sessions and rules
+
+- **Both games** · `CTrackMania`, `CGamePlayground`, `CTrackManiaNetwork`, `CGamePlaygroundScript`, `CPlugFileTextScript`, `CGamePlaygroundClientScriptAPI`, `CTrackManiaMatchSettings`, `CTrackManiaNetworkServerInfo`, `CGameAnalyzer`, `CMwStatsValue`
+- **Turbo only** · `CTrackManiaRaceRules`, `CTrackManiaRace`
+- **Next only** · `CSmArenaRulesMode`, `CSmArenaRules`, `CSmArenaClient`, `CGameServerPlugin`, `NGameLoadProgress_SMgr`
+
+### Clocks, screens and cameras
+
+- **Both games** · `CGameTerminal`, `CGameScriptHandlerPlaygroundInterface`, `CGameManiaAppPlayground`, `CGamePlaygroundUIConfig`, `CGameCtnMediaClipPlayer`, `CGameCtnMediaClip`
+- **Turbo only** · `CGameHud3d`, `CTrackManiaRaceInterface`, `CGamePlaygroundUIConfigMgr`, `CGamePlayerCameraSet`, `CGameControlCameraMaster`, `CGameControlCamera`, `CGameCamera`, `CSceneCamera`
+- **Next only** · `CGamePlaygroundUIConfigMgrScript`, `ISceneVis`
+
+### Results and ghosts
+
+- **Both games** · `CTmRaceResultNod`, `CGamePlaygroundControlScores`, `CGameCtnGhost`, `CGameCtnReplayRecord`
+- **Turbo only** · `CGameOfficialRecord`, `CTrackManiaScore`, `CTmRaceRulesScore`, `CTrackManiaControlPlayerInfoCard`, `CTrackManiaControlRaceScoreCard`, `CGameHighScore`
+- **Next only** · `CSmArenaScore`, `CGameGhostScript`
+
+### Map and campaign
+
+- **Both games** · `CGameCtnChallenge`, `CGameCtnChallengeInfo`, `CGameCtnChallengeParameters`, `CGameCtnCampaign`, `CGameCtnChallengeGroup`, `CGameCtnCollection`, `CGameCtnDecoration`, `CGameCtnDecorationMood`
+
+### Track geometry and landmarks
+
+- **Both games** · `CGameCtnBlock`, `CGameCtnBlockInfo`, `CGameCtnBlockUnit`, `CGameCtnAnchoredObject`, `CGameItemModel`, `CGameWaypointSpecialProperty`, `CSceneVehicleCarMarksSamples`
+- **Turbo only** · `CGameCtnChallengeTrafficElemDesc`
+- **Next only** · `CSmScriptMapLandmark`, `CGameScriptMapWaypoint`, `CGameScriptMapSpawn`, `CGameScriptMapObjectAnchor`, `CGameScriptMapVehicleAnchor`, `CGameScriptMapSector`, `CSmScriptMapBase`, `CSmScriptMapGate`, `CSmScriptMapGauge`, `CSmObject`
+
+### Scene physics
+
+- **Next only** · `NHmsCollision_SMgr`, `NSceneDyna_SItemState`, `NSceneDyna_SKinematicSharedSignal`, `NPlugDyna_SKinematicConstraint`
+
+### Object access
+
+- **Both games** · `CGameCtnApp`, `CGamePlayer`, `CGameCtnPlayground`, `CGamePlaygroundInterface`, `CControlContainer`, `CGameCtnMediaClipGroup`
+- **Turbo only** · `CGamePodium`
+- **Next only** · `CSmArena`, `CSmArenaPhysics`, `IScenePhy`, `NSceneDyna_SMgr`, `NSceneDyna_SItemArrayDyn`
+
+The additional Next calls are [GetValueType()](https://next.openplanet.dev/Game/CGameManialinkEntry), [GetSpectatorCameraType() and GetSpectatorTargetType()](https://next.openplanet.dev/Game/CGamePlaygroundClientScriptAPI), [CanRespawnPlayer(CSmScriptPlayer@ Player)](https://next.openplanet.dev/ShootMania/CSmArenaRulesMode), [GetMapGroupCount()](https://next.openplanet.dev/Game/CGameCtnCampaign) and [IsGhostBlock()](https://next.openplanet.dev/Game/CGameCtnBlock). First verify that each query is read-only and safe in its context. Preserve the native return value and the argument's source path. Avoid gameplay commands, setters and general object dumps.
+
+## Test plan for the real games
+
+Record the game build, mode and test action in the sheet. Mark each entry as observed, available but silent, unavailable, excluded, unsupported or untested. Retain silent candidates until the relevant exercise has run.
+
+| Exercise                                                                                                                                                                              | Evidence to check                                                                                                                                                                                              |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Submit, cancel and repeat a test name. Try spaces, formatting codes, a non-ASCII name and two identical names. Switch hot-seat turns and split-screen slots where available.          | Check the control, native event and eventual roster independently. Compare the returned text byte for byte. Record when a field disappears.                                                                    |
+| Idle, coast, steer, brake hard, jump, land, scrape a wall, hit it head on, flip, respawn twice and restart.                                                                           | Compare native event codes, damage, velocities, contacts, stunt fields and car positions in the inspector. Check which sources also fire on a clean landing or reset.                                          |
+| Drive multiple cars across one checkpoint. Try multi-lap, alternate routes, special blocks, Turbo bonuses and co-op. Pause, spectate locally, finish, replay and switch maps.         | Confirm paths and original indices survive identical names, simultaneous events and repeated array entries. Separate visual, ghost and controlled player readings. Verify that stale state never carries over. |
+| Run the same exercises at different frame rates. Load a large map, stall the listener, cut a frame in half and disconnect.                                                            | Check timing, frame cost, bounded memory, visible gaps and unaffected normal webhooks. Verify diagnostics with an empty normal URL and verify silence after leaving local play.                                |
+| Feed known native test values through each game's writer and receiver. Include signed limits, large unsigned values, float edge cases, repeated arrays, empty buffers and null links. | Compare type, length, order and bits. A failing type produces only a status. An unchanged field appears again on the next read.                                                                                |
+| Stage development files, then build both production archives.                                                                                                                         | Verify exact paths and contents before upload. Load the release without the inspector and check that it has no capture controls or local connection.                                                           |
+
+## Release boundary and evaluation
+
+`bun dev/inspect.ts` runs the receiver. `bun dev/build.mjs` stages a clean unpacked plugin under `dist/dev/tm-webhooks-dev/` from the manifest, `src/` and the separate `dev/probe/` tree. [Openplanet loads the folder as one module](https://openplanet.dev/docs/tutorials/writing-plugins). Disable the installed release before loading this copy in Developer mode. Preserve [Main.as](../src/Main.as), its dependency checks and its single update loop. The probe reads the game directly. The existing adapters, [RoundTracker](../src/services/RoundTracker.as) and [WebhookDelivery](../src/services/WebhookDelivery.as) continue to handle the normal webhooks independently. Existing Next dependencies retain their normal roles. The diagnostic stream excludes MLFeed calculations, MLHook interpretations and helper-derived vehicle metrics.
+
+The [shell](../scripts/build-op.sh) and [PowerShell](../scripts/build-op.ps1) packagers include `info.toml` and `src/`. A runtime switch inside `src/` would ship the diagnostic source. Keep the entire reader, controls, field list and sender outside that tree. The [publish workflow](../.github/workflows/publish.yml) runs an [archive check](../scripts/check-release.py) to compare the final archive's allowed members and bytes against release inputs, reject probe symbols and refuse unexpected files before upload. The seven webhook events and schema 1.1.0 in [OpenAPI](../openapi.yaml) and the [webhook contract](webhook-contract.md) remain unchanged.
+
+In a temporary copy, placing dummy AngelScript files in both `dev/probe/` and the development staging folder left all 11 files in the Bash package identical to the baseline. All 12 normal webhook fixtures passed. PowerShell was unavailable, so its archive inputs were checked in the script. These checks do not establish game availability or transport fidelity.
+
+### Original scale estimate
+
+Allow **+1,680 / -0 LOC** of handwritten logic. Allocate 290 for Turbo object access, 350 for Next, 220 for local capture and scope checks, 270 for typed writers and verification, 180 for bounded streaming and 370 for staging, field reader generation and the terminal inspector. These estimates use the existing [Turbo](../src/adapters/TurboGameAdapter.as) and [Next](../src/adapters/NextGameAdapter.as) adapters and delivery service as comparisons. Assume the staging script generates member reads from the explicit inventory and a single in-memory inspector. Exclude generated code, data declarations, tests, configuration and documentation. The total of 1,680 exceeds 1,000 and gives Scale `10+`.
+
+### Original complexity estimate
+
+Use the highest supported area from [COCOMO II, Table 19](https://www.rose-hulman.edu/class/csse/csse372/201310/Homework/CII_modelman2000.pdf#page=31) under the konsept scoring convention.
+
+| Area            | Class    | Evidence                                                                                                   |
+| --------------- | -------- | ---------------------------------------------------------------------------------------------------------- |
+| Control         | High     | Queue control and frame deadlines determine which complete frames survive overload.                        |
+| Computation     | Very Low | Length checks, indices and simple predicates suffice. The probe performs no vehicle calculations.          |
+| Device I/O      | Nominal  | A single nonblocking client checks readiness, write results and disconnection.                             |
+| Data management | High     | Complex restructuring of typed, nested containers into framed records must preserve every value and index. |
+| Interface       | Nominal  | Standard menu controls and a terminal display use existing widgets.                                        |
+
+Queue control and typed framing set the High rating, mapped to 7. Assume a bounded iterative walk of the selected object paths and a single frame loop without recursion or worker synchronization.

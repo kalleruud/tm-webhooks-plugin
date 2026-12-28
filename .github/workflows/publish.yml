@@ -95,6 +95,7 @@ jobs:
           set -euo pipefail
 
           bash scripts/build-op.sh all dist
+          python3 scripts/check-release.py dist/tm-webhooks.op
 
           echo "artifact=dist/tm-webhooks.op" >> "$GITHUB_OUTPUT"
 

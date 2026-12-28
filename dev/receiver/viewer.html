@@ -1,0 +1,860 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>TM Webhooks · Race inspector</title>
+    <style>
+      :root {
+        --ink: #16294a;
+        --soft: #51647c;
+        --line: #d5dfec;
+        --blue: #214ec8;
+        --ice: #e8effb;
+        --amber: #ac4616;
+        --mono: 'Cascadia Mono', 'SFMono-Regular', Consolas, monospace;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: #f6f8fb;
+        color: var(--ink);
+        font:
+          15px/1.5 'Segoe UI',
+          system-ui,
+          sans-serif;
+      }
+      main {
+        max-width: 1320px;
+        padding: 0 clamp(16px, 4vw, 54px) 28px;
+        margin: auto;
+      }
+      button,
+      input,
+      select,
+      a {
+        font: inherit;
+        color: inherit;
+      }
+      button,
+      select,
+      .button {
+        cursor: pointer;
+        border: 1px solid var(--line);
+        padding: 7px 13px;
+        border-radius: 5px;
+        background: white;
+        text-decoration: none;
+        display: inline-block;
+        font-weight: 560;
+        font-size: 14px;
+      }
+      button:hover,
+      .button:hover {
+        background: var(--ice);
+      }
+      button:disabled,
+      .button[aria-disabled='true'] {
+        opacity: 0.55;
+        pointer-events: none;
+      }
+      :focus-visible {
+        outline: 3px solid #578af0;
+        outline-offset: 2px;
+      }
+      header,
+      .row,
+      .actions,
+      .legend,
+      nav,
+      .tools,
+      .readout,
+      footer {
+        display: flex;
+        gap: 10px;
+        align-items: center;
+        flex-wrap: wrap;
+      }
+      header,
+      .row,
+      footer {
+        justify-content: space-between;
+      }
+      header {
+        padding: 24px 0 19px;
+      }
+      h1 {
+        font-size: 1.45rem;
+        font-weight: 680;
+        letter-spacing: -0.035em;
+        margin: 0;
+      }
+      h2 {
+        font-size: 1.11rem;
+        letter-spacing: -0.015em;
+        margin: 0.3rem 0 0.45rem;
+      }
+      .brand {
+        gap: 13px;
+        justify-content: start;
+      }
+      .brand svg {
+        width: 42px;
+      }
+      #lamp,
+      .legend {
+        color: var(--soft);
+        font-size: 0.88rem;
+      }
+      #lamp::before {
+        display: inline-block;
+        content: '';
+        width: 8px;
+        height: 8px;
+        border-radius: 50%;
+        background: #8394ad;
+        margin-right: 7px;
+      }
+      #lamp.on::before {
+        background: #009477;
+      }
+      #lamp.bad::before {
+        background: #ba401b;
+      }
+      #save {
+        background: var(--blue);
+        border-color: var(--blue);
+        color: white;
+      }
+      #save:hover {
+        background: #14389b;
+      }
+      .scope {
+        border-top: 3px solid var(--ink);
+        padding: 15px 0 12px;
+      }
+      .readout {
+        gap: 8px 20px;
+        font-size: 0.9rem;
+        font-variant-numeric: tabular-nums;
+        color: var(--soft);
+      }
+      #clock {
+        color: var(--ink);
+        font: 600 1rem var(--mono);
+      }
+      .readout b {
+        font-family: var(--mono);
+        color: var(--ink);
+      }
+      .legend {
+        font-size: 0.8rem;
+      }
+      .legend span:before {
+        content: '';
+        display: inline-block;
+        background: #6487c3;
+        width: 10px;
+        height: 9px;
+        margin-right: 6px;
+      }
+      .legend span + span:before {
+        background: var(--amber);
+      }
+      #timeline {
+        margin-top: 13px;
+        position: relative;
+        overflow: hidden;
+      }
+      canvas {
+        display: block;
+        width: 100%;
+        height: 60px;
+        background: #edf2f9;
+      }
+      #scrub {
+        display: block;
+        width: 100%;
+        margin: 0;
+        cursor: ew-resize;
+        accent-color: var(--blue);
+      }
+      #notice {
+        padding: 9px 12px;
+        background: #fff0e7;
+        color: #8a3914;
+        margin: 5px 0 14px;
+        overflow-wrap: anywhere;
+      }
+      #notice:empty {
+        display: none;
+      }
+      nav {
+        border-bottom: 1px solid var(--line);
+        gap: clamp(10px, 3vw, 32px);
+      }
+      nav button {
+        padding: 10px 0 11px;
+        background: none;
+        border: 0;
+        border-radius: 0;
+        border-bottom: 3px solid transparent;
+        color: var(--soft);
+      }
+      nav button[aria-pressed='true'] {
+        color: var(--blue);
+        border-bottom-color: var(--blue);
+      }
+      nav button:hover {
+        background: none;
+        color: var(--blue);
+      }
+      nav span {
+        margin-left: 5px;
+        font-family: var(--mono);
+        font-size: 0.82rem;
+      }
+      .tools {
+        margin: 16px 0;
+      }
+      .tools input {
+        min-width: 160px;
+        flex: 1;
+        border-radius: 5px;
+        border: 1px solid #b4c3d7;
+        background: white;
+        padding: 8px 11px;
+        font-size: 14px;
+      }
+      #match {
+        font-size: 0.82rem;
+        color: var(--soft);
+      }
+      #results {
+        background: white;
+        border-block: 1px solid var(--line);
+        overflow: auto;
+        max-height: 65vh;
+        scrollbar-width: thin;
+      }
+      table {
+        width: 100%;
+        border-collapse: separate;
+        border-spacing: 0;
+        table-layout: fixed;
+        text-align: left;
+      }
+      td,
+      th {
+        border-bottom: 1px solid #e1e7f1;
+        padding: 9px 12px;
+        vertical-align: top;
+        overflow-wrap: anywhere;
+      }
+      td {
+        font: 13px/1.5 var(--mono);
+      }
+      th {
+        background: #e8eff8;
+        position: sticky;
+        top: 0;
+        font-size: 0.8rem;
+        color: #385170;
+        font-weight: 630;
+      }
+      tbody tr:hover {
+        background: #f3f7ff;
+      }
+      td small,
+      td summary {
+        display: block;
+        font:
+          12px/1.5 'Segoe UI',
+          system-ui,
+          sans-serif;
+        color: var(--soft);
+        margin-top: 2px;
+      }
+      td summary {
+        display: list-item;
+        cursor: pointer;
+      }
+      td details div {
+        font-size: 0.76rem;
+        margin-top: 4px;
+      }
+      td strong {
+        font-weight: 600;
+        color: #11479c;
+      }
+      td button {
+        font: inherit;
+        padding: 3px 8px;
+        color: var(--blue);
+      }
+      td pre {
+        white-space: pre-wrap;
+        margin: 0;
+      }
+      .reading {
+        white-space: pre-wrap;
+        word-break: break-word;
+      }
+      h2 + p,
+      #empty p,
+      footer,
+      li {
+        color: var(--soft);
+      }
+      #empty {
+        padding: clamp(12px, 3vw, 28px);
+        max-width: 760px;
+      }
+      #empty p {
+        margin: 0.3rem 0;
+      }
+      ol {
+        padding-left: 22px;
+      }
+      li {
+        margin: 8px 0;
+      }
+      code {
+        font-family: var(--mono);
+        font-size: 0.89em;
+      }
+      #more {
+        display: block;
+        margin: 10px auto;
+      }
+      footer {
+        font-size: 0.83rem;
+        margin-top: 18px;
+        gap: 6px;
+      }
+      footer a {
+        color: var(--blue);
+        text-underline-offset: 3px;
+      }
+      [hidden] {
+        display: none !important;
+      }
+      @media (max-width: 680px) {
+        header {
+          padding: 15px 0;
+        }
+        h1 {
+          font-size: 1.18rem;
+        }
+        .brand svg {
+          width: 34px;
+        }
+        .brand {
+          gap: 8px;
+        }
+        .scope .row {
+          align-items: start;
+        }
+        .readout {
+          font-size: 0.8rem;
+          gap: 5px 10px;
+        }
+        .actions {
+          gap: 5px;
+        }
+        .actions button,
+        .button,
+        select {
+          font-size: 0.81rem;
+          padding: 7px 10px;
+        }
+        nav {
+          gap: 12px;
+        }
+        nav button {
+          font-size: 0.81rem;
+        }
+        nav span {
+          display: none;
+        }
+        td,
+        th {
+          padding: 7px;
+          font-size: 0.76rem;
+        }
+        td small {
+          font-size: 0.7rem;
+        }
+        #results {
+          max-height: 64vh;
+        }
+        .tools input {
+          flex-basis: 100%;
+        }
+        #empty {
+          font-size: 0.89rem;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <header>
+        <div class="row brand">
+          <svg
+            viewBox="0 0 48 34"
+            fill="none"
+            role="img"
+            aria-label="Two race lanes">
+            <path
+              d="M2 28h7l11-22h22M8 33h5L24 11h15"
+              stroke="#214ec8"
+              stroke-width="4" />
+            <path d="M30 21h6v6h-6zm6 6h6v6h-6zm6-6h6v6h-6z" fill="#16294a" />
+          </svg>
+          <div>
+            <h1>Race inspector</h1>
+            <div id="lamp" role="status">Connecting to local receiver</div>
+          </div>
+        </div>
+        <div class="actions">
+          <button id="pause" disabled>Pause view</button>
+          <a
+            id="save"
+            class="button"
+            aria-disabled="true"
+            href="/capture"
+            download
+            >Save capture</a
+          >
+        </div>
+      </header>
+      <section class="scope" aria-label="Frame timeline">
+        <div class="row">
+          <div class="readout">
+            <span id="clock">No frames yet</span>
+            <span><b id="fields">0</b> readings</span>
+            <span><b id="drops">0</b> dropped</span>
+            <span><b id="size">0</b> MiB buffered</span>
+          </div>
+          <div class="legend">
+            <span>Frame size</span><span>Game event</span>
+          </div>
+        </div>
+        <div id="timeline">
+          <canvas id="bands" aria-hidden="true"></canvas
+          ><input
+            id="scrub"
+            type="range"
+            min="0"
+            max="0"
+            value="0"
+            aria-label="Inspect an earlier frame"
+            disabled />
+        </div>
+      </section>
+      <div id="notice" role="alert"></div>
+      <nav aria-label="Inspector views">
+        <button data-tab="values" aria-pressed="true">Readings</button>
+        <button data-tab="events">Events<span id="eventCount"></span></button>
+        <button data-tab="status">Availability</button>
+        <button data-tab="webhooks">
+          Webhooks<span id="hookCount"></span>
+        </button>
+      </nav>
+      <div class="tools">
+        <input
+          type="search"
+          id="search"
+          aria-label="Filter readings"
+          placeholder="Search a field, class, path or value"
+          spellcheck="false"
+          autocomplete="off" />
+        <select id="area" aria-label="Area">
+          <option value="">All areas</option>
+        </select>
+        <span id="match"></span>
+      </div>
+      <div id="results" tabindex="0">
+        <div id="empty">
+          <h2>Connect the development plugin</h2>
+          <ol>
+            <li>
+              Load <strong>TM Webhooks (Development)</strong> with Openplanet in
+              Developer signature mode. Keep this receiver running.
+            </li>
+            <li>
+              In the Openplanet menu, select
+              <strong>TM Webhooks diagnostics</strong> and
+              <strong>Start capture</strong>. Enter a local race or approve the
+              current offline setup screen.
+            </li>
+            <li>
+              Try <code>Position</code>, <code>EntrySubmit</code> or
+              <code>Damage</code> in the search box. Pause the view to inspect a
+              single frame.
+            </li>
+          </ol>
+          <p>
+            Normal webhooks can also go to
+            <code>http://127.0.0.1:8766/webhook</code>.
+          </p>
+        </div>
+        <table hidden>
+          <thead></thead>
+          <tbody></tbody>
+        </table>
+        <button id="more" hidden>Show more</button>
+      </div>
+      <footer>
+        <span
+          >Memory only · up to 600 frames or 32 MiB. Save before
+          reconnecting.</span
+        ><a href="/inventory" target="_blank" rel="noopener"
+          >Browse game APIs</a
+        >
+      </footer>
+    </main>
+    <script>
+      const $ = id => document.getElementById(id)
+      const node = (tag, text) => {
+        const el = document.createElement(tag)
+        el.textContent = text
+        return el
+      }
+      const table = document.querySelector('table'),
+        body = table.tBodies[0],
+        empty = $('empty'),
+        intro = empty.cloneNode(true)
+      const toggles = [...document.querySelectorAll('nav button')]
+      const scope = $('area'),
+        scrub = $('scrub')
+      let live = { frames: [], events: [], webhooks: [] },
+        current,
+        paused = false,
+        tab = 'values',
+        page = 100,
+        request = 0,
+        error = '',
+        pausedList = null
+      const frames = () => pausedList || live.frames
+      const fmt = n => n.toLocaleString('en-US')
+      const cache = new Map()
+      async function get(path, raw = false) {
+        const response = await fetch(path, { cache: 'no-store' })
+        if (!response.ok)
+          throw new Error(
+            response.status === 404
+              ? 'This frame has left the live buffer.'
+              : 'Receiver unavailable.'
+          )
+        return raw ? response.arrayBuffer() : response.json()
+      }
+      function timeline() {
+        const list = frames(),
+          chosen = current?.summary?.id
+        const i = list.findIndex(f => f.id === chosen)
+        scrub.max = Math.max(0, list.length - 1)
+        scrub.value = i < 0 ? scrub.max : i
+        scrub.disabled = list.length < 2
+        const canvas = $('bands'),
+          w = (canvas.width = Math.round(
+            canvas.clientWidth * devicePixelRatio
+          )),
+          h = (canvas.height = 60 * devicePixelRatio)
+        const step = w / Math.max(100, list.length),
+          peak = Math.max(1024, ...list.map(f => f.bytes)),
+          ctx = canvas.getContext('2d')
+        for (const [id, f] of list.entries()) {
+          const x = w - (list.length - id) * step
+          const y = h * Math.max(0.05, f.bytes / peak)
+          ctx.fillStyle = f.events
+            ? '#ac4616'
+            : f.mode === 0
+              ? '#c1cee0'
+              : '#6487c3'
+          ctx.fillRect(x, h - y, Math.max(1, step - 1), y)
+          if (id === i) {
+            ctx.fillStyle = '#152c59'
+            ctx.fillRect(x, 0, Math.max(2, step / 3), h)
+          }
+        }
+      }
+      function setPaused(v) {
+        if (v && !paused) {
+          pausedList = live.frames.slice()
+          if (current) keepBytes(current)
+        }
+        if (!v) pausedList = null
+        paused = v
+        $('pause').textContent = paused ? 'Resume live' : 'Pause view'
+        $('pause').disabled =
+          !current && !live.frames.length && !live.webhooks.length
+        if (paused) request++
+        timeline()
+      }
+      function selectTab(next) {
+        tab = next
+        page = 100
+        scope.value = ''
+        for (const el of toggles)
+          el.setAttribute('aria-pressed', el.dataset.tab === tab)
+        scope.hidden = tab === 'events' || tab === 'webhooks'
+        $('results').scrollTop = 0
+        draw()
+      }
+      function info() {
+        const f = current?.summary
+        $('clock').textContent = f ? 'Frame ' + f.frame : 'No frames yet'
+        $('fields').textContent = fmt(f?.fields ?? 0)
+        $('drops').textContent = fmt(f?.dropped ?? 0)
+        $('size').textContent = (live.size / 1048576 || 0).toFixed(1)
+        $('eventCount').textContent = live.events.length || ''
+        $('hookCount').textContent = live.webhooks.length || ''
+        const game =
+          live.game === 'next'
+            ? 'Next'
+            : live.game === 'turbo'
+              ? 'Turbo'
+              : 'Openplanet'
+        const mode =
+          ['Waiting for local play', 'Offline setup', 'Local race'][
+            live.frames.at(-1)?.mode
+          ] || 'Connecting'
+        $('lamp').textContent = error
+          ? 'Receiver disconnected'
+          : live.connected
+            ? game + ' · ' + mode
+            : live.frames.length
+              ? game + ' · Saved in memory'
+              : 'Listening on 127.0.0.1:8765'
+        $('lamp').className = error ? 'bad' : live.connected ? 'on' : ''
+        $('notice').textContent =
+          error ||
+          live.lastError ||
+          (f?.problems
+            ? f.problems +
+              ' failed or limited reads. Inspect Availability for paths.'
+            : '')
+        $('pause').disabled =
+          !current && !live.frames.length && !live.webhooks.length
+        $('save').setAttribute('aria-disabled', !live.frames.length)
+        timeline()
+      }
+      async function choose(id, manual = false, focus = '') {
+        if (manual) {
+          setPaused(true)
+          $('search').value = focus
+          selectTab('values')
+        }
+        const ticket = ++request
+        try {
+          const record = cache.get(id) || (await get('/frame/' + id))
+          if (ticket !== request) return
+          if (!cache.has(id)) {
+            if (cache.size >= 3) cache.delete(cache.keys().next().value)
+            cache.set(id, record)
+          }
+          current = record
+          if (paused) keepBytes(current)
+          const areas = [...new Set(current.rows.map(r => r.area))].sort()
+          for (const area of areas)
+            if (!Array.from(scope.options).some(o => o.value === area))
+              scope.add(new Option(area, area))
+          info()
+          draw()
+        } catch (e) {
+          if (ticket === request) $('notice').textContent = e.message
+        }
+      }
+      function keepBytes(record) {
+        if (!record.raw)
+          record.raw = get('/raw/' + record.summary.id, true).catch(() => null)
+      }
+      function bytes(el, r, record) {
+        const btn = node('button', 'Bytes')
+        btn.onclick = async () => {
+          setPaused(true)
+          try {
+            const raw = await record.raw
+            if (!raw) throw new Error('Raw frame expired')
+            const data = new Uint8Array(raw, r.offset, r.length)
+            const text = Array.from(data, b =>
+              b.toString(16).padStart(2, '0')
+            ).join(' ')
+            btn.replaceWith(node('div', text))
+          } catch (e) {
+            btn.textContent = e.message
+          }
+        }
+        el.append(' ', btn)
+      }
+      function draw() {
+        let items, head, hint
+        if (tab === 'webhooks') {
+          items = live.webhooks
+          head = ['Delivery', 'Type', 'Request body']
+          hint =
+            'Set the normal webhook URL to http://127.0.0.1:8766/webhook and leave the authentication token empty.'
+        } else if (tab === 'events') {
+          items = live.events
+          head = ['Frame', 'Event source', 'Native value']
+          hint =
+            'No pending events observed in the buffer yet. Try a checkpoint or a respawn.'
+        } else {
+          items = (current?.rows || []).filter(
+            r =>
+              (tab === 'status' ? !!r.status : !r.status) &&
+              (!scope.value || scope.value === r.area)
+          )
+          head = [
+            'Source',
+            'Member',
+            tab === 'status' ? 'Status' : 'Native value',
+          ]
+          hint =
+            tab === 'status'
+              ? 'No unavailable readings in this frame.'
+              : 'Waiting for local play. Start an offline race or inspect a verified setup screen.'
+        }
+        const q = $('search')
+          .value.trim()
+          .toLowerCase()
+          .split(/\s+/)
+          .filter(Boolean)
+        items = items.filter(r =>
+          q.every(w =>
+            [
+              r.c,
+              r.path,
+              r.name,
+              r.type,
+              r.label,
+              r.value,
+              r.code,
+              r.status,
+              r.frame,
+            ]
+              .join(' ')
+              .toLowerCase()
+              .includes(w)
+          )
+        )
+        $('match').textContent = items.length
+          ? fmt(items.length) + ' matches'
+          : ''
+        empty.hidden = !!items.length
+        table.hidden = !items.length
+        $('more').hidden = items.length <= page
+        if (!items.length) {
+          if (!current && tab === 'values' && !q.length)
+            empty.replaceChildren(...intro.cloneNode(true).childNodes)
+          else
+            empty.replaceChildren(
+              node(
+                'p',
+                q.length || scope.value
+                  ? 'No matches. Check the search or area filter.'
+                  : hint
+              )
+            )
+          return
+        }
+        const tr = node('tr', '')
+        for (const h of head) tr.append(node('th', h))
+        table.tHead.replaceChildren(tr)
+        const frag = document.createDocumentFragment()
+        for (const r of items.slice(0, page)) {
+          const row = node('tr', ''),
+            a = row.insertCell(),
+            b = row.insertCell(),
+            c = row.insertCell()
+          c.className = 'reading'
+          if (tab === 'webhooks') {
+            a.textContent = '#' + r.id
+            b.textContent = r.name
+            const btn = node('button', 'Open')
+            btn.onclick = async () => {
+              setPaused(true)
+              try {
+                const res = await fetch('/webhook/' + r.id)
+                c.replaceChildren(
+                  node('pre', res.ok ? await res.text() : 'Delivery expired.')
+                )
+              } catch {
+                btn.textContent = 'Unavailable'
+              }
+            }
+            c.append(btn)
+          } else if (tab === 'events') {
+            const btn = node('button', r.frame)
+            btn.title = 'Inspect frame'
+            btn.onclick = () => choose(r.id, true, r.path)
+            a.append(btn)
+            b.append(r.c + '.' + r.name, node('small', r.path))
+            c.append(r.code)
+            if (r.label) c.append(node('small', r.label))
+          } else {
+            a.append(r.c, node('small', r.path))
+            b.append(r.name || 'Object', node('small', r.type || r.area))
+            c.append(node('strong', r.status || r.value))
+            if (r.label) c.append(node('small', r.label))
+            if (paused && !r.status) bytes(c, r, current)
+          }
+          frag.append(row)
+        }
+        body.replaceChildren(frag)
+      }
+      async function poll() {
+        try {
+          const updated = await get('/status')
+          if (!paused) live = updated
+          error = ''
+          const latest = live.frames.at(-1)
+          if (!paused && latest && latest.id !== current?.summary.id)
+            await choose(latest.id)
+          else if (!paused) draw()
+        } catch {
+          error = 'Receiver stopped. Start RaceReceiver.exe to reconnect.'
+        }
+        info()
+        setTimeout(poll, 220)
+      }
+      for (const el of toggles) el.onclick = () => selectTab(el.dataset.tab)
+      $('search').oninput = scope.onchange = () => {
+        page = 100
+        $('results').scrollTop = 0
+        draw()
+      }
+      $('more').onclick = () => {
+        page += 100
+        draw()
+      }
+      $('pause').onclick = () => {
+        setPaused(!paused)
+        draw()
+      }
+      $('save').onclick = e => {
+        if (!live.frames.length) e.preventDefault()
+      }
+      scrub.oninput = () => {
+        const frame = frames()[Number(scrub.value)]
+        if (frame) choose(frame.id, true)
+      }
+      $('bands').onclick = e => {
+        const list = frames(),
+          i =
+            list.length -
+            Math.ceil(
+              (1 - e.offsetX / e.currentTarget.clientWidth) *
+                Math.max(100, list.length)
+            )
+        if (list[i]) choose(list[i].id, true)
+      }
+      window.addEventListener('resize', timeline)
+      poll()
+    </script>
+  </body>
+</html>

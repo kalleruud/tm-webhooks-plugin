@@ -73,6 +73,17 @@ missing.
 
 Trackmania Turbo does not require those helper plugins.
 
+## Local race diagnostics
+
+Use the separate [development plugin and receiver](docs/diagnostics.md) to
+inspect raw readings from both games. The [API inventory](docs/race-diagnostics-apis.html)
+lists the fields, event types and source paths. The [test plan](docs/race-diagnostics-research.md)
+explains what to check in each mode.
+
+Run `bun dev/build.mjs --windows` to make the Windows kit, or run
+`bun dev/build.mjs` and `bun dev/inspect.ts` separately. Development files
+stay outside the production plugin. The normal webhook contract is unchanged.
+
 ## Build
 
 Build the shared package on Windows:
