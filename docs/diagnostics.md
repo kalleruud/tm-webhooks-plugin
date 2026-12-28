@@ -97,3 +97,9 @@ The **Recording** menu lets you review saved sessions without stopping live rece
 After editing the [API inventory](race-diagnostics-apis.html) or generator, run `node dev/build.mjs --update-readers` and commit both generated AngelScript readers with the change. Run `node dev/build.mjs` to check for drift and package the development plugin under `dist/dev/`. These commands need the `zip` utility.
 
 Run `node --test tests/diagnostics.mjs` with Node 22 or newer, Python 3, Bash, zip and unzip available. The release workflow checks the production archive against the release manifest and source files before uploading it.
+
+## Proposed race inspector
+
+Read the [design for Turbo and Next](race-inspector-concept.html) or open the [interactive example](race-inspector-demo.html) locally in a browser. Try **Check a webhook** to compare a checkpoint with its arrival at the receiver. Use **Find a field** to locate a nickname after the finish.
+
+The example runs offline with selected Turbo timings, illustrative speed readings and fictional names. It does not connect to the receiver or load your recordings.

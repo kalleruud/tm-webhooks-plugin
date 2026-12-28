@@ -1,0 +1,1312 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Race inspector · Interactive concept</title>
+    <style>
+      :root {
+        --ink: var(--foreground, #142a40);
+        --muted-ink: color-mix(
+          in srgb,
+          var(--muted-foreground, #52647a) 80%,
+          var(--ink)
+        );
+        --paper: var(--card, #fff);
+        --edge: var(--border, #d4dee8);
+        --panel: var(--secondary, #eff4f8);
+        --field: color-mix(in srgb, var(--success, #007568) 70%, var(--ink));
+        --hook: color-mix(in srgb, var(--primary, #3458bc) 82%, var(--ink));
+        --loss: color-mix(in srgb, var(--warning, #a65408) 74%, var(--ink));
+        --r: var(--radius, 8px);
+        --mono: var(--font-mono, Consolas, monospace);
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        color: var(--ink);
+        font: 14px/1.46 var(--font-sans, 'Segoe UI', Arial, sans-serif);
+        font-variant-numeric: tabular-nums;
+      }
+      main {
+        max-width: 920px;
+        margin: 0 auto;
+      }
+      button,
+      input,
+      select {
+        font: inherit;
+        color: inherit;
+      }
+      button,
+      select,
+      summary {
+        cursor: pointer;
+      }
+      button {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 7px;
+        border: 1px solid transparent;
+        border-radius: calc(var(--r) * 0.76);
+        padding: 7px 11px;
+        background: none;
+        font-weight: 560;
+      }
+      button:hover:not(:disabled),
+      summary:hover {
+        background-color: color-mix(in srgb, var(--muted-ink) 10%, transparent);
+      }
+      :focus-visible {
+        outline: 2px solid var(--hook);
+        outline-offset: 3px;
+      }
+      button:disabled {
+        opacity: 0.36;
+        cursor: default;
+      }
+      h1,
+      h2,
+      p,
+      figure {
+        margin: 0;
+      }
+      header,
+      .row,
+      .nav,
+      .tools,
+      .time,
+      .clock,
+      footer,
+      .move,
+      .pick,
+      .info,
+      .tier {
+        display: flex;
+        align-items: center;
+      }
+      header,
+      .row,
+      .time,
+      .nav,
+      .tools,
+      footer {
+        justify-content: space-between;
+        gap: 10px;
+      }
+      header {
+        padding: 4px 0 14px;
+      }
+      h1 {
+        font-size: 21px;
+        font-weight: 700;
+        letter-spacing: -0.65px;
+        display: flex;
+        align-items: center;
+        gap: 9px;
+      }
+      .brand {
+        width: 34px;
+        color: var(--field);
+      }
+      .muted,
+      footer,
+      .clock,
+      .meta,
+      th {
+        color: var(--muted-ink);
+      }
+      .meta,
+      footer,
+      .muted,
+      .chip,
+      .clock,
+      .legend,
+      th {
+        font-size: 12px;
+      }
+      .nav {
+        justify-content: flex-start;
+        border-bottom: 1px solid var(--edge);
+        margin-bottom: 18px;
+        gap: 22px;
+      }
+      .nav button {
+        border: 0;
+        border-radius: 0;
+        border-bottom: 3px solid transparent;
+        padding: 7px 0 10px;
+        color: var(--muted-ink);
+      }
+      .nav button[aria-pressed='true'] {
+        border-color: var(--hook);
+        color: var(--hook);
+      }
+      .nav button:hover:not(:disabled) {
+        background: none;
+        color: var(--ink);
+      }
+      .nav svg,
+      .copy svg,
+      .move svg,
+      .tools svg {
+        width: 17px;
+        height: 17px;
+        flex: none;
+      }
+      h2 {
+        font-size: 18px;
+        line-height: 1.25;
+        font-weight: 640;
+        letter-spacing: -0.4px;
+      }
+      .time {
+        padding-bottom: 12px;
+        align-items: flex-end;
+      }
+      .meta {
+        margin-bottom: 4px;
+      }
+      .move {
+        gap: 4px;
+      }
+      .move button,
+      .copy {
+        padding: 6px 8px;
+        border-color: var(--edge);
+        font-size: 13px;
+      }
+      .clock {
+        display: block;
+        text-align: right;
+        line-height: 1.25;
+        padding-right: 7px;
+      }
+      .clock strong {
+        display: block;
+        color: var(--ink);
+        font-size: 17px;
+        font-weight: 620;
+        letter-spacing: -0.3px;
+      }
+      .scope {
+        background: var(--panel);
+        border-radius: var(--r);
+        padding: 16px;
+      }
+      .plot {
+        display: grid;
+        grid-template-columns: 98px minmax(0, 1fr);
+        gap: 0 12px;
+      }
+      .titles {
+        display: grid;
+        grid-template-rows: 74px repeat(3, 38px);
+        font-size: 12px;
+        align-items: center;
+        font-weight: 590;
+      }
+      .titles div:first-child {
+        font-weight: 500;
+        line-height: 1.45;
+      }
+      .titles b {
+        display: block;
+        font-size: 21px;
+        line-height: 1.3;
+        letter-spacing: -0.2px;
+      }
+      .plotbox {
+        position: relative;
+        margin: 0 14px 0 2px;
+        height: 214px;
+      }
+      #strip {
+        height: 188px;
+        width: 100%;
+        display: block;
+        overflow: visible;
+      }
+      #axis {
+        position: absolute;
+        inset: 188px 0 auto;
+        font-size: 11px;
+        font-variant-numeric: tabular-nums;
+        color: var(--muted-ink);
+      }
+      #axis span {
+        position: absolute;
+        transform: translateX(-50%);
+        top: 7px;
+      }
+      #axis span:first-child {
+        transform: translateX(-16%);
+      }
+      #axis span:last-child {
+        transform: translateX(-76%);
+      }
+      #cursor {
+        position: absolute;
+        top: -2px;
+        bottom: 24px;
+        width: 1.5px;
+        background: var(--ink);
+        pointer-events: none;
+        z-index: 1;
+      }
+      #cursor::before {
+        position: absolute;
+        top: -3px;
+        left: -4px;
+        width: 10px;
+        height: 7px;
+        background: var(--ink);
+        clip-path: polygon(0 0, 100% 0, 50% 100%);
+        content: '';
+      }
+      .point {
+        position: absolute;
+        transform: translate(-12px, -50%);
+        z-index: 2;
+        padding: 5px 8px 5px 6px;
+        line-height: 16px;
+        white-space: nowrap;
+        font-size: 12px;
+        font-weight: 650;
+        border-radius: 6px;
+        gap: 6px;
+        color: var(--tone);
+        background: var(--paper);
+        border: 1px solid color-mix(in srgb, var(--tone) 36%, var(--edge));
+      }
+      .point:hover:not(:disabled),
+      .point[aria-pressed='true'] {
+        background: color-mix(in srgb, var(--tone) 10%, var(--paper));
+        border-color: var(--tone);
+        z-index: 3;
+      }
+      .point[aria-pressed='true'] {
+        box-shadow:
+          0 0 0 2px var(--paper),
+          0 0 0 3px var(--tone);
+      }
+      .point i {
+        width: 9px;
+        height: 9px;
+        background: currentColor;
+        flex: none;
+      }
+      .point.right {
+        flex-direction: row-reverse;
+        padding: 5px 6px 5px 8px;
+        transform: translate(calc(-100% + 12px), -50%);
+      }
+      .state {
+        --tone: var(--field);
+      }
+      .receipt {
+        --tone: var(--hook);
+      }
+      .gap {
+        --tone: var(--loss);
+      }
+      .point.state i {
+        transform: rotate(45deg);
+        border-radius: 1px;
+      }
+      .point.receipt i {
+        border-radius: 50%;
+      }
+      .point.gap i {
+        width: 10px;
+        background: repeating-linear-gradient(
+          -55deg,
+          currentColor 0 2px,
+          transparent 2px 4px
+        );
+      }
+      .titles span {
+        color: var(--tone);
+      }
+      .insight {
+        margin: 12px 0 16px;
+        font-size: 14px;
+        line-height: 1.5;
+        padding-left: 12px;
+        border-left: 3px solid var(--tone);
+      }
+      #tools {
+        gap: 12px;
+        flex-wrap: wrap;
+        padding: 5px 0 9px;
+      }
+      #tools .pick {
+        flex: auto;
+        gap: 7px;
+        max-width: 350px;
+        padding: 7px 10px;
+        border: 1px solid var(--edge);
+        border-radius: var(--r);
+        color: var(--muted-ink);
+      }
+      .pick input {
+        width: 100%;
+        min-width: 0;
+        padding: 0;
+        border: none;
+        background: none;
+        outline: none;
+        color: var(--ink);
+        font-size: 13px;
+      }
+      .pick input::placeholder {
+        color: var(--muted-ink);
+      }
+      .pick:focus-within {
+        outline: 2px solid var(--hook);
+        outline-offset: 1px;
+      }
+      label.tier {
+        font-size: 13px;
+        gap: 6px;
+        cursor: pointer;
+      }
+      input[type='checkbox'] {
+        margin: 0;
+        accent-color: var(--hook);
+        height: 15px;
+        width: 15px;
+      }
+      table {
+        width: 100%;
+        table-layout: fixed;
+        text-align: left;
+        border-collapse: collapse;
+      }
+      th,
+      td {
+        border-bottom: 1px solid var(--edge);
+        text-align: right;
+        line-height: 1.4;
+        padding: 9px 8px;
+        font-weight: 500;
+        font-size: 13px;
+        vertical-align: middle;
+        overflow-wrap: anywhere;
+      }
+      th:first-child,
+      td:first-child {
+        text-align: left;
+        width: 46%;
+        padding-left: 3px;
+      }
+      th {
+        font-size: 12px;
+        font-weight: 540;
+      }
+      .field {
+        background: none;
+        font-size: 13px;
+        line-height: 1.35;
+        justify-content: flex-start;
+        text-align: left;
+        gap: 6px;
+        width: 100%;
+        padding: 4px 0;
+        overflow-wrap: anywhere;
+      }
+      .field svg {
+        width: 14px;
+        height: 14px;
+        flex: none;
+        color: var(--muted-ink);
+      }
+      .field[aria-expanded='true'] svg {
+        transform: rotate(90deg);
+      }
+      .field small {
+        color: var(--muted-ink);
+        font-weight: 450;
+        margin-left: 4px;
+      }
+      .diff {
+        color: var(--field);
+        font-weight: 650;
+      }
+      code {
+        font: 12px/1.56 var(--mono);
+        overflow-wrap: anywhere;
+      }
+      .path td {
+        padding: 12px 14px;
+        background: var(--panel);
+        text-align: left;
+      }
+      .path code {
+        display: block;
+      }
+      .path .meta {
+        margin: 0 0 4px;
+      }
+      #message {
+        padding: 8px 0;
+        font-size: 13px;
+        color: var(--muted-ink);
+      }
+      details {
+        margin: 8px 0;
+        color: var(--muted-ink);
+        font-size: 12px;
+      }
+      details summary {
+        padding: 6px 0;
+        font-weight: 570;
+      }
+      details p {
+        margin: 2px 0 7px;
+      }
+      footer {
+        padding: 12px 0 2px;
+        flex-wrap: wrap;
+      }
+      #notes {
+        width: 100%;
+        box-sizing: border-box;
+        min-height: 104px;
+        padding: 9px;
+        color: var(--ink);
+        background: var(--panel);
+        border: 1px solid var(--edge);
+        border-radius: var(--r);
+        font: 12px/1.5 var(--mono);
+      }
+      [hidden] {
+        display: none !important;
+      }
+      @media (max-width: 555px) {
+        h1 {
+          font-size: 18px;
+        }
+        .brand {
+          width: 26px;
+        }
+        .nav {
+          gap: 16px;
+          justify-content: space-between;
+          margin-bottom: 14px;
+        }
+        .nav button {
+          font-size: 13px;
+          gap: 4px;
+        }
+        .nav button svg {
+          display: none;
+        }
+        .meta {
+          font-size: 11px;
+        }
+        .clock strong {
+          font-size: 15px;
+        }
+        .clock {
+          padding: 0;
+          margin-right: 3px;
+          font-size: 11px;
+        }
+        .move button {
+          padding: 5px;
+        }
+        h2 {
+          font-size: 16px;
+        }
+        .scope {
+          padding: 15px 12px;
+        }
+        .plot {
+          grid-template-columns: 78px minmax(0, 1fr);
+          gap: 6px;
+        }
+        .titles,
+        .point {
+          font-size: 11px;
+        }
+        .point span {
+          display: none;
+        }
+        .point:after {
+          content: attr(data-short);
+        }
+        .point {
+          padding: 4px 5px;
+          gap: 4px;
+        }
+        .point.right {
+          padding: 4px 5px;
+        }
+        .plotbox {
+          margin-right: 8px;
+        }
+        .point.state.right {
+          transform: translate(calc(-100% + 5px), -50%);
+        }
+        .point.tail {
+          transform: translate(-3px, -50%);
+        }
+        #axis {
+          font-size: 10px;
+        }
+        #axis span:nth-child(even) {
+          display: none;
+        }
+        .time {
+          flex-wrap: wrap;
+        }
+        .time .meta {
+          font-size: 11px;
+        }
+        .time {
+          gap: 7px;
+        }
+        .path .meta {
+          max-width: none;
+        }
+        #tools .pick {
+          max-width: none;
+          flex: 1 1 148px;
+        }
+        #tools .tier {
+          font-size: 12px;
+        }
+        .insight {
+          font-size: 13px;
+        }
+        th,
+        td,
+        .field {
+          font-size: 12px;
+          padding-left: 4px;
+          padding-right: 3px;
+        }
+        th:first-child,
+        td:first-child {
+          width: 41%;
+        }
+        .field {
+          gap: 2px;
+        }
+        .field svg {
+          width: 11px;
+        }
+        #left {
+          padding-right: 0;
+        }
+        #left select {
+          font-size: 11px;
+          letter-spacing: -0.4px;
+        }
+        #right {
+          padding-left: 0;
+        }
+        th {
+          font-size: 11px;
+        }
+        .path td {
+          padding: 8px;
+        }
+        code {
+          font-size: 11px;
+        }
+        footer {
+          font-size: 11px;
+        }
+      }
+      #clear {
+        position: absolute;
+        top: 158px;
+        left: 2px;
+        background: var(--panel);
+        padding: 2px 6px;
+        color: var(--muted-ink);
+        font-size: 12px;
+      }
+      #left select {
+        max-width: 100%;
+        color: var(--ink);
+        background: var(--paper);
+        border: 1px solid var(--edge);
+        border-radius: 5px;
+        font-variant-numeric: tabular-nums;
+        padding: 3px;
+      }
+      .unset {
+        display: block;
+        color: var(--muted-ink);
+        font-weight: 450;
+        font-size: 11px;
+      }
+      .field span {
+        min-width: 0;
+      }
+      @media (max-width: 375px) {
+        .time .meta {
+          max-width: 142px;
+        }
+        .move button {
+          padding: 5px 3px;
+        }
+        .time .meta {
+          font-size: 10.5px;
+        }
+        h2 {
+          font-size: 15px;
+        }
+        .move {
+          margin-left: auto;
+        }
+        .move svg {
+          width: 15px;
+        }
+        .point.state.right {
+          transform: translate(calc(-100% + 3px), -50%);
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <header>
+        <h1>
+          <svg
+            class="brand"
+            viewBox="0 0 38 26"
+            fill="currentColor"
+            aria-hidden="true">
+            <path d="M0 24 11 2h7L7 24zm11 0L22 2h6L17 24z" />
+            <path fill="var(--ink)" d="M24 2h13l-3 6H21zm-6 12h13l-3 6H15z" />
+            <path
+              fill="var(--paper)"
+              d="M27 2h5l-3 6h-5zm-6 12h5l-3 6h-5z" /></svg
+          >Race inspector
+        </h1>
+        <span class="muted">Offline example</span>
+      </header>
+      <nav class="nav" aria-label="Example investigations">
+        <button id="bug" aria-pressed="true">
+          <svg
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.8"
+            aria-hidden="true">
+            <path d="M3 5h18M3 12h9M3 19h7m4-2 3 3 6-7" /></svg
+          >Check a webhook
+        </button>
+        <button id="find" aria-pressed="false">
+          <svg
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            aria-hidden="true">
+            <circle cx="10" cy="10" r="7" />
+            <path d="m15 15 6 6" /></svg
+          >Find a field
+        </button>
+      </nav>
+      <div class="time">
+        <div>
+          <div id="game" class="meta"></div>
+          <h2 id="focusTitle"></h2>
+        </div>
+        <div class="move">
+          <div class="clock">
+            <strong id="time"></strong><span id="sample"></span>
+          </div>
+          <button
+            id="prev"
+            title="Previous moment"
+            aria-label="Previous moment">
+            <svg
+              viewBox="0 0 20 20"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2">
+              <path d="m13 4-6 6 6 6" />
+            </svg>
+          </button>
+          <button id="next" title="Next moment" aria-label="Next moment">
+            <svg
+              viewBox="0 0 20 20"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2">
+              <path d="m7 4 6 6-6 6" />
+            </svg>
+          </button>
+        </div>
+      </div>
+      <figure
+        class="scope"
+        aria-label="Select a moment or use the left and right arrow keys. Time is measured from the start of this recording.">
+        <div class="plot">
+          <div class="titles">
+            <div>DisplaySpeed <b id="speed"></b></div>
+            <span class="state">Game state</span
+            ><span class="receipt">Webhooks</span
+            ><span class="gap">Frame loss</span>
+            <div class="muted" style="padding-top: 4px; font-weight: 400">
+              Session time
+            </div>
+          </div>
+          <div class="plotbox">
+            <svg
+              id="strip"
+              preserveAspectRatio="none"
+              viewBox="0 0 600 188"
+              role="img"
+              aria-label="Speed readings over recording time"></svg>
+            <div id="cursor"></div>
+            <div id="pins"></div>
+            <div id="clear">No drops</div>
+            <div id="axis"></div>
+          </div>
+        </div>
+      </figure>
+      <div id="explain" class="insight" aria-live="polite"></div>
+      <div id="tools" class="tools">
+        <label class="pick"
+          ><svg
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.8">
+            <circle cx="10" cy="10" r="7" />
+            <path d="m15 15 6 6" /></svg
+          ><input
+            id="query"
+            aria-label="Filter compared fields or values"
+            type="search"
+            placeholder="Find a field or value" /></label
+        ><label class="tier"
+          ><input id="changed" type="checkbox" checked />Changes only</label
+        >
+      </div>
+      <table aria-label="Selected sample comparison">
+        <thead>
+          <tr>
+            <th>Field</th>
+            <th id="left">
+              <select id="ref" aria-label="Reference sample A"></select>
+            </th>
+            <th id="right"></th>
+          </tr>
+        </thead>
+        <tbody id="fields"></tbody>
+      </table>
+      <p id="message" hidden></p>
+      <details>
+        <summary id="queue"></summary>
+        <p id="queueInfo"></p>
+      </details>
+      <footer>
+        <span id="hint">Choose a marker or use ← → to step.</span
+        ><button class="copy" id="copy">
+          <svg
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.7">
+            <rect x="8" y="8" width="12" height="13" rx="2" />
+            <path d="M15 8V3H3v12h5" /></svg
+          >Copy notes
+        </button>
+      </footer>
+      <textarea
+        id="notes"
+        aria-label="Investigation notes"
+        hidden
+        readonly></textarea>
+    </main>
+    <script>
+      const $ = id => document.getElementById(id)
+      const fmt = n => n.toLocaleString('en-US')
+      const clock = t =>
+        String(Math.floor(t / 60000)).padStart(2, '0') +
+        ':' +
+        String(Math.floor(t / 1000) % 60).padStart(2, '0') +
+        '.' +
+        String(t % 1000).padStart(3, '0')
+      const player = 'GetApp().CurrentPlayground.Players[0].'
+      const ghost = 'GetApp().CurrentPlayground.ReplayRecord.Ghosts[0].'
+      const prevGhost = 'GetApp().CurrentPlayground.PrevReplayRecord.Ghosts[0].'
+      const time = 'CurCheckpointRaceTime',
+        speed = 'DisplaySpeed',
+        nil = 4294967295
+      const labels = {
+        [time]: [player, 'CTrackManiaPlayer', 'uint'],
+        [speed]: [player, 'CTrackManiaPlayer', 'uint'],
+        NbRespawns: [player, 'CTrackManiaPlayer', 'uint'],
+        RaceTime: [ghost, 'CGameCtnGhost', 'uint'],
+        GhostNickname: [ghost, 'CGameCtnGhost', 'wstring'],
+        RecordingContext: [ghost, 'CGameCtnGhost', 'string'],
+      }
+      // Offline examples only. The names and speed curves are illustrative.
+      const demo = 'NOVA',
+        before = 'Personal record'
+      const run = (stamp, number, cp, v) => ({
+        stamp,
+        number,
+        fields: { [time]: cp, [speed]: v, NbRespawns: 0 },
+      })
+      const result = (stamp, number, v, race, nick, context = '') => ({
+        stamp,
+        number,
+        fields: {
+          GhostNickname: nick,
+          RaceTime: race,
+          RecordingContext: context,
+          [speed]: v,
+        },
+      })
+      const checkpoint = run(63940, 4670, 10998, 383)
+      const cases = [
+        {
+          attempt: 2,
+          initial: 0,
+          from: 63500,
+          to: 65500,
+          low: 250,
+          high: 400,
+          traces: [
+            [
+              [63500, 357],
+              [63600, 368],
+              [63750, 379],
+              [63940, 383],
+              [64100, 391],
+              [64250, 395],
+              [64400, 381],
+              [64557, 372],
+            ],
+            [
+              [64636, 364],
+              [64720, 351],
+              [64800, 337],
+              [64926, 313],
+              [65050, 292],
+              [65150, 282],
+              [65250, 280],
+              [65370, 271],
+              [65500, 258],
+            ],
+          ],
+          marks: [
+            {
+              kind: 'state',
+              tag: 'Checkpoint 1',
+              short: 'CP 1',
+              title: 'First checkpoint',
+              a: run(63929, 4669, nil, 383),
+              b: checkpoint,
+              summary:
+                'The game stored 10,998 ms at sample 4,670. Select the webhook marker to compare the webhook arrival with this change.',
+            },
+            {
+              kind: 'gap',
+              tag: '3 dropped',
+              short: '3 lost',
+              title: 'Three missing frames',
+              a: run(64557, 4725, 10998, 372),
+              b: run(64636, 4728, 10998, 364),
+              summary:
+                'The drop counter rose from 95 to 98 after the checkpoint. Both sides show the same checkpoint time. Values inside the gaps are unknown.',
+            },
+            {
+              kind: 'receipt',
+              tag: 'Checkpoint',
+              short: 'Received',
+              title: 'Checkpoint received',
+              a: checkpoint,
+              b: run(64926, 4751, 10998, 313),
+              summary:
+                'The receiver logged the webhook 81 saved samples after the checkpoint changed. Three frames dropped in between. The original race time stayed at 10,998 ms. Network latency is unknown.',
+            },
+          ],
+          queue: 'Native events · 0 across six callbacks',
+          description:
+            'Both race queues were empty at the checkpoint in BeforeScripts, MainLoop, GameLoop, AfterScripts, SimulationStep and Render. The normal webhook came from a state change.',
+        },
+        {
+          attempt: 3,
+          initial: 3,
+          from: 126000,
+          to: 136000,
+          low: 0,
+          high: 300,
+          traces: [
+            [
+              [126000, 138],
+              [126200, 178],
+              [126500, 213],
+              [126750, 246],
+              [127102, 293],
+              [127116, 292],
+              [127300, 260],
+              [127700, 203],
+              [128400, 150],
+              [128600, 32],
+              [128900, 0],
+              [136000, 0],
+            ],
+          ],
+          marks: [
+            {
+              kind: 'state',
+              tag: 'Finish',
+              short: 'Finish',
+              title: 'Finish recorded',
+              a: result(127090, 10502, 293, nil, 'Driver'),
+              b: result(127102, 10503, 293, 28583, 'Driver'),
+              summary:
+                'The replay ghost now carries the finish time of 28,583 ms. Keep recording through the results screen to see when the name changes.',
+            },
+            {
+              kind: 'receipt',
+              tag: 'Finish',
+              short: 'Finish',
+              title: 'Finish received',
+              a: result(127102, 10503, 293, 28583, 'Driver'),
+              b: result(127116, 10504, 292, 28583, 'Driver'),
+              summary:
+                'The finish webhook arrived at the next saved sample. The replay still has the example driver name.',
+            },
+            {
+              kind: 'receipt',
+              tag: 'End',
+              short: 'End',
+              title: 'Round ended',
+              a: result(127116, 10504, 292, 28583, 'Driver'),
+              b: result(130324, 10750, 0, 28583, before),
+              summary:
+                'The end marker arrived before name registration. Stopping capture here would lose the next change.',
+            },
+            {
+              kind: 'state',
+              tag: 'Name appears',
+              short: 'Name',
+              title: 'First name match',
+              a: result(133244, 10931, 0, 28583, before),
+              b: result(133263, 10932, 0, 28583, demo),
+              summary:
+                'NOVA first appears on two replay paths 6.161 seconds after the finish. They may refer to the same ghost. Try another name to test the pattern.',
+            },
+            {
+              kind: 'state',
+              tag: 'Context',
+              short: 'Mode',
+              title: 'Replay context changed',
+              a: result(133942, 10972, 0, 28583, demo),
+              b: result(133964, 10973, 0, 28583, demo, 'Arcade_2'),
+              summary:
+                'RecordingContext changed 701 ms after the nickname. Both replay paths keep the name and the same finish time. This is a separate observation.',
+            },
+          ],
+          queue: 'Native events · Render only in this example',
+          description:
+            'This earlier recording only checked queues during Render. It contains no EntrySubmit. Other callbacks were unavailable in this build.',
+        },
+      ]
+      let active = 0,
+        index = 0,
+        expanded = ''
+      let reference
+      const samples = () =>
+        [
+          ...new Map(
+            cases[active].marks.flatMap(m => [m.a, m.b]).map(s => [s.number, s])
+          ).values(),
+        ].sort((a, b) => a.number - b.number)
+      const current = () => ({
+        ...cases[active].marks[index],
+        a: reference || cases[active].marks[index].a,
+      })
+      const native = value => JSON.stringify(value)
+      function bytes(value) {
+        const numeric = typeof value === 'number'
+        const payload = numeric ? [] : new TextEncoder().encode(value)
+        const result = new Uint8Array(4 + payload.length)
+        new DataView(result.buffer).setUint32(
+          0,
+          numeric ? value : payload.length,
+          true
+        )
+        result.set(payload, 4)
+        return Array.from(result, x => x.toString(16).padStart(2, '0')).join(
+          ' '
+        )
+      }
+      function setCase(i) {
+        active = i
+        index = cases[i].initial
+        $('bug').setAttribute('aria-pressed', String(!i))
+        $('find').setAttribute('aria-pressed', String(!!i))
+        $('query').value = i ? demo : ''
+        choose(index, false)
+      }
+      function choose(i, reset = true) {
+        const c = cases[active]
+        if (i < 0 || i >= c.marks.length) return
+        index = i
+        reference = null
+        const e = current()
+        expanded =
+          Object.keys(e.b.fields).find(k => e.a.fields[k] !== e.b.fields[k]) ||
+          ''
+        if (reset) $('query').value = ''
+        $('changed').checked = e.kind !== 'receipt'
+        $('hint').textContent = 'Select a marker or step with ← →.'
+        $('notes').hidden = true
+        $('game').textContent = 'Turbo Arcade / Attempt ' + c.attempt + ' / P1'
+        $('focusTitle').textContent = e.title
+        $('time').textContent = clock(e.b.stamp)
+        $('sample').textContent = 'Sample ' + fmt(e.b.number)
+        $('speed').textContent = e.b.fields.DisplaySpeed
+        $('prev').disabled = index === 0
+        $('next').disabled = index === c.marks.length - 1
+        $('explain').className = 'insight ' + e.kind
+        $('explain').textContent = e.summary
+        $('queue').textContent = c.queue
+        $('queueInfo').textContent = c.description
+        $('ref').replaceChildren(
+          ...samples()
+            .filter(s => s.number !== e.b.number)
+            .map(s => new Option('A · ' + fmt(s.number), String(s.number)))
+        )
+        $('ref').value = String(e.a.number)
+        $('right').textContent = 'B · ' + fmt(e.b.number)
+        $('left').title = 'Reference sample at ' + clock(e.a.stamp)
+        $('right').title = 'Selected sample at ' + clock(e.b.stamp)
+        drawPlot()
+        fields()
+      }
+      function drawPlot() {
+        const c = cases[active],
+          e = current(),
+          scale = t => (t - c.from) / (c.to - c.from),
+          x = t => scale(t) * 600,
+          y = v => 65 - (56 * (v - c.low)) / (c.high - c.low)
+        let svg =
+          '<defs><pattern id="diagonal" width="6" height="6" patternUnits="userSpaceOnUse"><path d="M-1 1L1 -1M0 6L6 0M5 7L7 5" fill="none" stroke="var(--loss)" stroke-width="1.4" opacity=".46"/></pattern></defs>'
+        $('axis').replaceChildren()
+        for (let i = 0; i <= 4; i++) {
+          const span = document.createElement('span')
+          span.style.left = i * 25 + '%'
+          span.textContent = clock(c.from + ((c.to - c.from) * i) / 4).slice(
+            0,
+            7
+          )
+          $('axis').append(span)
+          svg += `<path d="M${150 * i} 0v188" stroke="var(--muted-ink)" opacity=".2" stroke-dasharray="2 3"/>`
+        }
+        for (const a of [93, 131, 169])
+          svg += `<path d="M0 ${a}H600" stroke="var(--muted-ink)" opacity=".3"/>`
+        for (const trace of c.traces) {
+          const d = trace
+            .map(([t, v], i) => (i ? 'L' : 'M') + x(t) + ' ' + y(v))
+            .join('')
+          svg += `<path d="${d}V69H${x(trace[0][0])}Z" fill="var(--field)" opacity=".10"/>
+  <path d="${d}" stroke="var(--field)" stroke-width="2.4" fill="none" vector-effect="non-scaling-stroke" stroke-linejoin="round"/>`
+        }
+        if (!active)
+          svg += `<rect x="${x(64557)}" y="0" width="${x(64636) - x(64557)}" height="185" fill="url(#diagonal)"/>`
+        $('clear').hidden = !active
+        $('strip').innerHTML = svg
+        $('cursor').style.left = scale(e.b.stamp) * 100 + '%'
+        $('pins').replaceChildren()
+        c.marks.forEach((m, j) => {
+          const b = document.createElement('button')
+          const right = active ? j === 3 : scale(m.b.stamp) > 0.6
+          b.className =
+            'point ' +
+            m.kind +
+            (right ? ' right' : '') +
+            (active && j === 4 ? ' tail' : '')
+          b.dataset.short = m.short
+          b.setAttribute('aria-pressed', j === index ? 'true' : 'false')
+          b.title = m.title + ' · ' + clock(m.b.stamp)
+          b.setAttribute('aria-label', b.title)
+          b.style.left = scale(m.b.stamp) * 100 + '%'
+          b.style.top = { state: 93, receipt: 131, gap: 169 }[m.kind] + 'px'
+          b.innerHTML = '<i aria-hidden="true"></i><span>' + m.tag + '</span>'
+          b.onclick = () => {
+            choose(j)
+            $('pins').children[j].focus({ preventScroll: true })
+          }
+          $('pins').append(b)
+        })
+      }
+      function fieldPaths(k, sample) {
+        const paths = [labels[k][0] + k]
+        if (
+          (k === 'GhostNickname' || k === 'RecordingContext') &&
+          sample.number >= 10932
+        )
+          paths.push(prevGhost + k)
+        return paths
+      }
+      function matches(k, sample, q) {
+        return [
+          ...fieldPaths(k, sample),
+          ...labels[k].slice(1),
+          native(sample.fields[k]),
+        ].some(text => text.toLowerCase().includes(q))
+      }
+      function fields() {
+        const e = current(),
+          q = $('query').value.trim().toLowerCase()
+        const table = $('fields')
+        table.replaceChildren()
+        for (const [k, v] of Object.entries(e.b.fields)) {
+          const a = e.a.fields[k],
+            di = a !== v
+          const [, cls, type] = labels[k]
+          if ($('changed').checked && !di) continue
+          if (!matches(k, e.b, q) && !matches(k, e.a, q)) continue
+          const row = table.insertRow(),
+            btn = document.createElement('button')
+          btn.className = 'field'
+          btn.setAttribute('aria-expanded', String(expanded === k))
+          btn.innerHTML =
+            '<svg viewBox="0 0 16 16" stroke="currentColor" stroke-width="1.7" fill="none"><path d="m5 3 5 5-5 5"/></svg><span>' +
+            k.replace(/([a-z])([A-Z])/g, '$1<wbr>$2') +
+            '</span>'
+          btn.onclick = () => {
+            expanded = expanded === k ? '' : k
+            fields()
+            Array.from(table.querySelectorAll('button'))
+              .find(b => b.textContent === k)
+              ?.focus({ preventScroll: true })
+          }
+          row.insertCell().append(btn)
+          const beforeCell = row.insertCell()
+          beforeCell.textContent = native(a)
+          if (a === nil) {
+            const hint = document.createElement('small')
+            hint.className = 'unset'
+            hint.textContent = 'No time set'
+            beforeCell.append(hint)
+          }
+          const after = row.insertCell()
+          after.textContent = native(v)
+          if (di) after.className = 'diff'
+          if (expanded !== k) continue
+          const detail = table.insertRow()
+          detail.className = 'path'
+          const cell = detail.insertCell()
+          cell.colSpan = 3
+          const title = document.createElement('div')
+          title.className = 'meta'
+          title.textContent = cls + ' · ' + type + ' · Render'
+          cell.append(title)
+          const paths = fieldPaths(k, e.b)
+          for (const s of [...paths, 'B bytes   ' + bytes(v)]) {
+            const line = document.createElement('code')
+            for (const [j, part] of s.split('.').entries()) {
+              if (j) {
+                line.append(document.createElement('wbr'), '.')
+              }
+              line.append(part)
+            }
+            cell.append(line)
+          }
+        }
+        $('message').hidden = !!table.rows.length
+        $('message').textContent = $('changed').checked
+          ? 'No changed fields match. Try Enter to search the other markers, or turn off Changes only.'
+          : 'No match in this pair. Press Enter to search the other markers.'
+      }
+      $('bug').onclick = () => setCase(0)
+      $('find').onclick = () => setCase(1)
+      $('ref').onchange = () => {
+        reference = samples().find(s => s.number === Number($('ref').value))
+        $('left').title = 'Reference at ' + clock(reference.stamp)
+        $('changed').checked = false
+        $('notes').hidden = true
+        $('hint').textContent = 'Comparing A with the selected marker B.'
+        fields()
+      }
+      $('query').oninput = $('changed').onchange = fields
+      $('query').onkeydown = e => {
+        const q = $('query').value.trim().toLowerCase()
+        if (e.key !== 'Enter' || !q) return
+        const target = cases[active].marks.findIndex(m =>
+          Object.keys(m.b.fields).some(k => matches(k, m.b, q))
+        )
+        if (target < 0) {
+          $('message').hidden = false
+          $('message').textContent =
+            'No match in this example. Try DisplaySpeed.'
+          return
+        }
+        choose(target, false)
+        $('changed').checked = false
+        expanded = Object.keys(current().b.fields).find(k =>
+          matches(k, current().b, q)
+        )
+        fields()
+        $('hint').textContent = 'First matching marker in this example.'
+      }
+      $('prev').onclick = () => choose(index - 1)
+      $('next').onclick = () => choose(index + 1)
+      document.addEventListener('keydown', e => {
+        if (
+          e.altKey ||
+          e.ctrlKey ||
+          e.metaKey ||
+          /INPUT|TEXTAREA|SELECT/.test(e.target.tagName)
+        )
+          return
+        if (!['ArrowLeft', 'ArrowRight'].includes(e.key)) return
+        e.preventDefault()
+        choose(index + (e.key === 'ArrowLeft' ? -1 : 1))
+      })
+      $('copy').onclick = async () => {
+        const e = current()
+        const s = [
+          'Race inspector example',
+          $('game').textContent,
+          e.title,
+          'Samples ' + e.a.number + ' and ' + e.b.number,
+          'Render · ' + clock(e.a.stamp) + ' → ' + clock(e.b.stamp),
+          ...Object.keys(e.b.fields)
+            .filter(
+              k =>
+                e.a.fields[k] !== e.b.fields[k] || k === expanded || k === time
+            )
+            .map(
+              k =>
+                labels[k][0] +
+                k +
+                '   ' +
+                native(e.a.fields[k]) +
+                ' → ' +
+                native(e.b.fields[k])
+            ),
+        ].join('\n')
+        try {
+          await navigator.clipboard.writeText(s)
+          $('hint').textContent = 'Example notes copied.'
+        } catch {
+          $('notes').value = s
+          $('notes').hidden = false
+          $('notes').select()
+          $('hint').textContent = 'Use your device’s copy command.'
+        }
+      }
+      setCase(0)
+    </script>
+  </body>
+</html>
