@@ -3,19 +3,13 @@ import { createServer as httpServer } from 'node:http'
 import { Buffer } from 'node:buffer'
 import { Framer, decode } from './protocol.mjs'
 import { Recorder } from './recorder.mjs'
-
-const loopback = '127.0.0.1'
-export const lanHost = '10.0.1.2'
-
-export function isLanClient(address) {
-  return isIPv4(address) && address.startsWith('10.0.1.')
-}
+import { selectNetwork } from './network.mjs'
 
 export async function listen({
   api,
   recordingDirectory,
   reserveBytes,
-  lan = false,
+  network = selectNetwork('127.0.0.1'),
   sender,
   tcpPort = 8765,
   httpPort = 8766,
@@ -24,15 +18,14 @@ export async function listen({
 }) {
   if (sender !== undefined && !isIPv4(sender))
     throw new Error('Expected a single IPv4 address for --sender')
-  const host = lan ? lanHost : loopback
+  const { host } = network
   const recorder = new Recorder({
     directory: recordingDirectory,
     api,
     reserveBytes,
   })
   const canSubmit = address =>
-    (lan ? isLanClient(address) : address === loopback) ||
-    (sender !== undefined && address === sender)
+    network.accepts(address) || (sender !== undefined && address === sender)
 
   let peer
   const tcp = tcpServer(socket => {
@@ -99,7 +92,7 @@ export async function listen({
     if (!canSubmit(address)) return reject(403, 'FORBIDDEN')
     const port = http.address().port
     const hosts = [host + ':' + port]
-    if (!lan) hosts.push('localhost:' + port)
+    if (host === '127.0.0.1') hosts.push('localhost:' + port)
     if (!hosts.includes(req.headers.host)) return reject(403, 'INVALID_HOST')
     if (
       req.headers.origin !== undefined &&

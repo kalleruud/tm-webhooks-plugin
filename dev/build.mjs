@@ -1,9 +1,11 @@
 import { execFileSync } from 'node:child_process'
 import {
   cpSync,
+  existsSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
+  renameSync,
   writeFileSync,
   rmSync,
   copyFileSync,
@@ -17,7 +19,7 @@ import { generate } from './generate.mjs'
 const root = fileURLToPath(new URL('../', import.meta.url))
 const dev = join(root, 'dev')
 const out = resolve(root, 'dist/dev')
-const plugin = 'tm-webhooks-dev'
+const plugin = 'tm-webhooks'
 const api = catalog(
   readFileSync(join(root, 'docs/race-diagnostics-apis.html'), 'utf8')
 )
@@ -48,6 +50,13 @@ try {
     cwd: stage,
   })
   copyFileSync(archive, join(out, plugin + '.op'))
+  const legacy = join(out, 'tm-webhooks-dev.op')
+  if (existsSync(legacy)) {
+    const backup = existsSync(legacy + '.disabled')
+      ? legacy + '.' + Date.now() + '.disabled'
+      : legacy + '.disabled'
+    renameSync(legacy, backup)
+  }
   // Only replace our generated staging directory. Never zip the user's dist tree.
   const staged = join(out, plugin)
   rmSync(staged, { recursive: true, force: true })

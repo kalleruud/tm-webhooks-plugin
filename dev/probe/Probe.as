@@ -1,3 +1,6 @@
+[Setting name="Receiver URL" category="Local diagnostics" description="Paste the tcp:// address printed by the recorder. Stop and start capture to apply changes."]
+string ProbeReceiverUrl = "";
+
 [Setting name="Verified name control ID" category="Local diagnostics" description="Optional. Allow the exact name field on an approved setup screen or local results screen. Local results already include three-letter initials."]
 string ProbeNameId = "";
 
@@ -48,6 +51,11 @@ namespace RaceProbe {
 
     void Start() {
         Stop();
+        if (!ConfigureReceiver(ProbeReceiverUrl)) {
+            status = "Set Local diagnostics > Receiver URL to the recorder's tcp:// address.";
+            warn("[diagnostics] " + status);
+            return;
+        }
         if (!CheckWriter()) {
             status = "Unsupported binary writer";
             warn("[diagnostics] MemoryBuffer self-test failed. Capture disabled.");
@@ -252,7 +260,10 @@ namespace RaceProbe {
 
 void RenderMenu() {
     if (!UI::BeginMenu("TM Webhooks diagnostics")) return;
-    UI::Text("Receiver: " + RaceProbe::ReceiverHost + ":" + RaceProbe::ReceiverPort);
+    if (RaceProbe::armed)
+        UI::Text("Receiver: tcp://" + RaceProbe::receiverHost + ":" + RaceProbe::ReceiverPort);
+    else if (ProbeReceiverUrl.Length == 0)
+        UI::Text("Paste the recorder URL in Local diagnostics settings.");
     UI::Text(RaceProbe::status);
     UI::Text("Includes local result initials and ghost nicknames.");
     if (RaceProbe::armed) {

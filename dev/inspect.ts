@@ -1,14 +1,19 @@
 import inventory from '../docs/race-diagnostics-apis.html' with { type: 'text' }
 import { catalog } from './catalog.mjs'
+import { receiverUrls, selectNetwork } from './receiver/network.mjs'
+import { parseArgs } from 'node:util'
 import { listen } from './receiver/server.mjs'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 
 try {
-  const args = process.argv.slice(2)
-  if (args.length > 1 || (args.length && !args[0].startsWith('--sender=')))
-    throw new Error('Usage: bun dev/inspect.ts [--sender=IPv4]')
-  const sender = args[0]?.slice('--sender='.length)
+  const {
+    values: { host, sender },
+  } = parseArgs({
+    args: process.argv.slice(2),
+    options: { host: { type: 'string' }, sender: { type: 'string' } },
+  })
+  const network = selectNetwork(host)
   const recordingDirectory = join(
     homedir(),
     '.local',
@@ -17,26 +22,21 @@ try {
     'recordings'
   )
   const server = await listen({
-    lan: true,
+    network,
     sender,
     api: catalog(inventory),
     recordingDirectory,
     log: console.log,
   })
+  const urls = receiverUrls(server)
   console.log('TM Webhooks LAN recorder')
-  console.log('Diagnostics       ' + server.host + ':' + server.tcpPort)
+  console.log('Local diagnostics → Receiver URL   ' + urls.diagnostics)
+  console.log('Webhook → Endpoint URL             ' + urls.webhook)
+  console.log('Recordings                         ' + recordingDirectory)
+  console.log('Accepting ' + network.subnet + (sender ? ' and ' + sender : ''))
+  if (network.host === '127.0.0.1') console.log('Local machine only.')
   console.log(
-    'Optional webhooks http://' +
-      server.host +
-      ':' +
-      server.httpPort +
-      '/webhook'
-  )
-  console.log('Recordings        ' + recordingDirectory)
-  console.log(
-    'Accepting 10.0.1.0/24' +
-      (sender ? ' and ' + sender : '') +
-      '. Ctrl+C closes the recording.'
+    'Use --host=<local IPv4> to select a different interface. Ctrl+C stops recording.'
   )
   process.once('SIGINT', server.close)
   process.once('SIGTERM', server.close)

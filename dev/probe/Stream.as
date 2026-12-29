@@ -1,6 +1,6 @@
 // Framing is separate from game values. See dev/receiver/protocol.mjs.
 namespace RaceProbe {
-    const string ReceiverHost = "10.0.1.2";
+    string receiverHost;
     const uint16 ReceiverPort = 8765;
     const uint MaxBytes = 4194304;
     const uint MaxItems = 16384;
@@ -13,6 +13,36 @@ namespace RaceProbe {
     bool overflow = false, needsDictionary = true;
     bool prefixed = false;
     string status = "Off";
+
+    // Read the pasted URL once at capture start. Never redirect an active
+    // recording while the user is editing the setting.
+    bool ConfigureReceiver(const string &in url) {
+        const string prefix = "tcp://";
+        const string suffix = ":" + ReceiverPort;
+        if (!url.StartsWith(prefix) || !url.EndsWith(suffix) || url.Length <= prefix.Length + suffix.Length) return false;
+        string host = url.SubStr(prefix.Length, url.Length - prefix.Length - suffix.Length);
+        auto parts = host.Split(".");
+        if (parts.Length != 4) return false;
+        array<uint> octets(4);
+        for (uint i = 0; i < 4; i++) {
+            string part = parts[i];
+            if (part.Length == 0 || part.Length > 3 || (part.Length > 1 && part[0] == 48)) return false;
+            uint value = 0;
+            for (uint j = 0; j < part.Length; j++) {
+                uint8 digit = part[j];
+                if (digit < 48 || digit > 57) return false;
+                value = value * 10 + digit - 48;
+            }
+            if (value > 255) return false;
+            octets[i] = value;
+        }
+        uint a = octets[0], b = octets[1];
+        if (!(host == "127.0.0.1" || a == 10 || (a == 172 && b >= 16 && b <= 31)
+            || (a == 192 && b == 168) || (a == 169 && b == 254)
+            || (a == 100 && b >= 64 && b <= 127))) return false;
+        receiverHost = host;
+        return true;
+    }
 
     void Close() {
         ResetQueues();
@@ -35,7 +65,7 @@ namespace RaceProbe {
             @client = Net::Socket();
             lastReply = Time::Now;
             status = "Connecting to receiver";
-            if (!client.Connect(ReceiverHost, ReceiverPort)) Disconnect();
+            if (!client.Connect(receiverHost, ReceiverPort)) Disconnect();
             return false;
         }
         if (client.IsHungUp() || ((!client.IsReady() || inFlight > 0) && Time::Now - lastReply > 3000)) {

@@ -32,7 +32,10 @@ jobs:
       - name: Build both variants in the same Plugins folder
         shell: powershell
         run: |
+          .\scripts\build-op.ps1 diagnostics "dist\OpenplanetTurbo\Plugins"
+          Copy-Item "dist\OpenplanetTurbo\Plugins\tm-webhooks.op" "dist\OpenplanetTurbo\Plugins\tm-webhooks-dev.op"
           .\scripts\build-op.ps1 all "dist\OpenplanetTurbo\Plugins"
+          Copy-Item "dist\OpenplanetTurbo\Plugins\tm-webhooks.op" "dist\production.zip"
           .\scripts\build-op.ps1 diagnostics "dist\OpenplanetTurbo\Plugins"
       - name: Check the production and development archives
         shell: python
@@ -41,12 +44,14 @@ jobs:
           from zipfile import ZipFile
 
           plugins = Path('dist/OpenplanetTurbo/Plugins')
-          def read(name):
-              with ZipFile(plugins / name) as z:
+          def read(path):
+              with ZipFile(path) as z:
                   return {p.filename.replace('\\', '/'): z.read(p) for p in z.infolist() if not p.is_dir()}
 
-          normal = read('tm-webhooks.op')
-          dev = read('tm-webhooks-dev.op')
+          assert list(plugins.glob('*.op')) == [plugins / 'tm-webhooks.op']
+          normal = read('dist/production.zip')
+          dev = read(plugins / 'tm-webhooks.op')
+          assert read(plugins / 'tm-webhooks-dev.op.disabled') == dev
           assert normal['info.toml'] == Path('info.toml').read_bytes()
           assert b'TM Webhooks (Development)' in dev['info.toml'] and b'siteid' not in dev['info.toml']
           src = {p.as_posix(): p.read_bytes() for p in Path('src').rglob('*') if p.is_file()}

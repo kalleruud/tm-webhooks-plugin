@@ -1,10 +1,10 @@
 # Race diagnostics on the LAN
 
-Run **TM Webhooks (Development)** on the gaming PC and the receiver on Svetlana. Turbo and Next use the same development plugin. It includes the seven normal webhooks and a separate, opt-in raw race probe. Recording works without a browser. An agent can [read the files directly](#read-a-recording-directly) even after the receiver stops.
+Run **TM Webhooks (Development)** on the gaming PC and the recorder on a machine running Bun on your private network. Turbo and Next use the same development plugin. It includes the seven normal webhooks and a separate, opt-in raw race probe. Recording works without a browser. An agent can [read the files directly](#read-a-recording-directly) even after the receiver stops.
 
 ## Install on the gaming PC
 
-Install Openplanet for the game and launch it once. Disable the regular **TM Webhooks** plugin to avoid duplicate webhook deliveries, then close the game. Turbo needs no helper plugins. Next requires MLHook, MLFeedRaceData and VehicleState.
+Install Openplanet for the game and launch it once. Close the game before replacing the archive. Turbo needs no helper plugins. Next requires MLHook, MLFeedRaceData and VehicleState.
 
 From the repository root in PowerShell, switch to the development branch for the first test.
 
@@ -20,33 +20,41 @@ git pull --ff-only
 .\scripts\build-op.ps1 diagnostics "$env:USERPROFILE\OpenplanetTurbo\Plugins"
 ```
 
-For Next, use `.\scripts\build-op.ps1 diagnostics "$env:USERPROFILE\OpenplanetNext\Plugins"`. The script creates or replaces only `tm-webhooks-dev.op`. The readers for both games are in Git. PowerShell needs no extra build tools. The `all` target still produces the regular `tm-webhooks.op`.
+For Next, use `.\scripts\build-op.ps1 diagnostics "$env:USERPROFILE\OpenplanetNext\Plugins"`. Both `diagnostics` and `all` write **tm-webhooks.op**. Installing one replaces the other. The development build still appears as **TM Webhooks (Development)** in Openplanet. The build script moves any old `tm-webhooks-dev.op` in the destination to a `.disabled` backup to prevent duplicate loading. Disable any additional manually installed copies.
 
-## Start capture
+## Start the receiver
 
-1. Make sure the [recorder on Svetlana](#receiver-on-svetlana) is running. The plugin sends diagnostics to `10.0.1.2:8765` automatically.
-2. Start the game. Press **F3** to open Openplanet. Under **Developer → Signature Mode**, select **Developer** for this unsigned build. Load **TM Webhooks (Development)** or reload plugins if necessary.
-3. To save normal webhooks too, set **Webhook → Endpoint URL** to `http://10.0.1.2:8766/webhook` and leave the token empty. A blank URL disables only normal webhooks. If you use your own endpoint, that endpoint receives the webhooks.
-4. Select **TM Webhooks diagnostics → Start capture** before the countdown. Capture starts off on each plugin load. Look for **Local race** in the plugin menu. It also shows the sender's dropped frame count.
-5. Play through a finish, including restarts, initials and the results screen. Choose **Stop capture** after the last action. A new connection or game switch creates a new recording. The normal webhook endpoint continues accepting deliveries independently.
-
-For a Turbo Arcade test, cross a checkpoint, respawn, finish all attempts and submit a disposable name. Stay on the results screen for a few seconds. To repeat the map scan, select **Read map again**.
-
-## Receiver on Svetlana
-
-Run this from the repository root. Keep the process running while playing.
+Run this from the repository root on the machine that will store the files. Keep it running while playing.
 
 ```bash
 bun dev/inspect.ts
 ```
 
-The recorder binds to `10.0.1.2`. It accepts one diagnostic connection at a time on TCP 8765. HTTP 8766 accepts only `POST /webhook`. There are no pages, downloads or HTTP read routes. Keep both ports private. The recorder accepts submissions from `10.0.1.0/24` without authentication and checks the HTTP Host and Origin.
+The recorder selects one private IPv4 interface, preferring a LAN adapter over virtual bridges. Copy the actual URLs it prints. For example, a receiver with address `192.168.1.20` prints these two settings.
 
-If the gaming PC connects through Tailscale, use `bun dev/inspect.ts --sender=100.100.100.20` with the example address replaced by the sender's exact IPv4 address. The option lasts for that process. The receiver logs the session ID at start, the sample count at close and any errors. Ctrl+C closes the current recording.
+```text
+Local diagnostics → Receiver URL   tcp://192.168.1.20:8765
+Webhook → Endpoint URL             http://192.168.1.20:8766/webhook
+```
+
+- To choose an interface, run `bun dev/inspect.ts --host=192.168.1.20` with the receiver's own address. For same-machine testing use `--host=127.0.0.1`. Loopback is the fallback when there is no private IPv4 adapter.
+- The recorder accepts submissions from the selected interface's subnet. If the gaming PC reaches the receiver from another subnet or through Tailscale, append `--sender=100.100.100.20` with the PC's exact source address. This allows that one extra sender for the life of the process.
+- Keep both ports private. The recorder accepts one TCP connection at a time on 8765 and only `POST /webhook` on HTTP 8766. There are no browser pages or download routes. It checks the sender, HTTP Host and Origin. It does not require a token.
+- The receiver logs the session ID at start, the sample count at close and any errors. Ctrl+C closes the recording.
+
+## Start capture
+
+1. Start the game. Press **F3** to open Openplanet. Under **Developer → Signature Mode**, select **Developer** for this unsigned build. Load **TM Webhooks (Development)**.
+2. In plugin settings, paste the printed `tcp://` URL into **Local diagnostics → Receiver URL**. Stop and restart capture after changing it. A missing or invalid address leaves capture off.
+3. Check **Webhook** settings when switching builds. To save normal webhooks locally, clear the authentication token before pasting the printed `http://` URL into **Endpoint URL**. A blank webhook URL disables only normal webhooks. You can also keep a separate webhook destination.
+4. Select **TM Webhooks diagnostics → Start capture** before the countdown. Capture starts off on each plugin load. Look for **Local race** in the plugin menu. It also shows the sender's dropped frame count.
+5. Play through a finish, including restarts, initials and the results screen. Choose **Stop capture** after the last action. A new connection or game switch creates a new recording. The normal webhook endpoint continues accepting deliveries independently.
+
+For a Turbo Arcade test, cross a checkpoint, respawn, finish all attempts and submit a disposable name. Stay on the results screen for a few seconds. To repeat the map scan, select **Read map again**.
 
 ## Record and review a full race
 
-The recorder uses `~/.local/share/tm-webhooks/recordings/` on Svetlana. Recordings stay outside Git. Treat them as private. They may contain player names, offline initials, local map data and full webhook bodies. The receiver creates private files and directories. It has no automatic deletion policy.
+The recorder uses `~/.local/share/tm-webhooks/recordings/` on the receiver machine. Recordings stay outside Git. Treat them as private. They may contain player names, offline initials, local map data and full webhook bodies. The receiver creates private files and directories. It has no automatic deletion policy.
 
 | File                       | Contents                                                                                                                             |
 | -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
@@ -63,7 +71,7 @@ TCP acknowledgements follow packet and index writes. The receiver returns HTTP 2
 
 ## Read a recording directly
 
-Run the following at the repository root on Svetlana. It opens the newest Turbo session and reads its last complete sample. For Next, set `TMW_GAME=next`. Set `TMW_ID` to a specific filename without `.tmw`, `TMW_SAMPLE` to a one-based sample number and `TMW_FIELD` to the exact field name. These settings are optional.
+Run the following at the repository root on the receiver machine. It opens the newest Turbo session and reads its last complete sample. For Next, set `TMW_GAME=next`. Set `TMW_ID` to a specific filename without `.tmw`, `TMW_SAMPLE` to a one-based sample number and `TMW_FIELD` to the exact field name. These settings are optional.
 
 ```bash
 bun - <<'JS'
@@ -103,7 +111,7 @@ JS
 
 Each line of `receipts.jsonl` gives a `file` relative to the recordings directory and a `received` timestamp. The recorder adds `recordingId` only for a matching connected sender and game. It adds `sample` once that connection has saved a sample. This is the latest saved sample at delivery time. Retries and network delay can shift the marker across attempts.
 
-Read the original body to compare `eventId` and `sequence` with the observed game state. Include unlinked receipts when checking late arrivals. This example prints a compact delivery list. Run it on Svetlana after capture.
+Read the original body to compare `eventId` and `sequence` with the observed game state. Include unlinked receipts when checking late arrivals. This example prints a compact delivery list. Run it on the receiver machine after capture.
 
 ```bash
 bun - <<'JS'
@@ -136,10 +144,10 @@ JS
 
 ## Troubleshooting and removal
 
-- **Waiting for receiver** — Check the source address and use `Test-NetConnection 10.0.1.2 -Port 8765` in PowerShell. Stop other active game captures before connecting.
+- **Waiting for receiver** — Check the source address and use `Test-NetConnection 192.168.1.20 -Port 8765` in PowerShell with the printed receiver address. Stop other active game captures before connecting.
 - **HTTP 403** — Verify the endpoint, client address, Host and Origin. Use the extra sender option above for an overlay address.
 - **No readings** — Check the diagnostics menu or the latest `[diagnostics]` log entry. Network sessions and ambiguous contexts are excluded. Test local play with a controlled player. Check the first compiler error and Next dependencies if the plugin fails to load.
-- **Removal** — Stop capture, disable the development plugin and remove `tm-webhooks-dev.op` from each Plugins folder where you installed it. Restore your previous signature mode and re-enable the regular plugin.
+- **Removal** — Stop capture and close the game. Build `all` into the same Plugins folder or reinstall the signed release. Check the webhook URL, authentication token and signature mode before normal play.
 
 ## Updating the readers
 

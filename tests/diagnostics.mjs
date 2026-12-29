@@ -23,7 +23,8 @@ import { generate } from '../dev/generate.mjs'
 import { Framer, decode, MAX_FRAME } from '../dev/receiver/protocol.mjs'
 import { Recorder } from '../dev/receiver/recorder.mjs'
 import { Recordings } from '../dev/receiver/recordings.mjs'
-import { isLanClient, lanHost, listen } from '../dev/receiver/server.mjs'
+import { selectNetwork, receiverUrls } from '../dev/receiver/network.mjs'
+import { listen } from '../dev/receiver/server.mjs'
 
 const root = fileURLToPath(new URL('../', import.meta.url))
 const read = name => readFileSync(join(root, name), 'utf8')
@@ -536,7 +537,7 @@ test('production archives exclude the development build', () => {
     const run = (cmd, args) =>
       execFileSync(cmd, args, { cwd: root, stdio: 'pipe' })
     run(process.execPath, ['dev/build.mjs'])
-    const dev = join(root, 'dist/dev/tm-webhooks-dev.op')
+    const dev = join(root, 'dist/dev/tm-webhooks.op')
     const list = run('unzip', ['-Z1', dev]).toString().split('\n')
     for (const f of ['Probe', 'Queues', 'Stream', 'next', 'turbo'])
       assert.ok(list.includes('probe/' + f + '.as'))
@@ -545,29 +546,75 @@ test('production archives exclude the development build', () => {
       /siteid/
     )
     assert.throws(() => run('python3', ['scripts/check-release.py', dev]))
+    writeFileSync(join(tmp, 'tm-webhooks-dev.op'), 'previous build')
+    writeFileSync(join(tmp, 'tm-webhooks.op'), readFileSync(dev))
     run('bash', ['scripts/build-op.sh', 'all', tmp])
+    assert.deepEqual(
+      readdirSync(tmp).filter(n => n.endsWith('.op')),
+      ['tm-webhooks.op']
+    )
+    assert.equal(
+      readFileSync(join(tmp, 'tm-webhooks-dev.op.disabled'), 'utf8'),
+      'previous build'
+    )
     run('python3', ['scripts/check-release.py', join(tmp, 'tm-webhooks.op')])
   } finally {
     rmSync(tmp, { force: true, recursive: true })
   }
 })
 
-test('development sender targets the LAN receiver and its subnet is recognized', () => {
-  const sender = read('dev/probe/Stream.as')
-  assert.ok(sender.includes('ReceiverHost = "' + lanHost + '"'))
-  assert.ok(sender.includes('ReceiverPort = 8765'))
-  assert.equal(isLanClient(lanHost), true)
-  assert.equal(isLanClient('10.0.1.27'), true)
-  for (const address of [
-    '10.0.10.5',
-    '10.0.1.999',
+test('selects a private adapter, respecting the real subnet and explicit address', () => {
+  const adapters = {
+    docker0: [{ address: '172.17.0.1', netmask: '255.255.0.0' }],
+    wan: [{ address: '203.0.113.2', netmask: '255.255.255.0' }],
+    tailscale: [{ address: '100.90.80.70', netmask: '255.255.255.255' }],
+    wifi: [{ address: '192.168.41.28', netmask: '255.255.254.0' }],
+    ethernet: [{ address: '10.8.3.130', netmask: '255.255.255.128' }],
+  }
+  const network = selectNetwork(undefined, adapters)
+  assert.equal(network.host, '192.168.41.28')
+  assert.equal(network.subnet, '192.168.40.0/23')
+  assert.equal(network.accepts('192.168.40.1'), true)
+  for (const ip of [
+    '192.168.42.3',
+    '192.168.41.999',
     '127.0.0.1',
     '::1',
-    '192.168.1.42',
-    '10.0.1.example',
-  ]) {
-    assert.equal(isLanClient(address), false)
-  }
+    '192.168.41.example',
+  ])
+    assert.equal(network.accepts(ip), false)
+  const other = selectNetwork('10.8.3.130', adapters)
+  assert.equal(other.accepts('10.8.3.127'), false)
+  assert.equal(other.accepts('10.8.3.129'), true)
+  assert.equal(
+    selectNetwork('100.90.80.70', adapters).subnet,
+    '100.90.80.70/32'
+  )
+  for (const addr of ['203.0.113.2', '192.168.41.99', '0.0.0.0', '::1', ''])
+    assert.throws(() => selectNetwork(addr, adapters), /private IPv4/)
+  const local = selectNetwork(undefined, { wan: adapters.wan })
+  assert.equal(local.host, '127.0.0.1')
+  assert.equal(local.accepts('127.0.0.2'), false)
+})
+
+test('prints pasteable receiver URLs with the actual listener ports', async t => {
+  const { service } = await receiver(t)
+  const urls = receiverUrls(service)
+  assert.equal(urls.diagnostics, 'tcp://127.0.0.1:' + service.tcpPort)
+  assert.equal(
+    urls.webhook,
+    'http://127.0.0.1:' + service.httpPort + '/webhook'
+  )
+  assert.equal(
+    (await fetch(urls.webhook, { method: 'POST', body: '{"type":"start"}' }))
+      .status,
+    204
+  )
+  const probe = read('dev/probe/Probe.as')
+  assert.match(probe, /ConfigureReceiver\(ProbeReceiverUrl\)/)
+  const sender = read('dev/probe/Stream.as')
+  assert.ok(sender.includes('client.Connect(receiverHost, ReceiverPort)'))
+  assert.ok(sender.includes('ReceiverPort = 8765'))
 })
 
 async function transmit(socket, packets) {

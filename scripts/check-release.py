@@ -18,7 +18,7 @@ with ZipFile(sys.argv[1]) as archive:
         if source.is_symlink() or payload != source.read_bytes():
             sys.exit(f"Release file mismatch in {name}")
         if any(marker in payload for marker in (
-            b"RaceProbe", b"ProbeNameId", b"ProbeEventName",
+            b"RaceProbe", b"ProbeNameId", b"ProbeEventName", b"ProbeReceiverUrl",
             b"TM Webhooks (Development)", b"TM Webhooks diagnostics",
         )):
             sys.exit(f"Development code in {name}")

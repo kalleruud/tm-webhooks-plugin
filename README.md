@@ -86,14 +86,15 @@ From PowerShell on the gaming PC, build straight into Turbo's Plugins folder.
 .\scripts\build-op.ps1 diagnostics "$env:USERPROFILE\OpenplanetTurbo\Plugins"
 ```
 
-For Next use `OpenplanetNext` in the path. Disable the regular copy, load
-**TM Webhooks (Development)** in Developer mode and choose **TM Webhooks
-diagnostics → Start capture**. The plugin sends raw frames to the LAN receiver
-at `10.0.1.2:8765`. Keep capture running through name registration, then choose
-**Stop capture**. The [recorder on Svetlana](docs/diagnostics.md#receiver-on-svetlana)
-writes each complete packet to disk. To save normal webhooks too, set the
-development plugin's endpoint to `http://10.0.1.2:8766/webhook` with an empty
-token. Each delivery gets its own file, including retries.
+For Next use `OpenplanetNext` in the path. Both targets write `tm-webhooks.op`.
+The latest build replaces the previous one. Close the game before switching.
+
+Run `bun dev/inspect.ts` on the [receiver machine](docs/diagnostics.md#start-the-receiver).
+It prints two URLs. In **TM Webhooks (Development)** settings, paste the
+`tcp://` URL into **Local diagnostics → Receiver URL**. To record normal events
+too, clear any authentication token and paste the `http://` URL into
+**Webhook → Endpoint URL**. Select **TM Webhooks diagnostics → Start capture**,
+play through name registration, then choose **Stop capture**.
 
 Agents can [read the recordings directly](docs/diagnostics.md#read-a-recording-directly)
 after the receiver stops. See [recording and storage](docs/diagnostics.md#record-and-review-a-full-race)
