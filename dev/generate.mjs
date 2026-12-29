@@ -39,6 +39,7 @@ const menuSources = new Set([
   'CGameManialinkLabel',
   'CControlLabel',
 ])
+const layerApps = new Set(['CGameManiaAppTitle', 'CGameManiaAppPlayground'])
 const geometry = new Set([
   'Blocks',
   'BakedBlocks',
@@ -67,30 +68,36 @@ function writeValue(t, expr, fail) {
   throw new Error('Missing writer for ' + t)
 }
 
+// Field order is part of the wire format, not a signal of entity availability.
+const entityFields = new Set(
+  `Position Velocity Speed DisplaySpeed InputSteer InputGasPedal InputIsBraking
+   WheelsContactCount WheelsSkiddingCount AimYaw AimPitch AimRoll AimDirection
+   UpDirection LeftDirection IsUnderground IsTouchingGround IsInAir IsInWater
+   IsInOffZone IsOnTech IsOnTechGround IsOnTechLaser IsOnTechArrow IsOnTechNucleus
+   IsOnTechArmor IsOnTechSafeZone IsOnTechTeleport IsOnTechNoWeapon IsPowerJumpActivable
+   IsTeleportActivable IsAttractorActivable NbActiveAttractors IsRunning IsCapturing
+   IsFakePlayer IsBot UseDelayedVisuals UseCrudeExtrapolation TrustClientSimu
+   AccelCoef ControlCoef GravityCoef AdherenceCoef Upwardness Distance EngineRpm
+   EngineCurGear EngineTurboRatio FlyingDuration SkiddingDuration SkiddingDistance
+   FlyingDistance HandicapNoGasDuration HandicapForceGasDuration HandicapNoBrakesDuration
+   HandicapNoSteeringDuration HandicapNoGripDuration`.split(/\s+/)
+)
+
 function permit(row, member) {
   const { c } = row,
     { name } = member
   const guard = scopeChecks[c + '.' + name]
   if (guard) return guard
-  if (c === 'CSmScriptPlayer') {
-    const names = Object.keys(row.fields)
-    const i = names.indexOf(name)
-    if (
-      i < 8 ||
-      (i >= names.indexOf('AimYaw') &&
-        i <= names.indexOf('HandicapNoGripDuration'))
-    )
-      return 'x.IsEntityStateAvailable'
-  }
+  if (c === 'CSmScriptPlayer' && entityFields.has(name))
+    return 'x.IsEntityStateAvailable'
   if (!member.when) return ''
+  const reviewed = field => `Reviewed("${c}.${field}", x.${field})`
   if (name.startsWith('Command'))
-    return `x.Type == ${row.fields.Type}::OnCommand && Reviewed(x.CommandName)`
-  if (argumentSources[name]) return `Reviewed(x.${argumentSources[name]})`
+    return `x.Type == ${row.fields.Type}::OnCommand && ${reviewed('CommandName')}`
+  if (argumentSources[name]) return reviewed(argumentSources[name])
   if (['Param1', 'Param2'].includes(name))
-    return c === 'CSmArenaRulesEvent'
-      ? 'Reviewed(x.ActionId)'
-      : 'Reviewed(x.CustomEventType)'
-  if (name.endsWith('ActionId')) return `Reviewed(x.${name})`
+    return reviewed(c === 'CSmArenaRulesEvent' ? 'ActionId' : 'CustomEventType')
+  if (name.endsWith('ActionId')) return reviewed(name)
   if (c === 'CGameHighScore' || name.startsWith('MapList_')) return '!setup'
   throw new Error('Missing permission rule for ' + c + '.' + name)
 }
@@ -119,14 +126,15 @@ function memberCode(row, member) {
     catch { Failure(mark, ${id}); }`
 }
 
-function callChild(target, field, declared, array, childPath, owner) {
+function callChild(target, field, declared, array, path, owner) {
   const base = declared.replace(/^.*</, '').replace(/[@>]/g, '')
   const value = owner + '.' + field + (array ? '[i]' : '')
   const child = target.c
-  const path = childPath
   const read = `Read_${child}`
   if (!declared.includes('@') && child === 'NSceneVehiclePhy_SStuntFigure')
     return `ReadLatestFigure(${value}, ${path}, depth+1);`
+  if (child === 'CGameManialinkScriptEvent')
+    return `${read}(${value}, ${path}, depth+1, pageVisible);`
   if (child === base) return `${read}(${value}, ${path}, depth+1);`
   const quiet = ['Childs', 'Controls', 'Blocks'].includes(field)
   // The HUD tree also runs during ordinary driving. Only try the extra
@@ -179,10 +187,10 @@ function edge(row, field, link, game) {
     conditions.push('!setup')
   if (names.every(c => menuSources.has(c)))
     conditions.push('(setup || results)')
-  if (field === 'Page' && row.c === 'CGameManialinkScriptHandler')
-    conditions.push(
-      '!path.EndsWith(".ScriptHandler") && (setup || x.PageIsVisible)'
-    )
+  if (row.c === 'CGameManialinkPage' && field !== 'ScriptHandler')
+    conditions.push('pageVisible')
+  if (field === 'Page' && names.includes('CGameManialinkPage'))
+    conditions.push('!path.EndsWith(".ScriptHandler") && x.PageIsVisible')
   if (
     row.c === 'CGameCtnMenusManiaPlanet' &&
     ![
@@ -198,18 +206,18 @@ function edge(row, field, link, game) {
   if (
     row.c === 'CGameMenuFrame' ||
     field === 'ManialinkPage' ||
-    field === 'UIReplayLayers' ||
-    (field === 'UILayers' &&
-      !['CGameManiaAppTitle', 'CGameManiaAppPlayground'].includes(row.c))
+    field === 'UIReplayLayers'
   )
     conditions.push('results')
+  if (field === 'UILayers')
+    conditions.push(layerApps.has(row.c) ? 'x.IsVisible' : 'results')
   // The same UI config is also reachable from a large number of script
   // handles. Walk its layers through the local playground's slots only.
   if (row.c === 'CGamePlaygroundUIConfig' && field === 'UILayers')
     conditions.push('path.StartsWith("GetApp().CurrentPlayground.UIConfigs[")')
   if (row.c === 'CGameManialinkScriptEvent' && field === 'Control')
     conditions.push(
-      '(setup || x.Type == CGameManialinkScriptEvent::EType::EntrySubmit)'
+      'pageVisible && (setup || x.Type == CGameManialinkScriptEvent::EType::EntrySubmit)'
     )
   if (field === 'DataFileMgr') conditions.push('x.MapLoaded && !authorQueried')
   if (row.c === 'CGameDataFileManagerScript') {
@@ -241,16 +249,14 @@ function edge(row, field, link, game) {
   )
     conditions.push('mapActive && mapOffset == 0')
   if (array) {
-    const max =
-      field === 'Childs' || field === 'Controls'
-        ? 128
-        : field === 'States'
-          ? 128
-          : MaxArrayLength
-    const filter =
-      field === 'MatchSettings'
-        ? `if (${owner}.MatchSettings[i] is null || !${owner}.MatchSettings[i].Selected) continue;`
-        : ''
+    const max = ['Childs', 'Controls', 'States'].includes(field)
+      ? 128
+      : MaxArrayLength
+    let filter = ''
+    if (field === 'MatchSettings')
+      filter = `if (${owner}.MatchSettings[i] is null || !${owner}.MatchSettings[i].Selected) continue;`
+    if (field === 'Childs')
+      filter = 'if (x.Childs[i] is null || !x.Childs[i].IsVisible) continue;'
     visit = `uint n = ${owner}.${field}.Length;
       if (n == 0) Section(${cls}, ${basePath}, Empty);
       ${
@@ -262,22 +268,33 @@ function edge(row, field, link, game) {
       }
       for (uint i = ${chunk ? 'mapOffset' : '0'}; i < n && i < stop && !Full(); i++) {
         if (objects >= MaxObjects) { Section(${cls}, ${basePath}, Limit); break; }
-        ${filter}
-        ${visit}
+        try {
+          ${filter}
+          ${visit}
+        } catch { Section(${cls}, ${path}, Unreadable); }
       }`
   }
   if (needsTrackMania)
     visit = `auto tm = cast<CTrackMania>(x);
       if (tm is null) Section(${cls}, ${basePath}, WrongClass);
       else { ${visit} }`
-  const block = `try {
+  // A binding getter in a guard can throw just like the link itself.
+  if (conditions.length)
+    visit = `if (${conditions.join(' && ')}) {
+      ${visit}
+    }`
+  return `try {
       ${visit}
     } catch { Section(${cls}, ${basePath}, Unreadable); }`
-  return conditions.length
-    ? `if (${conditions.join(' && ')}) { ${block} }`
-    : block
 }
 const MaxArrayLength = 512
+
+// A visibility failure withholds control text without losing queue metadata.
+function pageVisibility(check) {
+  return `bool pageVisible = false;
+    try { ${check} }
+    catch { pageVisible = false; }`
+}
 
 function reader(row, game, copy = false) {
   const { c, id, members, links = {} } = row
@@ -299,12 +316,40 @@ function reader(row, game, copy = false) {
       )
     gates.push(`if (${comparisons.join(' || ')}) return;`)
   }
+  if (c === 'CGamePlaygroundUIConfigEvent') {
+    const raceModules = [
+      'Hud',
+      'ScoresTable',
+      'Chrono',
+      'SpeedMeter',
+      'PlayerState',
+      'TeamState',
+    ]
+    const allowed = raceModules.map(
+      m => `x.ModuleType == ${row.fields.ModuleType}::${m}`
+    )
+    allowed.push(
+      `(x.ModuleType == ${row.fields.ModuleType}::Undefined && x.Type == ${row.fields.Type}::OnLayerCustomEvent)`
+    )
+    gates.push(`if (!(${allowed.join(' || ')})) return;`)
+  }
   if (c === 'CGameMenu')
     gates.push(
       'if (x.CurrentFrame is null || !x.CurrentFrame.IsVisible || (!results && x.CurrentFrame !is approvedFrame)) return;'
     )
-  if (c === 'CGameUILayer') gates.push('if (!x.IsVisible) return;')
-  if (c === 'CControlContainer') gates.push('if (!x.IsVisible) return;')
+  if (c === 'CGameUILayer' || c === 'CControlContainer')
+    gates.push('if (!x.IsVisible) return;')
+  if (c === 'CGameManialinkPage') {
+    const check =
+      row.g === 'next'
+        ? `auto handler = cast<CGameManialinkScriptHandler>(sourceHandler);
+      pageVisible = sourceHandler is null || (handler !is null && handler.PageIsVisible);`
+        : 'pageVisible = sourceHandler is null || sourceHandler.PageIsVisible;'
+    gates.push(
+      pageVisibility(`auto sourceHandler = x.ScriptHandler;
+      ${check}`)
+    )
+  }
   if (c === 'CGameManialinkFrame') gates.push('if (!x.Visible) return;')
   if (c === 'CControlEntry')
     gates.push(
@@ -335,7 +380,9 @@ function reader(row, game, copy = false) {
       else Section(${vis.id}, path + ".VehicleState::GetVis()", Missing);
     } catch { Section(${vis.id}, path + ".VehicleState::GetVis()", Unreadable); }`
       : ''
-  return `void ${fn}(${arg} x, const string &in path, uint depth) {
+  const visibility =
+    c === 'CGameManialinkScriptEvent' ? ', bool pageVisible' : ''
+  return `void ${fn}(${arg} x, const string &in path, uint depth${visibility}) {
     if (Full()) return;
     if (depth > 16 || objects >= MaxObjects) { Section(${id}, path, Limit); return; }
     objects++;
@@ -357,8 +404,13 @@ function reader(row, game, copy = false) {
 function queueReader(row, game) {
   const link = row.links.PendingEvents
   const event = game.get(link[1])
+  const visibility =
+    event.c === 'CGameManialinkScriptEvent'
+      ? pageVisibility('if (setup || results) pageVisible = x.PageIsVisible;')
+      : ''
   return `void Queue_${row.c}(${row.c}@ x, const string &in path, uint depth = 0) {
     if (x is null) { Section(${event.id}, path + ".PendingEvents", Missing); return; }
+    ${visibility}
     ${edge(row, 'PendingEvents', link, game)}
   }`
 }
@@ -373,17 +425,20 @@ function layerQueues(row, game) {
   return `void QueueLayers(${row.c}@ x, const string &in path) {
     if (x is null) return;
     try {
+      ${layerApps.has(row.c) ? 'if (!x.IsVisible) return;' : ''}
       uint n = x.UILayers.Length;
       if (n > ${MaxArrayLength}) Section(${layer}, path + ".UILayers", Limit);
       for (uint i = 0; i < n && i < ${MaxArrayLength} && !Full(); i++) {
-        auto layer = x.UILayers[i];
-        if (layer is null || !layer.IsVisible) continue;
-        auto page = layer.LocalPage;
-        if (page is null || page.ScriptHandler is null) continue;
-        string source = path + ".UILayers[" + i + "].LocalPage.ScriptHandler";
-        auto handler = ${source};
-        if (handler is null) Section(${handler}, source, WrongClass);
-        else Queue_CGameManialinkScriptHandler(handler, source);
+        try {
+          auto layer = x.UILayers[i];
+          if (layer is null || !layer.IsVisible) continue;
+          auto page = layer.LocalPage;
+          if (page is null || page.ScriptHandler is null) continue;
+          string source = path + ".UILayers[" + i + "].LocalPage.ScriptHandler";
+          auto handler = ${source};
+          if (handler is null) Section(${handler}, source, WrongClass);
+          else Queue_CGameManialinkScriptHandler(handler, source);
+        } catch { Section(${layer}, path + ".UILayers[" + i + "]", Unreadable); }
       }
     } catch { Section(${layer}, path + ".UILayers", Unreadable); }
   }`
@@ -414,6 +469,13 @@ export function generate(catalog, g) {
 namespace RaceProbe {
   const uint8 Game = ${g === 'next' ? 2 : 1};
   const uint16 RaceEventClass = ${raceEvent.id};
+  const uint16 MenuClass = ${game.get('CGameCtnMenusManiaPlanet').id};
+  const uint16 PageEventClass = ${game.get('CGameManialinkScriptEvent').id};
+  const uint16 TitleClass = ${game.get('CGameManiaAppTitle').id};
+  const uint16 ConfigClass = ${game.get('CGamePlaygroundUIConfig').id};
+  const uint16 NetworkClass = ${game.get('CTrackManiaNetwork').id};
+  const uint16 ClientAppClass = ${game.get('CGameManiaAppPlayground').id};
+  const uint16 InterfaceClass = ${game.get('CGamePlaygroundInterface').id};
   const uint Schema = 0x${catalog.schema.toString(16)};`,
   ]
   // Read real enum constants once per connection. Never guess a code from
@@ -438,17 +500,7 @@ namespace RaceProbe {
         if (!/^\w+::\w+$/.test(field.type) || !/^[A-Za-z]\w+$/.test(label))
           return
         output.push(
-          '  EnumCode(' +
-            row.id +
-            ', ' +
-            field.id +
-            ', ' +
-            i +
-            ', int(' +
-            field.type +
-            '::' +
-            label +
-            '));'
+          `  EnumCode(${row.id}, ${field.id}, ${i}, int(${field.type}::${label}));`
         )
       })
     }
@@ -457,13 +509,7 @@ namespace RaceProbe {
   for (const row of game.values()) {
     if (row.c === 'CGameCtnApp') continue // GetApp() supplies the cast root.
     if (row.links?.PendingEvents) output.push(queueReader(row, game))
-    if (
-      [
-        'CGamePlaygroundUIConfig',
-        'CGameManiaAppPlayground',
-        'CGameManiaAppTitle',
-      ].includes(row.c)
-    )
+    if (layerApps.has(row.c) || row.c === 'CGamePlaygroundUIConfig')
       output.push(layerQueues(row, game))
     output.push(reader(row, game))
     if (row.c === 'NSceneVehiclePhy_SStuntFigure')

@@ -6,14 +6,7 @@ Run **TM Webhooks (Development)** on the gaming PC and the recorder on a machine
 
 Install Openplanet for the game and launch it once. Close the game before replacing the archive. Turbo needs no helper plugins. Next requires MLHook, MLFeedRaceData and VehicleState.
 
-From the repository root in PowerShell, switch to the development branch for the first test.
-
-```powershell
-git fetch origin
-git switch feat/race-diagnostic-mode
-```
-
-For Turbo, update the checkout and build directly into the Plugins folder.
+From the repository root in PowerShell, update your checkout and build directly into Turbo's Plugins folder. Use the `develop` branch for the latest merged changes.
 
 ```powershell
 git pull --ff-only
@@ -54,7 +47,7 @@ For a Turbo Arcade test, cross a checkpoint, respawn, finish all attempts and su
 
 ## Record and review a full race
 
-The recorder uses `~/.local/share/tm-webhooks/recordings/` on the receiver machine. Recordings stay outside Git. Treat them as private. They may contain player names, offline initials, local map data and full webhook bodies. The receiver creates private files and directories. It has no automatic deletion policy.
+The recorder uses `~/.local/share/tm-webhooks/recordings/` on the receiver machine. Recordings stay outside Git. Treat them as private. They may contain player names, offline initials, local map data and full webhook bodies. Recorded webhooks can include player logins and Next account IDs even when the authentication token is blank. The receiver creates private files and directories. It has no automatic deletion policy.
 
 | File                       | Contents                                                                                                                             |
 | -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
@@ -67,7 +60,7 @@ The recorder uses `~/.local/share/tm-webhooks/recordings/` on the receiver machi
 
 Times in the metadata and receipts use Unix milliseconds. The recorder updates metadata at start, after the first sample, roughly every five seconds while packets arrive, and at close. A null `stopped` means the recording is open or the writer exited before finalization. Use the actual sample count from the reader when investigating an interrupted session.
 
-TCP acknowledgements follow packet and index writes. The receiver returns HTTP 204 after writing the body and receipt. These are filesystem writes without a power-loss guarantee. On failure the recorder logs an error and closes the affected TCP connection or returns HTTP 503. A crash between writes may leave a body without a receipt. Check the log and available space. The receiver keeps a 5 GiB reserve and checks available space before starting, every 32 MiB and before webhook writes. An early Turbo test used about 230 MB per minute.
+TCP acknowledgements follow packet and index writes. The receiver returns HTTP 204 after writing the body and receipt. These are filesystem writes without a power-loss guarantee. On failure the recorder logs an error and closes the affected TCP connection or returns HTTP 503. A crash between writes may leave a body without a receipt. Check the log and available space. The receiver targets 5 GiB of free space. It checks before starting, after each 32 MiB of game packets and before webhook writes. Index and metadata writes also use space between checks. An early Turbo test used about 230 MB per minute.
 
 ## Read a recording directly
 
@@ -104,6 +97,7 @@ JS
 
 - `archive.list()` lists files found at construction. For a standalone file use `new Recordings({ replayFile: path, api })` and `open('replay')`. The reader prefers the verified saved catalog. The repository inventory supports older recordings.
 - `session.index.bookmarks()` locates the first sample of each continuous observation such as local results, entry text, race events or ghost sources. `session.markers` contains only legacy `.tmw.marks` entries. Those files contain webhook type and arrival sample. They cannot recover old request bodies.
+- Older indexes may lack bookmarks for events seen only at `Render`. Use `await archive.open(id, { rebuildIndex: true })` to rescan the raw packets in memory without modifying any files.
 - For a full scan, iterate from 1 through `session.index.count` and decode one packet at a time. Preserve the indexed path, callback, clocks, field type and sample number. Compare byte slices for exact equality. The decoder formats `row.value` for display. A failed or unavailable read carries a status instead of bytes.
 - Check `session.partial`, `session.metadata?.error` and increases in `summary.dropped`. A clean file may still have missed frames. The sender drops entire unsent frames when its 4 MiB budget is exhausted. The drop counter resets when the user starts capture and can span reconnects.
 
@@ -115,19 +109,19 @@ Read the original body to compare `eventId` and `sequence` with the observed gam
 
 ```bash
 bun - <<'JS'
-import { createReadStream, existsSync, readFileSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
-import { createInterface } from 'node:readline'
 
 const dir = join(homedir(), '.local/share/tm-webhooks/recordings')
 const journal = join(dir, 'receipts.jsonl')
 if (!existsSync(journal)) process.exit(0)
-const input = createReadStream(journal)
-for await (const line of createInterface({ input })) {
+const lines = readFileSync(journal, 'utf8').split('\n')
+if (lines.pop()) console.warn('Skipping an incomplete final receipt')
+for (const line of lines) {
   const receipt = JSON.parse(line)
   const body = readFileSync(join(dir, receipt.file))
-  const { type, eventId, sequence } = JSON.parse(body)
+  const { type, eventId, sequence } = JSON.parse(new TextDecoder().decode(body))
   console.log({ ...receipt, type, eventId, sequence })
 }
 JS
@@ -140,7 +134,7 @@ JS
 - **Initials** — Search through results for the test name, `SelectedName`, `SelectedNickname`, `GhostNickname` and `EntrySubmit`. Compare a second name on another run. A visible label alone cannot establish that the game accepted a name.
 - **Offline setup** — For a separate name menu, choose **Inspect this offline setup screen**. Identify `ControlId` or `CControlEntry.IdName` in the recording. Verify the focused control before entering its exact ID in **Settings → TM Webhooks (Development) → Local diagnostics → Verified name control ID**. Password controls stay excluded. Changing the menu frame ends setup access.
 - **Ghosts** — Check `MedalGhosts`, `ChallengeGhostInfos`, `RaceValidateGhost` and replay paths independently. Next tries `Map_GetAuthorGhost` on map load. The recorder stores exposed fields only. It does not download ghosts or save playable GBX files.
-- **Custom events** — Verify the purpose and exact name before setting **Verified race event name** to allow the corresponding argument fields. Clear both verification settings after testing. Unknown payloads, keyboard events, chat and credentials stay out of the probe.
+- **Custom events** — Verify the event source, name and argument purpose. Set **Verified race event name** to `Class.Field=Name`, for example `CGameManiaAppPlaygroundScriptEvent.CustomEventType=TestRace`. This matches every occurrence on that class and field during local play. A bare name no longer enables arguments. Clear both verification settings after testing. Unknown payloads, keyboard events, chat and credentials stay out of the probe.
 
 ## Troubleshooting and removal
 

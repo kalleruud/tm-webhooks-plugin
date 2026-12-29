@@ -5,40 +5,18 @@ import {
   createReadStream,
   lstatSync,
   openSync,
-  readFileSync,
   readSync,
   readdirSync,
+  realpathSync,
 } from 'node:fs'
 import { dirname, join } from 'node:path'
-import { Framer, MAX_FRAME, decode, signals } from './protocol.mjs'
-import { describeCatalog, recordingCatalog } from '../catalog.mjs'
+import { Framer, HEADER, MAX_FRAME, decode, signals } from './protocol.mjs'
+import { recordingCatalog } from '../catalog.mjs'
+import { entryBytes, indexEntry, optionalFile, readCatalog } from './format.mjs'
 
-export const entryBytes = 32
 const pageEntries = 1024
 const pageBytes = entryBytes * pageEntries
 const namePattern = /^(turbo|next)-(\d{13})-([a-f0-9]{8}|clip)\.tmw$/
-
-function optionalFile(path) {
-  try {
-    return readFileSync(path)
-  } catch (e) {
-    if (e.code !== 'ENOENT') throw e
-  }
-}
-
-export function catalogFile(directory, schema) {
-  return join(directory, 'catalogs', schema + '.json')
-}
-
-export function readCatalog(directory, schema) {
-  const raw = optionalFile(catalogFile(directory, schema))
-  if (!raw) return
-  const stored = JSON.parse(raw)
-  const api = describeCatalog(stored.classes)
-  if (stored.schema !== schema || api.schema !== schema)
-    throw new Error('Recording catalog mismatch')
-  return api
-}
 
 function readAt(fd, offset, n) {
   const bytes = Buffer.allocUnsafe(n)
@@ -55,24 +33,11 @@ function packetAt(path, offset) {
   const fd = openSync(path, 'r')
   try {
     const n = readAt(fd, offset, 4).readUInt32LE()
-    if (n < 34 || n > MAX_FRAME) throw new Error('Invalid recording packet')
+    if (n < HEADER || n > MAX_FRAME) throw new Error('Invalid recording packet')
     return readAt(fd, offset, n)
   } finally {
     closeSync(fd)
   }
-}
-
-// Keep the original 32-byte format. The last two flags speed up offline
-// discovery without copying any field data into the index.
-export function indexEntry(packet, summary, offset) {
-  const entry = Buffer.alloc(entryBytes)
-  entry.writeBigUInt64LE(BigInt(offset))
-  packet.copy(entry, 8, 14, 30)
-  entry.writeUInt32LE(packet.length, 24)
-  entry[28] = summary.mode
-  entry[29] = summary.events ? 1 : 0
-  entry[30] = summary.signals
-  return entry
 }
 
 class Index {
@@ -151,12 +116,13 @@ export class Recordings {
   constructor({ directory, api, replayFile }) {
     this.api = api
     if (replayFile) {
-      const { game } = dictionary(replayFile, api)
+      const path = realpathSync(replayFile)
+      const { game } = dictionary(path, api)
       this.files.set('replay', {
         id: 'replay',
-        path: replayFile,
+        path,
         game,
-        started: lstatSync(replayFile).mtimeMs,
+        started: lstatSync(path).mtimeMs,
       })
       return
     }
@@ -179,7 +145,7 @@ export class Recordings {
       size: lstatSync(path).size,
     })).sort((a, b) => b.started - a.started)
   }
-  async open(id) {
+  async open(id, { rebuildIndex = false } = {}) {
     const item = this.files.get(id)
     if (!item) return null
     const { game, codes, api, offset } = dictionary(item.path, this.api)
@@ -187,7 +153,7 @@ export class Recordings {
     const metadata = JSON.parse(optionalFile(item.path + '.json') ?? 'null')
     const index = new Index(offset)
     const bytes = lstatSync(item.path).size
-    const data = optionalFile(item.path + '.idx')
+    const data = !rebuildIndex && optionalFile(item.path + '.idx')
     // Trust only the contiguous prefix within the size we opened. A live
     // writer may have appended more samples since the file was statted.
     if (data) {
@@ -196,7 +162,7 @@ export class Recordings {
         const n = entry.readUInt32LE(24)
         if (
           entry.readBigUInt64LE() !== BigInt(index.size) ||
-          n < 34 ||
+          n < HEADER ||
           n > MAX_FRAME ||
           index.size + n > bytes
         )

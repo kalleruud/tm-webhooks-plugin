@@ -20,6 +20,14 @@ function masked(address, mask) {
     .join('.')
 }
 
+function priority(name, address) {
+  if (/^(docker|br-[\da-f]{12}|veth|virbr|vbox|vmnet|vethernet)/i.test(name))
+    return 3
+  if (address.startsWith('169.254.')) return 2
+  if (address.startsWith('100.')) return 1
+  return 0
+}
+
 // Bind one interface only. Do not expose the recorder on public adapters.
 export function selectNetwork(requested, interfaces = networkInterfaces()) {
   const loopback = {
@@ -32,16 +40,7 @@ export function selectNetwork(requested, interfaces = networkInterfaces()) {
   for (const [name, entries] of Object.entries(interfaces)) {
     for (const { address, netmask, internal } of entries ?? []) {
       if (internal || !localIPv4(address) || !isIPv4(netmask)) continue
-      const virtual =
-        /^(docker|br-[\da-f]{12}|veth|virbr|vbox|vmnet|vethernet)/i.test(name)
-      const score = virtual
-        ? 3
-        : address.startsWith('169.254.')
-          ? 2
-          : address.startsWith('100.')
-            ? 1
-            : 0
-      candidates.push({ address, netmask, score })
+      candidates.push({ address, netmask, score: priority(name, address) })
     }
   }
   const selected =

@@ -41,51 +41,99 @@ namespace RaceProbe {
         Watch(Meta::RunContext::AfterScripts, CoroutineFuncUserdataUint64(WatchAfter));
     }
 
-    void ReadQueues(CGameCtnApp@ app, uint8 phase) {
-        auto net = cast<CTrackManiaNetwork>(app.Network);
-        auto script = app.PlaygroundScript;
+    // Optional bindings can disappear independently between callbacks. Keep
+    // failure records local to each source and preserve the rest of the sample.
+    void ReadRaceQueues(CGameCtnApp@ app, CTrackManiaNetwork@ net) {
+        try {
+            auto script = app.PlaygroundScript;
 #if TURBO
-        auto rules = cast<CTrackManiaRaceRules>(script);
+            auto rules = cast<CTrackManiaRaceRules>(script);
 #endif
 #if TMNEXT
-        auto rules = cast<CSmArenaRulesMode>(script);
+            auto rules = cast<CSmArenaRulesMode>(script);
 #endif
-        if (rules is null)
-            Section(RaceEventClass, "GetApp().PlaygroundScript.PendingEvents", script is null ? Missing : WrongClass);
+            if (rules is null)
+                Section(RaceEventClass, "GetApp().PlaygroundScript.PendingEvents", script is null ? Missing : WrongClass);
 #if TURBO
-        else Queue_CTrackManiaRaceRules(rules, "GetApp().PlaygroundScript");
-        if (net !is null) Queue_CTrackManiaRaceRules(net.TmRaceRules, "GetApp().Network.TmRaceRules");
+            else Queue_CTrackManiaRaceRules(rules, "GetApp().PlaygroundScript");
 #endif
 #if TMNEXT
-        else Queue_CSmArenaRulesMode(rules, "GetApp().PlaygroundScript");
-        auto pg = cast<CSmArenaClient>(app.CurrentPlayground);
-        if (pg !is null && pg.Arena !is null && pg.Arena.Rules !is null)
-            Queue_CSmArenaRulesMode(pg.Arena.Rules.RulesMode, "GetApp().CurrentPlayground.Arena.Rules.RulesMode");
+            else Queue_CSmArenaRulesMode(rules, "GetApp().PlaygroundScript");
 #endif
-        // Physics can run several times per frame. Leave UI queues to the
-        // script boundaries, with the same control and payload filters as Render.
-        if (phase != Before && phase != After) return;
-        if (net !is null) {
-            Queue_CGameManiaAppPlayground(net.ClientManiaAppPlayground, "GetApp().Network.ClientManiaAppPlayground");
-            Queue_CGameScriptHandlerPlaygroundInterface(net.PlaygroundInterfaceScriptHandler, "GetApp().Network.PlaygroundInterfaceScriptHandler");
+        } catch { Section(RaceEventClass, "GetApp().PlaygroundScript.PendingEvents", Unreadable); }
+#if TURBO
+        string source = "GetApp().Network.TmRaceRules";
+        try { if (net !is null) Queue_CTrackManiaRaceRules(net.TmRaceRules, source); }
+#endif
+#if TMNEXT
+        string source = "GetApp().CurrentPlayground.Arena.Rules.RulesMode";
+        try {
+            auto pg = cast<CSmArenaClient>(queuePlayground);
+            if (pg !is null && pg.Arena !is null && pg.Arena.Rules !is null)
+                Queue_CSmArenaRulesMode(pg.Arena.Rules.RulesMode, source);
         }
-        auto ui = app.CurrentPlayground.Interface;
-        if (ui !is null) {
-            Queue_CGameManialinkScriptHandler(ui.ManialinkScriptHandlerBasic, "GetApp().CurrentPlayground.Interface.ManialinkScriptHandlerBasic");
-            Queue_CGameScriptHandlerPlaygroundInterface(ui.ManialinkScriptHandler, "GetApp().CurrentPlayground.Interface.ManialinkScriptHandler");
-        }
-        // Turbo Arcade's score table uses a local page and MenuNavigation.
-        if (!results || finishedPlayground !is app.CurrentPlayground) return;
-        if (net !is null)
-            QueueLayers(net.ClientManiaAppPlayground, "GetApp().Network.ClientManiaAppPlayground");
-        auto menu = Application().MenuManager;
+#endif
+        catch { Section(RaceEventClass, source + ".PendingEvents", Unreadable); }
+    }
+
+    void ReadResultQueues() {
+        CGameCtnMenusManiaPlanet@ menu;
+        try { @menu = Application().MenuManager; }
+        catch { Section(MenuClass, "GetApp().MenuManager", Unreadable); }
         if (menu !is null) {
-            Queue_CGameManialinkScriptHandler(menu.ManialinkScriptHandlerMenus, "GetApp().MenuManager.ManialinkScriptHandlerMenus");
-            Queue_CGameManiaAppTitle(menu.MenuCustom_CurrentManiaApp, "GetApp().MenuManager.MenuCustom_CurrentManiaApp");
-            QueueLayers(menu.MenuCustom_CurrentManiaApp, "GetApp().MenuManager.MenuCustom_CurrentManiaApp");
+            string source = "GetApp().MenuManager.ManialinkScriptHandlerMenus";
+            try { Queue_CGameManialinkScriptHandler(menu.ManialinkScriptHandlerMenus, source); }
+            catch { Section(PageEventClass, source + ".PendingEvents", Unreadable); }
+            source = "GetApp().MenuManager.MenuCustom_CurrentManiaApp";
+            try {
+                auto title = menu.MenuCustom_CurrentManiaApp;
+                Queue_CGameManiaAppTitle(title, source);
+                QueueLayers(title, source);
+            } catch { Section(TitleClass, source, Unreadable); }
         }
-        for (uint i = 0; i < app.CurrentPlayground.UIConfigs.Length && i < 512 && !Full(); i++)
-            QueueLayers(app.CurrentPlayground.UIConfigs[i], "GetApp().CurrentPlayground.UIConfigs[" + i + "]");
+        string configs = "GetApp().CurrentPlayground.UIConfigs";
+        uint count;
+        try { count = queuePlayground.UIConfigs.Length; }
+        catch { Section(ConfigClass, configs, Unreadable); return; }
+        if (count > 512) Section(ConfigClass, configs, Limit);
+        for (uint i = 0; i < count && i < 512 && !Full(); i++) {
+            string source = configs + "[" + i + "]";
+            try { QueueLayers(queuePlayground.UIConfigs[i], source); }
+            catch { Section(ConfigClass, source, Unreadable); }
+        }
+    }
+
+    void ReadQueues(CGameCtnApp@ app, uint8 phase) {
+        CTrackManiaNetwork@ net;
+        try { @net = cast<CTrackManiaNetwork>(app.Network); }
+        catch { Section(NetworkClass, "GetApp().Network", Unreadable); }
+        ReadRaceQueues(app, net);
+        // A results screen can open or close between two renders.
+        if (phase != Before && phase != After) return;
+        RefreshResults(app);
+        if (net !is null) {
+            string source = "GetApp().Network.ClientManiaAppPlayground";
+            try {
+                auto clientApp = net.ClientManiaAppPlayground;
+                Queue_CGameManiaAppPlayground(clientApp, source);
+                if (results) QueueLayers(clientApp, source);
+            } catch { Section(ClientAppClass, source, Unreadable); }
+            source = "GetApp().Network.PlaygroundInterfaceScriptHandler";
+            try { Queue_CGameScriptHandlerPlaygroundInterface(net.PlaygroundInterfaceScriptHandler, source); }
+            catch { Section(PageEventClass, source + ".PendingEvents", Unreadable); }
+        }
+        CGamePlaygroundInterface@ ui;
+        try { @ui = queuePlayground.Interface; }
+        catch { Section(InterfaceClass, "GetApp().CurrentPlayground.Interface", Unreadable); }
+        if (ui !is null) {
+            string source = "GetApp().CurrentPlayground.Interface.ManialinkScriptHandlerBasic";
+            try { Queue_CGameManialinkScriptHandler(ui.ManialinkScriptHandlerBasic, source); }
+            catch { Section(PageEventClass, source + ".PendingEvents", Unreadable); }
+            source = "GetApp().CurrentPlayground.Interface.ManialinkScriptHandler";
+            try { Queue_CGameScriptHandlerPlaygroundInterface(ui.ManialinkScriptHandler, source); }
+            catch { Section(PageEventClass, source + ".PendingEvents", Unreadable); }
+        }
+        if (results && finishedPlayground is queuePlayground) ReadResultQueues();
     }
 
     // Only a successful local Render can arm a playground. Recheck eligibility

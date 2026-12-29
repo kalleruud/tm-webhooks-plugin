@@ -5,6 +5,16 @@ import { Framer, decode } from './protocol.mjs'
 import { Recorder } from './recorder.mjs'
 import { selectNetwork } from './network.mjs'
 
+function bind(server, host, port) {
+  return new Promise((resolve, reject) => {
+    server.once('error', reject)
+    server.listen(port, host, () => {
+      server.off('error', reject)
+      resolve()
+    })
+  })
+}
+
 export async function listen({
   api,
   recordingDirectory,
@@ -65,7 +75,7 @@ export async function listen({
             codes = result.codes
             log('Recording', id)
           } else {
-            if (!codes || result.summary.game !== recorder.active.game)
+            if (!codes || result.summary.game !== recorder.active.metadata.game)
               throw new Error('Missing or mismatched game dictionary')
             recorder.append(packet, result.summary)
           }
@@ -127,12 +137,7 @@ export async function listen({
     }
     if (typeof event?.type !== 'string') return reject(400, 'MISSING_TYPE')
     try {
-      recorder.webhook(
-        bytes,
-        source &&
-          source === recorder.active &&
-          source.game === event.source?.game
-      )
+      recorder.webhook(bytes, source, event.source?.game)
     } catch (e) {
       reportError('Webhook recording failed:', e.message)
       return reject(503, 'STORAGE_ERROR')
@@ -140,15 +145,6 @@ export async function listen({
     res.writeHead(204)
     res.end()
   })
-  function bind(server, port) {
-    return new Promise((resolve, reject) => {
-      server.once('error', reject)
-      server.listen(port, host, () => {
-        server.off('error', reject)
-        resolve()
-      })
-    })
-  }
   function close() {
     peer?.finish()
     if (tcp.listening) tcp.close()
@@ -158,8 +154,8 @@ export async function listen({
     }
   }
   try {
-    await bind(tcp, tcpPort)
-    await bind(http, httpPort)
+    await bind(tcp, host, tcpPort)
+    await bind(http, host, httpPort)
   } catch (e) {
     close()
     throw e

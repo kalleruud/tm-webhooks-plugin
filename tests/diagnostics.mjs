@@ -13,6 +13,7 @@ import {
   mkdtempSync,
   rmSync,
   statSync,
+  symlinkSync,
 } from 'node:fs'
 import { execFileSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
@@ -56,6 +57,21 @@ function frame(game, mode, ...payload) {
   return packet
 }
 
+function section(row, path, status = 0) {
+  return [word(0), word(row.id), byte(status), text(path)]
+}
+
+function dictionary(game, event, type, label, code) {
+  return frame(
+    game,
+    3,
+    word(event.id),
+    word(type.id),
+    word(type.labels.indexOf(label)),
+    number(code)
+  )
+}
+
 function fixture(game, extra = '') {
   const find = c => api.classes.find(r => r.g === game && r.c === c)
   const car = find(game === 'next' ? 'CSmScriptPlayer' : 'CTrackManiaPlayer')
@@ -65,15 +81,7 @@ function fixture(game, extra = '') {
   const type = event.members.find(m => m.name === 'Type')
   const label = game === 'next' ? 'OnVehicleCollision' : 'WayPoint'
   const member = name => word(car.members.find(m => m.name === name).id)
-  const section = (row, path) => [word(0), word(row.id), byte(0), text(path)]
-  const header = frame(
-    game,
-    3,
-    word(event.id),
-    word(type.id),
-    word(type.labels.indexOf(label)),
-    number(704)
-  )
+  const header = dictionary(game, event, type, label, 704)
   const position = Buffer.from('00000080010000000200c07f', 'hex')
   const nativeName = '  $fffÅ🚗\u0000e\u0301  ' + extra
   const packet = frame(
@@ -104,7 +112,7 @@ function fixture(game, extra = '') {
     word(type.id),
     number(704)
   )
-  return { header, packet, position, nativeName, label }
+  return { header, packet, position, nativeName, label, event, type }
 }
 
 for (const game of ['turbo', 'next']) {
@@ -160,41 +168,78 @@ for (const game of ['turbo', 'next']) {
       queues,
       /\.PassOn\(|\.Discard\(|\bSend\(|Read_CTrackMania\(/
     )
-    assert.match(
-      queues,
-      /app\.CurrentPlayground !is queuePlayground \|\| !Local\(app\)/
+    for (const pattern of [
+      /app\.CurrentPlayground !is queuePlayground \|\| !Local\(app\)/,
+      /try \{\s+auto clientApp = net\.ClientManiaAppPlayground;[^}]+\} catch \{ Section\(ClientAppClass, source, Unreadable\);/,
+      /try \{ QueueLayers\(queuePlayground\.UIConfigs\[i\], source\); \}\s+catch \{ Section\(ConfigClass, source, Unreadable\);/,
+    ])
+      assert.ok(pattern.test(queues), String(pattern))
+    const queueCount = sources.filter(row => row.links?.PendingEvents).length
+    const guarded = readers.match(
+      /try \{\s+Read_\w+\(x\.PendingEvents\[i\].*\s+\} catch \{ Section\(\d+, path \+ "\.PendingEvents" \+ "\[" \+ i \+ "\]", Unreadable\);/g
     )
+    assert.equal(guarded?.length, queueCount)
     const probe = read('dev/probe/Probe.as')
+    const uiQueues = queues.slice(
+      queues.indexOf('if (phase != Before && phase != After)')
+    )
+    const refresh = uiQueues.indexOf('RefreshResults(app);')
+    assert.ok(
+      refresh > 0 &&
+        refresh < uiQueues.indexOf('Queue_CGameManiaAppPlayground(')
+    )
+    for (const pattern of [
+      /RefreshResults\(app\);\s+ShowContext\(results/,
+      /!nativeEntry\.IsPassword && !nativeEntry\.IsNewPassword/,
+      /entry\.TextFormat != CGameManialinkEntry::ETextFormat::Basic/,
+    ])
+      assert.ok(pattern.test(probe), String(pattern))
+    for (const pattern of [
+      /x\.IsPassword \|\| x\.IsNewPassword \|\| !x\.IsVisible/,
+      /!VisibleEntry\(x\)/,
+      /x\.ControlId == ProbeNameId/,
+      /results && Initials\(x\.Value\)/,
+      /results && Initials\(x\.String\)/,
+      /!results \|\| !x\.Visible \|\| !Initials\(x\.Value, true\)/,
+      /!results \|\| !x\.IsVisible \|\| !Initials\(x\.Label, true\)/,
+      /if \(\(setup \|\| results\)\) \{\s+Read_CGameManialinkPage\(x\.LocalPage/,
+      /&& pageVisible\) \{\s+Read_CGameManialinkFrame\(x\.MainFrame/,
+      /pageVisible && \(setup \|\| x\.Type == CGameManialinkScriptEvent/,
+      /!x\.Childs\[i\]\.IsVisible\) continue;\s+\{\s+auto candidate = cast<CGamePlaygroundControlScores>/,
+      /try \{ auto sourceHandler = x\.ScriptHandler;[^}]+\}\s+catch \{ pageVisible = false; \}\s+Section\(/,
+      /x\.GhostNickname/,
+    ])
+      assert.ok(pattern.test(readers), String(pattern))
+    assert.ok(probe.includes('ProbeEventName == source + "=" + name'))
+    for (const source of [
+      'CGameManiaAppPlaygroundScriptEvent',
+      'CGameManiaAppScriptEvent',
+      'CGameManialinkScriptEvent',
+    ])
+      assert.ok(
+        readers.includes(
+          `Reviewed("${source}.CustomEventType", x.CustomEventType)`
+        )
+      )
+    assert.doesNotMatch(readers, /Reviewed\(x\./)
     assert.match(
       readers,
-      /x\.IsPassword \|\| x\.IsNewPassword \|\| !x\.IsVisible/
+      game === 'next'
+        ? /pageVisible = sourceHandler is null \|\| \(handler !is null && handler\.PageIsVisible\);/
+        : /pageVisible = sourceHandler is null \|\| sourceHandler\.PageIsVisible;/
     )
-    assert.match(readers, /!VisibleEntry\(x\)/)
-    assert.match(
-      probe,
-      /!nativeEntry\.IsPassword && !nativeEntry\.IsNewPassword/
-    )
-    assert.match(readers, /x\.ControlId == ProbeNameId/)
-    assert.match(readers, /Reviewed\(x\.PlaygroundScriptEventType\)/)
-    assert.match(
-      probe,
-      /entry\.TextFormat != CGameManialinkEntry::ETextFormat::Basic/
-    )
-    assert.match(readers, /results && Initials\(x\.Value\)/)
-    assert.match(readers, /results && Initials\(x\.String\)/)
-    assert.match(
-      readers,
-      /!results \|\| !x\.Visible \|\| !Initials\(x\.Value, true\)/
-    )
-    assert.match(
-      readers,
-      /!results \|\| !x\.IsVisible \|\| !Initials\(x\.Label, true\)/
-    )
-    assert.match(
-      readers,
-      /if \(\(setup \|\| results\)\) \{ try \{\s+Read_CGameManialinkPage\(x\.LocalPage/
-    )
-    assert.match(readers, /x\.GhostNickname/)
+    if (game === 'next')
+      assert.match(
+        readers,
+        /&& pageVisible\) \{\s+\{\s+auto candidate = cast<CGameManialinkEntry>\(x\.FocusedControl\)/
+      )
+    for (const pattern of [
+      /try \{\s+if .*&& x\.PageIsVisible\) \{\s+Read_CGameManialinkPage\(x\.Page,/g,
+      /try \{\s+if \(x\.IsVisible\) \{\s+uint n = x\.UILayers\.Length;/g,
+      /if \(!x\.IsVisible\) return;\s+uint n = x\.UILayers\.Length;/g,
+      /catch \{ pageVisible = false; \}\s+try \{\s+uint n = x\.PendingEvents\.Length;/g,
+    ])
+      assert.equal(readers.match(pattern)?.length ?? 0, 2, String(pattern))
     assert.doesNotMatch(
       readers,
       /\.GhostLogin|\.GhostUrl|\.Ghost_Release|\.Replay_Save/
@@ -208,24 +253,29 @@ for (const game of ['turbo', 'next']) {
       assert.match(readers, /x\.MedalGhosts\[i\]/)
       assert.match(readers, /x\.ChallengeGhostInfos\[i\]/)
     } else {
-      assert.match(readers, /x\.MapLoaded && !authorQueried/)
+      assert.match(
+        readers,
+        /x\.IsEntityStateAvailable\) \{ [^\n]+x\.WheelsSkiddingCount/
+      )
+      const modules = readers
+        .split('\n')
+        .find(line => line.includes('x.ModuleType =='))
+      assert.match(
+        modules,
+        /if \(!\(.*::Hud.*::ScoresTable.*::OnLayerCustomEvent/
+      )
+      assert.doesNotMatch(modules, /::Store|::Inventory|::Equipment/)
+      assert.match(readers, /try \{\s+if \(x\.MapLoaded && !authorQueried/)
       assert.match(readers, /x\.Map_GetAuthorGhost\(GetApp\(\)\.RootMap\)/)
     }
   })
   test(
     game +
       ' keeps a transient race event and the later empty queue reads in the same sample',
-    async () => {
-      const { header, label } = fixture(game)
-      const cls = api.classes.find(
-        r =>
-          r.g === game &&
-          r.c ===
-            (game === 'turbo' ? 'CTmRaceRulesEvent' : 'CSmArenaRulesEvent')
-      )
-      const type = cls.members.find(m => m.name === 'Type')
+    async t => {
+      const { header, label, event, type } = fixture(game)
       const path = 'GetApp().PlaygroundScript.PendingEvents'
-      const empty = [word(0), word(cls.id), byte(2), text(path)]
+      const empty = section(event, path, 2)
       const at = (phase, time) => [
         word(0xffff),
         byte(phase),
@@ -238,10 +288,7 @@ for (const game of ['turbo', 'next']) {
         game,
         2,
         ...at(1, 811),
-        word(0),
-        word(cls.id),
-        byte(0),
-        text(path + '[2]'),
+        ...section(event, path + '[2]'),
         word(type.id),
         number(704),
         ...at(2, 812),
@@ -260,58 +307,44 @@ for (const game of ['turbo', 'next']) {
       )
       packet.writeBigUInt64LE(41n, 14)
       packet.writeBigUInt64LE(829n, 22)
-      const dir = mkdtempSync(join(tmpdir(), 'tmw-timing-'))
-      const service = await listen({
-        api,
-        recordingDirectory: dir,
-        reserveBytes: 0,
-        httpPort: 0,
-        tcpPort: 0,
-      })
-      const socket = connect(service.tcpPort, service.host)
-      try {
-        await once(socket, 'connect')
-        await transmit(socket, [header, packet])
-        const archive = new Recordings({ directory: dir })
-        const session = await archive.open(archive.list()[0].id)
-        const stored = archive.read(session, 1)
-        const saved = decode(stored, session.api, session.codes, true)
-        assert.equal(saved.summary.frame, '41')
-        assert.equal(saved.summary.events, 1)
-        assert.deepEqual(
-          saved.events.map(e => [
-            e.phase,
-            e.frame,
-            e.now,
-            e.path,
-            e.code,
-            e.label,
-          ]),
-          [['BeforeScripts', '40', '811', path + '[2]', '704', label]]
-        )
-        assert.deepEqual(
-          saved.rows
-            .filter(r => r.status === 'empty')
-            .map(r => [r.phase, r.now]),
-          [
-            ['MainLoop', '812'],
-            ['GameLoop', '813'],
-            ['AfterScripts', '814'],
-            ['SimulationStep', '815'],
-            ['SimulationStep', '825'],
-            ['Render', '829'],
-          ]
-        )
-        assert.equal(packet.readInt32LE(saved.rows[0].offset), 704)
-        assert.deepEqual(session.index.bookmarks(), [
-          { name: 'Race event', id: 1 },
-        ])
-        assert.deepEqual(stored, packet)
-      } finally {
-        socket.destroy()
-        service.close()
-        rmSync(dir, { recursive: true, force: true })
-      }
+      const { directory, open } = await receiver(t)
+      const socket = open()
+      t.after(() => socket.destroy())
+      await once(socket, 'connect')
+      await transmit(socket, [header, packet])
+      const archive = new Recordings({ directory })
+      const session = await archive.open(archive.list()[0].id)
+      const stored = archive.read(session, 1)
+      const saved = decode(stored, session.api, session.codes, true)
+      assert.equal(saved.summary.frame, '41')
+      assert.equal(saved.summary.events, 1)
+      assert.deepEqual(
+        saved.events.map(e => [
+          e.phase,
+          e.frame,
+          e.now,
+          e.path,
+          e.code,
+          e.label,
+        ]),
+        [['BeforeScripts', '40', '811', path + '[2]', '704', label]]
+      )
+      assert.deepEqual(
+        saved.rows.filter(r => r.status === 'empty').map(r => [r.phase, r.now]),
+        [
+          ['MainLoop', '812'],
+          ['GameLoop', '813'],
+          ['AfterScripts', '814'],
+          ['SimulationStep', '815'],
+          ['SimulationStep', '825'],
+          ['Render', '829'],
+        ]
+      )
+      assert.equal(packet.readInt32LE(saved.rows[0].offset), 704)
+      assert.deepEqual(session.index.bookmarks(), [
+        { name: 'Race event', id: 1 },
+      ])
+      assert.deepEqual(stored, packet)
     }
   )
   test(
@@ -319,25 +352,14 @@ for (const game of ['turbo', 'next']) {
       ' records initials, submissions and ghost sources without rewriting values',
     async () => {
       const cls = name => api.classes.find(r => r.g === game && r.c === name)
-      const field = (c, name) => cls(c).members.find(m => m.name === name)
-      const section = (c, path, status = 0) => [
-        word(0),
-        word(cls(c).id),
-        byte(status),
-        text(path),
-      ]
-      const event = 'CGameManialinkScriptEvent',
-        type = field(event, 'Type')
-      const header = frame(
-        game,
-        3,
-        word(cls(event).id),
-        word(type.id),
-        word(type.labels.indexOf('EntrySubmit')),
-        number(413)
-      )
-      const menu = 'CGameManialinkEntry',
-        ghost = 'CGameCtnGhost'
+      const field = (row, name) => row.members.find(m => m.name === name)
+      const event = cls('CGameManialinkScriptEvent')
+      const type = field(event, 'Type')
+      const header = dictionary(game, event, type, 'EntrySubmit', 413)
+      const menu = cls('CGameManialinkEntry')
+      const ghost = cls('CGameCtnGhost')
+      const label = cls('CControlLabel')
+      const official = game === 'turbo' ? ghost : cls('CGameGhostScript')
       const source =
         game === 'turbo'
           ? 'GetApp().CurrentPlayground.MedalGhosts[2]'
@@ -358,8 +380,8 @@ for (const game of ['turbo', 'next']) {
         ...section(menu, 'Layer.LocalPage.MainFrame.Controls[12]'),
         word(field(menu, 'Value').id),
         text('OLE'),
-        ...section('CControlLabel', 'Dialog.Childs[1]'),
-        word(field('CControlLabel', 'Label').id),
+        ...section(label, 'Dialog.Childs[1]'),
+        word(field(label, 'Label').id),
         text('O'),
         ...section(event, 'Page.ScriptHandler.PendingEvents[0]'),
         word(type.id),
@@ -370,10 +392,10 @@ for (const game of ['turbo', 'next']) {
         ...section(ghost, 'Map.ChallengeParameters.RaceValidateGhost'),
         word(field(ghost, 'RaceTime').id),
         number(26051),
-        ...section(game === 'turbo' ? ghost : 'CGameGhostScript', source),
+        ...section(official, source),
         ...(game === 'turbo'
           ? [word(field(ghost, 'GhostNickname').id), text('Gold')]
-          : [word(field('CGameGhostScript', 'Trigram').id), text('AUT')])
+          : [word(field(official, 'Trigram').id), text('AUT')])
       )
       const { codes } = decode(header, api)
       const { rows, events } = decode(results, api, codes, true)
@@ -802,6 +824,17 @@ for (const game of ['turbo', 'next']) {
       assert.equal(next.partial, false)
       assert.equal(next.metadata.error, null)
       assert.equal(next.metadata.samples, 1)
+      // A legacy index omitted the event seen only at Render.
+      const marks = [{ name: 'Race event', id: 1 }]
+      assert.deepEqual(next.index.bookmarks(), marks)
+      const indexPath = next.item.path + '.idx'
+      const legacy = readFileSync(indexPath)
+      legacy[30] = 0
+      writeFileSync(indexPath, legacy)
+      const rebuilt = await offline.open(next.item.id, { rebuildIndex: true })
+      assert.deepEqual(rebuilt.index.bookmarks(), marks)
+      assert.deepEqual(readFileSync(indexPath), legacy)
+      assert.deepEqual(offline.read(rebuilt, 1), packet)
       for (const path of [
         file,
         file + '.idx',
@@ -953,4 +986,12 @@ test('standalone old captures recover exact packets and legacy markers without a
   assert.equal(session.partial, true)
   assert.deepEqual(session.markers, [{ name: 'finish', id: 1 }])
   assert.deepEqual(reader.read(session, 1), packet)
+
+  const replayFile = join(directory, 'turbo-1798485795801-clip.tmw')
+  symlinkSync(file, replayFile)
+  assert.equal(new Recordings({ directory, api }).list().length, 1)
+  const linked = new Recordings({ replayFile, api })
+  const replay = await linked.open('replay')
+  assert.deepEqual(replay.markers, session.markers)
+  assert.deepEqual(linked.read(replay, 1), packet)
 })

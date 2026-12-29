@@ -1,7 +1,7 @@
 import { Buffer } from 'node:buffer'
 
 export const MAX_FRAME = 4 * 1024 * 1024
-const HEADER = 34
+export const HEADER = 34
 // Navigation flags in the local seek index only. Each denotes a source that
 // was present, never a guessed name submission or an inferred medal.
 export const signals = {
@@ -255,10 +255,7 @@ export function decode(buffer, api, labels = {}, includeValues = false) {
           })
       } else if (cls.read === 'Queue' && cls.fields.Type) {
         summary.events++
-        if (
-          timing !== render &&
-          ['CTmRaceRulesEvent', 'CSmArenaRulesEvent'].includes(cls.c)
-        )
+        if (['CTmRaceRulesEvent', 'CSmArenaRulesEvent'].includes(cls.c))
           summary.signals |= signals['Race event']
       } else if (cls.c === 'CGameCtnGhost') {
         if (path.includes('.MedalGhosts['))

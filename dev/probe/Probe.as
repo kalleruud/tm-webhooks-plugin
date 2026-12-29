@@ -4,7 +4,7 @@ string ProbeReceiverUrl = "";
 [Setting name="Verified name control ID" category="Local diagnostics" description="Optional. Allow the exact name field on an approved setup screen or local results screen. Local results already include three-letter initials."]
 string ProbeNameId = "";
 
-[Setting name="Verified race event name" category="Local diagnostics" description="Optional. Only include extra arguments for this exact game-owned event name after checking its purpose."]
+[Setting name="Verified race event name" category="Local diagnostics" description="Optional. Allow arguments only for a verified game event. Enter Class.Field=Name."]
 string ProbeEventName = "";
 
 namespace RaceProbe {
@@ -77,14 +77,19 @@ namespace RaceProbe {
 #endif
 
     CGameMenuFrame@ OfflineFrame() {
-        auto app = Application();
-        if (app is null || app.CurrentPlayground !is null || app.MenuManager is null) return null;
-        if (app.Network !is null && app.Network.IsMultiInternet) return null;
-        auto menu = app.MenuManager.Menus;
-        if (menu !is null && menu.CurrentFrame !is null && menu.CurrentFrame.IsVisible) return menu.CurrentFrame;
-        for (uint i = 0; i < app.ActiveMenus.Length; i++) {
-            auto active = app.ActiveMenus[i];
-            if (active !is null && active.CurrentFrame !is null && active.CurrentFrame.IsVisible) return active.CurrentFrame;
+        try {
+            auto app = Application();
+            if (app is null || app.CurrentPlayground !is null || app.MenuManager is null) return null;
+            if (app.Network !is null && app.Network.IsMultiInternet) return null;
+            auto menu = app.MenuManager.Menus;
+            if (menu !is null && menu.CurrentFrame !is null && menu.CurrentFrame.IsVisible) return menu.CurrentFrame;
+            for (uint i = 0; i < app.ActiveMenus.Length; i++) {
+                auto active = app.ActiveMenus[i];
+                if (active !is null && active.CurrentFrame !is null && active.CurrentFrame.IsVisible) return active.CurrentFrame;
+            }
+        } catch {
+            // A menu transition revokes setup access without stopping capture.
+            return null;
         }
         return null;
     }
@@ -126,6 +131,11 @@ namespace RaceProbe {
         if (app.PlaygroundScript !is null && app.PlaygroundScript.Solo_NewRecordSequenceInProgress) finished = true;
         if (finished) @finishedPlayground = pg;
         return finished || (interactive && finishedPlayground is pg);
+    }
+
+    void RefreshResults(CGameCtnApp@ app) {
+        try { results = LocalResults(app); }
+        catch { results = false; @finishedPlayground = null; }
     }
 
     bool HexDigit(uint8 c) {
@@ -201,8 +211,8 @@ namespace RaceProbe {
 #endif
     }
 
-    bool Reviewed(const string &in name) {
-        return !setup && ProbeEventName.Length > 0 && name == ProbeEventName;
+    bool Reviewed(const string &in source, const string &in name) {
+        return !setup && ProbeEventName.Length > 0 && name.Length > 0 && ProbeEventName == source + "=" + name;
     }
 
     void Tick() {
@@ -243,15 +253,24 @@ namespace RaceProbe {
                 ResetMap();
                 mapId = uid;
             }
-            try { results = LocalResults(app); }
-            catch { results = false; @finishedPlayground = null; }
+            RefreshResults(app);
             ShowContext(results ? "Local results" : "Local race");
         }
         moreMap = false;
         StartFrame(setup ? 1 : (results ? 4 : 2));
         if (!setup) FlushQueues(app.CurrentPlayground);
+#if TMNEXT
+        bool previouslyQueried = authorQueried;
+#endif
         Read_CTrackMania(app, "GetApp()", 0);
-        if (Send() && mapActive && !setup) {
+        if (!Send()) {
+#if TMNEXT
+            // Retry a ghost observation lost with this packet.
+            authorQueried = previouslyQueried;
+#endif
+            return;
+        }
+        if (mapActive && !setup) {
             mapActive = moreMap;
             mapOffset += MapChunk;
         }

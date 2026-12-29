@@ -2096,7 +2096,7 @@
             "ChildModuleEventData": "MwFastBuffer\u003cwstring>",
             "ParentModuleEventData": "MwFastBuffer\u003cwstring>"
           },
-          "note": "Only on a known offline setup screen. Skip key events and external messages.",
+          "note": "Only on an approved offline setup screen or during local results. Skip key events and external messages.",
           "enums": {
             "Type": [
               "LayerCustomEvent",
@@ -2141,7 +2141,7 @@
             "HasBeenProcessed": "bool",
             "CustomEventData": "MwFastBuffer\u003cwstring>"
           },
-          "note": "Only on a known offline setup screen. Skip key events and external messages.",
+          "note": "Only on an approved offline setup screen or during local results. Skip key events and external messages.",
           "enums": {
             "Type": [
               "LayerCustomEvent",
@@ -2189,7 +2189,7 @@
             "Param1": "wstring",
             "Param2": "MwFastBuffer\u003cwstring>"
           },
-          "note": "Inspect only race-related layers and modules.",
+          "note": "Read race HUD, scores, chrono, speed, player and team modules, plus layer custom events without a module. Exclude store, inventory, equipment and menu modules.",
           "enums": {
             "Type": [
               "Unknown",
@@ -2624,7 +2624,7 @@
             "DialogChallengeResult_IsPaused": "bool",
             "DialogChallengeResult_IsPlaying": "bool"
           },
-          "note": "Only while the local setup or results screen is visible.",
+          "note": "Local menu state during approved setup, driving and results.",
           "enums": {
             "Medal": ["None", "Finished", "Bronze", "Silver", "Gold", "Author"],
             "NetworkGameMode": [
@@ -6121,7 +6121,7 @@
             "GoldTime": "uint",
             "OfficialSkillMedal": "uint"
           },
-          "note": "Use only the current or locally selected map.",
+          "note": "Current map and indexed map-list entries from local sessions, including available solo scores.",
           "enums": {
             "Kind": [
               "EndMarker",
@@ -6190,7 +6190,7 @@
             "CreatedWithPartyEditor": "bool",
             "CreatedWithGamepadEditor": "bool"
           },
-          "note": "Use only the current or locally selected map.",
+          "note": "Current map and indexed map-list entries from local sessions, including available solo scores.",
           "enums": {
             "Kind": [
               "EndMarker",

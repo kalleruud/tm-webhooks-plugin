@@ -13,12 +13,7 @@ import {
 } from 'node:fs'
 import { join } from 'node:path'
 import { MAX_FRAME } from './protocol.mjs'
-import {
-  catalogFile,
-  readCatalog,
-  indexEntry,
-  entryBytes,
-} from './recordings.mjs'
+import { catalogFile, readCatalog, indexEntry, entryBytes } from './format.mjs'
 
 const MiB = 1024 * 1024
 const checkInterval = 32 * MiB
@@ -83,7 +78,6 @@ export class Recorder {
     this.directory = directory
     this.api = api
     this.reserveBytes = reserveBytes
-    mkdirSync(directory, { recursive: true, mode: 0o700 })
     for (const sub of ['catalogs', 'hooks'])
       mkdirSync(join(directory, sub), { recursive: true, mode: 0o700 })
   }
@@ -116,67 +110,66 @@ export class Recorder {
       dropped: summary.dropped,
       error: null,
     }
-    const a = {
+    this.active = {
       path,
       fd,
-      game: summary.game,
       metadata,
       nextCheck: checkInterval,
       nextUpdate: started + 5000,
     }
-    this.active = a
     writeAll(fd, packet)
     metadata.bytes = packet.length
-    a.indexFd = openSync(path + '.idx', 'wx', 0o600)
+    this.active.indexFd = openSync(path + '.idx', 'wx', 0o600)
     publish(path + '.json', json(metadata))
     return id
   }
 
   append(packet, summary) {
-    const a = this.active
-    const m = a.metadata
-    if (m.bytes >= a.nextCheck) {
+    const session = this.active
+    const { metadata } = session
+    if (metadata.bytes >= session.nextCheck) {
       this.checkSpace(checkInterval + MAX_FRAME)
-      a.nextCheck = m.bytes + checkInterval
+      session.nextCheck = metadata.bytes + checkInterval
     }
-    const entry = indexEntry(packet, summary, m.bytes)
-    writeAll(a.fd, packet)
-    m.bytes += packet.length
-    m.samples++
-    m.dropped = summary.dropped
-    writeAll(a.indexFd, entry)
-    if (m.samples === 1 || Date.now() >= a.nextUpdate) {
-      publish(a.path + '.json', json(m))
-      a.nextUpdate = Date.now() + 5000
+    const entry = indexEntry(packet, summary, metadata.bytes)
+    writeAll(session.fd, packet)
+    metadata.bytes += packet.length
+    metadata.samples++
+    metadata.dropped = summary.dropped
+    writeAll(session.indexFd, entry)
+    if (metadata.samples === 1 || Date.now() >= session.nextUpdate) {
+      publish(session.path + '.json', json(metadata))
+      session.nextUpdate = Date.now() + 5000
     }
   }
 
-  webhook(bytes, matches) {
+  webhook(bytes, source, game) {
     this.checkSpace(bytes.length + 4096)
     const received = Date.now()
     const file = 'hooks/' + received + '-' + randomUUID() + '.json'
     const receipt = { file, received }
-    const m = this.active?.metadata
-    if (matches && m) {
-      receipt.recordingId = m.id
-      if (m.samples) receipt.sample = m.samples
+    const metadata = this.active?.metadata
+    if (metadata && source === this.active && metadata.game === game) {
+      receipt.recordingId = metadata.id
+      if (metadata.samples) receipt.sample = metadata.samples
     }
     saveDelivery(this.directory, receipt, bytes)
   }
 
   close(error = null) {
-    const a = this.active
-    if (!a) return
+    const session = this.active
+    if (!session) return
     this.active = null
-    const m = a.metadata
-    m.error = error
+    const { metadata } = session
+    metadata.error = error
     let failure
-    for (const fd of [a.fd, a.indexFd]) {
+    for (const fd of [session.fd, session.indexFd]) {
       if (fd === undefined) continue
       try {
         // A short write must never appear as a complete packet or index entry.
         const size = fstatSync(fd).size
-        const complete = fd === a.fd ? m.bytes : size - (size % entryBytes)
+        const complete =
+          fd === session.fd ? metadata.bytes : size - (size % entryBytes)
         if (size > complete) ftruncateSync(fd, complete)
       } catch (e) {
         failure ??= e
@@ -187,16 +180,16 @@ export class Recorder {
         failure ??= e
       }
     }
-    m.stopped = Date.now()
-    if (failure) m.error ??= failure.message
+    metadata.stopped = Date.now()
+    if (failure) metadata.error ??= failure.message
     // A failed initial dictionary has no readable packets.
-    if (!m.bytes) {
-      unlinkSync(a.path)
+    if (!metadata.bytes) {
+      unlinkSync(session.path)
       if (failure) throw failure
       return
     }
-    publish(a.path + '.json', json(m))
+    publish(session.path + '.json', json(metadata))
     if (failure) throw failure
-    return m
+    return metadata
   }
 }
