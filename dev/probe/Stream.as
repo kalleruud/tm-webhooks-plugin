@@ -3,6 +3,12 @@ namespace RaceProbe {
     string receiverHost;
     const uint16 ReceiverPort = 8765;
     const uint MaxBytes = 4194304;
+    // Keep the socket window small. Retain complete packets separately while
+    // the receiver catches up, including the original Render and queue clocks.
+    const uint MaxPendingBytes = 32 * 1024 * 1024;
+    const uint MaxPendingFrames = 1024;
+    array<MemoryBuffer@> pending;
+    uint pendingBytes = 0;
     const uint MaxItems = 16384;
     const uint MaxObjects = 1800;
     const uint8 Missing = 1, Empty = 2, Unreadable = 3, Unsupported = 4, Excluded = 5, Limit = 6, WrongClass = 7;
@@ -46,6 +52,12 @@ namespace RaceProbe {
 
     void Close() {
         ResetQueues();
+        if (pending.Length > 0 || inFlight > 0) {
+            warn("[diagnostics] Closed with " + pending.Length + " unsent samples and " + inFlight + " unconfirmed bytes.");
+            dropped += pending.Length;
+        }
+        pending.Resize(0);
+        pendingBytes = 0;
         if (client !is null) client.Close();
         @client = null;
         @body = null;
@@ -59,6 +71,17 @@ namespace RaceProbe {
         nextConnect = Time::Now + 1000;
     }
 
+    bool WritePacket(MemoryBuffer@ packet) {
+        uint n = uint(packet.GetSize());
+        if (!client.Write(packet, n)) {
+            Disconnect();
+            return false;
+        }
+        if (inFlight == 0) lastReply = Time::Now;
+        inFlight += n;
+        return true;
+    }
+
     bool Ready() {
         if (client is null) {
             if (Time::Now < nextConnect) return false;
@@ -68,11 +91,14 @@ namespace RaceProbe {
             if (!client.Connect(receiverHost, ReceiverPort)) Disconnect();
             return false;
         }
-        if (client.IsHungUp() || ((!client.IsReady() || inFlight > 0) && Time::Now - lastReply > 3000)) {
+        if (client.IsHungUp()) {
             Disconnect();
             return false;
         }
-        if (!client.IsReady()) return false;
+        if (!client.IsReady()) {
+            if (Time::Now - lastReply > 3000) Disconnect();
+            return false;
+        }
         for (uint i = 0; i < 128 && client.Available() >= 4; i++) {
             uint ack = client.ReadUint32();
             if (ack == 0 || ack > inFlight) {
@@ -81,6 +107,19 @@ namespace RaceProbe {
             }
             inFlight -= ack;
             lastReply = Time::Now;
+        }
+        // Check after reading replies in case the game itself was paused.
+        if (inFlight > 0 && Time::Now - lastReply > 5000) {
+            Disconnect();
+            return false;
+        }
+        // Bound catch-up work on the render thread. Do not overtake a large packet.
+        for (uint i = 0; i < 8 && pending.Length > 0; i++) {
+            uint n = uint(pending[0].GetSize());
+            if (n > MaxBytes - inFlight) break;
+            if (!WritePacket(pending[0])) return false;
+            pendingBytes -= n;
+            pending.RemoveAt(0);
         }
         return true;
     }
@@ -123,7 +162,7 @@ namespace RaceProbe {
 
     bool Send() {
         uint64 n = body.GetSize();
-        if (overflow || n > MaxBytes - inFlight) {
+        if (overflow || n > MaxBytes) {
             dropped++;
             @body = null;
             return false;
@@ -131,15 +170,17 @@ namespace RaceProbe {
         body.Seek(0);
         body.Write(uint(n));
         body.Seek(0);
-        if (!client.Write(body, n)) {
-            dropped++;
-            Disconnect();
-            return false;
+        bool accepted = false;
+        if (pending.Length == 0 && n <= MaxBytes - inFlight) {
+            accepted = WritePacket(body);
+        } else if (pending.Length < MaxPendingFrames && n <= MaxPendingBytes - pendingBytes) {
+            pending.InsertLast(body);
+            pendingBytes += uint(n);
+            accepted = true;
         }
-        if (inFlight == 0) lastReply = Time::Now;
-        inFlight += uint(n);
+        if (!accepted) dropped++;
         @body = null;
-        return true;
+        return accepted;
     }
 
     bool Full() {

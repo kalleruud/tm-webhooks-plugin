@@ -9,6 +9,7 @@ string ProbeEventName = "";
 
 namespace RaceProbe {
     bool armed = false, setup = false, mapActive = false, moreMap = false;
+    bool draining = false;
     uint mapOffset = 0;
     uint64 nextIdle = 0;
     const uint MapChunk = 4;
@@ -44,9 +45,34 @@ namespace RaceProbe {
     void Stop() {
         Close();
         armed = false;
+        draining = false;
         ForgetSetup();
         status = "Off";
         ResetMap();
+    }
+
+    void FinishCapture() {
+        if (pending.Length == 0 && inFlight == 0) {
+            Stop();
+            return;
+        }
+        // Stop reading the game immediately. Render only services this socket.
+        armed = false;
+        draining = true;
+        ForgetSetup();
+        ResetMap();
+        status = "Finishing recording. Keep the game open.";
+    }
+
+    void FinishWrites() {
+        if (!Ready()) {
+            if (client is null) {
+                Stop();
+                status = "Disconnected before recording finished. Check the log.";
+            }
+            return;
+        }
+        if (pending.Length == 0 && inFlight == 0) Stop();
     }
 
     void Start() {
@@ -285,9 +311,15 @@ void RenderMenu() {
         UI::Text("Paste the recorder URL in Local diagnostics settings.");
     UI::Text(RaceProbe::status);
     UI::Text("Includes local result initials and ghost nicknames.");
-    if (RaceProbe::armed) {
-        UI::Text("Dropped frames: " + RaceProbe::dropped);
-        if (UI::MenuItem("Stop capture")) RaceProbe::Stop();
+    if (RaceProbe::armed || RaceProbe::draining) {
+        UI::Text("Queued samples: " + RaceProbe::pending.Length + " (" + (RaceProbe::pendingBytes / 1024) + " KiB)");
+        UI::Text("Unconfirmed bytes: " + RaceProbe::inFlight);
+    }
+    UI::Text("Dropped samples: " + RaceProbe::dropped);
+    if (RaceProbe::draining) {
+        if (UI::MenuItem("Discard remaining samples")) RaceProbe::Stop();
+    } else if (RaceProbe::armed) {
+        if (UI::MenuItem("Stop capture")) RaceProbe::FinishCapture();
         if (RaceProbe::armed && UI::MenuItem("Read map again")) RaceProbe::ScanMap();
     } else if (UI::MenuItem("Start capture")) {
         RaceProbe::Start();
@@ -306,9 +338,10 @@ void RenderMenu() {
 }
 
 void Render() {
-    if (!RaceProbe::armed) return;
+    if (!RaceProbe::armed && !RaceProbe::draining) return;
     try {
-        RaceProbe::Tick();
+        if (RaceProbe::draining) RaceProbe::FinishWrites();
+        else RaceProbe::Tick();
     } catch {
         RaceProbe::Stop();
         RaceProbe::status = "Read failed. Capture stopped.";

@@ -156,7 +156,7 @@ namespace RaceProbe {
             body.Write(uint64(Time::Now));
             ReadQueues(app, phase);
             @body = null;
-            if (overflow || observations.GetSize() > MaxBytes - inFlight) {
+            if (overflow || observations.GetSize() > MaxBytes) {
                 dropped++;
                 ResetQueues();
             }

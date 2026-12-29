@@ -40,8 +40,8 @@ Webhook → Endpoint URL             http://192.168.1.20:8766/webhook
 1. Start the game. Press **F3** to open Openplanet. Under **Developer → Signature Mode**, select **Developer** for this unsigned build. Load **TM Webhooks (Development)**.
 2. In plugin settings, paste the printed `tcp://` URL into **Local diagnostics → Receiver URL**. Stop and restart capture after changing it. A missing or invalid address leaves capture off.
 3. Check **Webhook** settings when switching builds. To save normal webhooks locally, clear the authentication token before pasting the printed `http://` URL into **Endpoint URL**. A blank webhook URL disables only normal webhooks. You can also keep a separate webhook destination.
-4. Select **TM Webhooks diagnostics → Start capture** before the countdown. Capture starts off on each plugin load. Look for **Local race** in the plugin menu. It also shows the sender's dropped frame count.
-5. Play through a finish, including restarts, initials and the results screen. Choose **Stop capture** after the last action. A new connection or game switch creates a new recording. The normal webhook endpoint continues accepting deliveries independently.
+4. Select **TM Webhooks diagnostics → Start capture** before the countdown. Capture starts off on each plugin load. Look for **Local race** in the plugin menu. **Queued samples** are waiting to be sent. **Unconfirmed bytes** have been sent and are awaiting a reply. **Dropped samples** counts capture losses, not game FPS.
+5. Play through a finish, including restarts, initials and the results screen. Choose **Stop capture** after the last action. The plugin stops reading game data immediately. Keep the game open until the status reads **Off** so the recorder can acknowledge the last samples. **Discard remaining samples** closes early and can lose the end of a recording. The normal webhook endpoint continues accepting deliveries independently.
 
 For a Turbo Arcade test, cross a checkpoint, respawn, finish all attempts and submit a disposable name. Stay on the results screen for a few seconds. To repeat the map scan, select **Read map again**.
 
@@ -99,11 +99,13 @@ JS
 - `session.index.bookmarks()` locates the first sample of each continuous observation such as local results, entry text, race events or ghost sources. `session.markers` contains only legacy `.tmw.marks` entries. Those files contain webhook type and arrival sample. They cannot recover old request bodies.
 - Older indexes may lack bookmarks for events seen only at `Render`. Use `await archive.open(id, { rebuildIndex: true })` to rescan the raw packets in memory without modifying any files.
 - For a full scan, iterate from 1 through `session.index.count` and decode one packet at a time. Preserve the indexed path, callback, clocks, field type and sample number. Compare byte slices for exact equality. The decoder formats `row.value` for display. A failed or unavailable read carries a status instead of bytes.
-- Check `session.partial`, `session.metadata?.error` and increases in `summary.dropped`. A clean file may still have missed frames. The sender drops entire unsent frames when its 4 MiB budget is exhausted. The drop counter resets when the user starts capture and can span reconnects.
+- Check `session.partial`, `session.metadata?.error` and increases in `summary.dropped`. A clean file may still have missed samples. The drop counter resets at capture start and can span reconnects. Only a later packet can report a loss. Check the plugin log for unsent samples and unconfirmed bytes on disconnect.
+
+The plugin allows up to 4 MiB in flight. During brief stalls it holds up to 32 MiB or 1,024 more complete samples in memory, whichever limit comes first. It sends them in order with their original clocks, catching up by at most eight queued packets per render. If the queue fills it drops new samples. A disconnect clears the queue. Each new connection starts a separate recording.
 
 ## Compare webhooks with game data
 
-Each line of `receipts.jsonl` gives a `file` relative to the recordings directory and a `received` timestamp. The recorder adds `recordingId` only for a matching connected sender and game. It adds `sample` once that connection has saved a sample. This is the latest saved sample at delivery time. Retries and network delay can shift the marker across attempts.
+Each line of `receipts.jsonl` gives a `file` relative to the recordings directory and a `received` timestamp. The recorder adds `recordingId` only for a matching connected sender and game. It adds `sample` once that connection has saved a sample. This is the latest saved sample at delivery time. Queued diagnostics, webhook retries and network delay can shift the marker across attempts.
 
 Read the original body to compare `eventId` and `sequence` with the observed game state. Include unlinked receipts when checking late arrivals. This example prints a compact delivery list. Run it on the receiver machine after capture.
 
@@ -141,7 +143,7 @@ JS
 - **Waiting for receiver** — Check the source address and use `Test-NetConnection 192.168.1.20 -Port 8765` in PowerShell with the printed receiver address. Stop other active game captures before connecting.
 - **HTTP 403** — Verify the endpoint, client address, Host and Origin. Use the extra sender option above for an overlay address.
 - **No readings** — Check the diagnostics menu or the latest `[diagnostics]` log entry. Network sessions and ambiguous contexts are excluded. Test local play with a controlled player. Check the first compiler error and Next dependencies if the plugin fails to load.
-- **Removal** — Stop capture and close the game. Build `all` into the same Plugins folder or reinstall the signed release. Check the webhook URL, authentication token and signature mode before normal play.
+- **Removal** — Stop capture, wait for **Off** and close the game. Build `all` into the same Plugins folder or reinstall the signed release. Check the webhook URL, authentication token and signature mode before normal play.
 
 ## Updating the readers
 

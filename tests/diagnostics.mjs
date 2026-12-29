@@ -639,6 +639,28 @@ test('prints pasteable receiver URLs with the actual listener ports', async t =>
   assert.ok(sender.includes('ReceiverPort = 8765'))
 })
 
+test('both games keep queue observations and complete samples during socket backpressure', () => {
+  const sender = read('dev/probe/Stream.as')
+  const probe = read('dev/probe/Probe.as')
+  assert.doesNotMatch(read('dev/probe/Queues.as'), /inFlight/)
+  assert.ok(sender.includes('pending.Length == 0 && n <= MaxBytes - inFlight'))
+  assert.ok(
+    sender.includes(
+      'pending.Length < MaxPendingFrames && n <= MaxPendingBytes - pendingBytes'
+    )
+  )
+  assert.ok(sender.includes('pending.InsertLast(body)'))
+  assert.match(
+    sender,
+    /if \(!WritePacket\(pending\[0\]\)\) return false;\s+pendingBytes -= n;\s+pending.RemoveAt\(0\);/
+  )
+  assert.match(
+    probe,
+    /if \(RaceProbe::draining\) RaceProbe::FinishWrites\(\);\s+else RaceProbe::Tick\(\);/
+  )
+  assert.ok(probe.includes('if (pending.Length == 0 && inFlight == 0) Stop()'))
+})
+
 async function transmit(socket, packets) {
   const bytes = Buffer.concat(packets.map(p => p.subarray(0, 4)))
   const ack = new Promise((resolve, reject) => {
