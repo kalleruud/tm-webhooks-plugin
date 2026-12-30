@@ -1,19 +1,7 @@
 import assert from 'node:assert/strict'
-import { readFile, writeFile } from 'node:fs/promises'
+import { readFile } from 'node:fs/promises'
 
-const info = await readFile(new URL('../info.toml', import.meta.url), 'utf8')
-const version = info.match(/^version\s*=\s*"(\d+\.\d+\.\d+)"/m)?.[1]
-assert.ok(version, 'Expected a numeric release version in info.toml')
-
-async function readVersioned(path, pattern) {
-  const url = new URL(path, import.meta.url)
-  const text = await readFile(url, 'utf8')
-  if (!process.argv.includes('--sync-version')) return text
-  const updated = text.replace(pattern, (_, prefix) => prefix + version)
-  if (updated !== text) await writeFile(url, updated)
-  return updated
-}
-
+const version = /^\d+\.\d+\.\d+$/
 const uuid =
   /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/
 
@@ -52,8 +40,8 @@ function assertPosition(position) {
 }
 
 async function readFixture(name) {
-  const fields = /("(?:schemaVersion|pluginVersion)"\s*:\s*")[^"]+/g
-  return JSON.parse(await readVersioned(`fixtures/${name}`, fields))
+  const url = new URL(`fixtures/${name}`, import.meta.url)
+  return JSON.parse(await readFile(url, 'utf8'))
 }
 
 const mapLevels = ['white', 'green', 'blue', 'red', 'black', 'custom']
@@ -294,9 +282,8 @@ for (const events of [turboEvents, nextEvents]) {
 }
 
 // Keep the required event-type header, discriminator and fixtures in sync.
-const openapi = await readVersioned('../openapi.yaml', /^(  version: )\S+/m)
-const apiVersion = openapi.match(/^  version: (\S+)$/m)?.[1]
-assert.equal(apiVersion, version, 'OpenAPI version')
+const apiUrl = new URL('../openapi.yaml', import.meta.url)
+const openapi = await readFile(apiUrl, 'utf8')
 const header = openapi.match(/- name: event-type\n((?: {10}.*\n|\s*\n)+)/)
 assert.ok(header, 'openapi.yaml must declare the event-type header')
 assert.match(header[1], /^ {10}in: header$/m, 'event-type must be a header')
@@ -315,8 +302,8 @@ const discriminatorTypes = [...mapping[1].matchAll(/^ {10}(\w+):/gm)].map(
 )
 assert.deepEqual([...headerTypes].sort(), [...discriminatorTypes].sort())
 for (const event of [...turboEvents, ...nextEvents, arcade, name, score]) {
-  assert.equal(event.schemaVersion, version, 'schemaVersion')
-  assert.equal(event.source.pluginVersion, version, 'pluginVersion')
+  assert.match(event.schemaVersion, version, 'schemaVersion')
+  assert.match(event.source.pluginVersion, version, 'pluginVersion')
   assert.ok(headerTypes.includes(event.type))
 }
 

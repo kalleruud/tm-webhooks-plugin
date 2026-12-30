@@ -92,8 +92,8 @@ bounded response excerpt. Never log the token.
 
 Update [OpenAPI](../openapi.yaml) and the [webhook contract](webhook-contract.md)
 together for changes to payloads, headers, authentication or responses.
-To bump the version, edit [`info.toml`](../info.toml) and run
-`node tests/validate-fixtures.mjs --sync-version` to update OpenAPI and fixtures.
+For a release, bump `meta.version` in [`info.toml`](../info.toml) and
+`info.version` in OpenAPI together. CI checks that they match.
 
 Use major releases for breaking changes, minor releases for optional additions
 and patches for corrections that preserve the accepted JSON.
@@ -105,11 +105,6 @@ and patches for corrections that preserve the accepted JSON.
 - The manifest supplies both `schemaVersion` and `source.pluginVersion`.
 - `.github/workflows/publish.yml` publishes the artifact on merge into `main`.
 
-## Automated Verification
-
-CI must:
-
-- Validate `openapi.yaml`.
-- Verify representative JSON fixtures against every event schema.
-- Build the shared plugin artifact.
-- Run shared service tests against both game adapters where practical.
+CI checks OpenAPI, the webhook fixtures and the shared build.
+Fixtures use example versions and stay unchanged during release bumps.
+Run shared service tests against both game adapters where practical.
