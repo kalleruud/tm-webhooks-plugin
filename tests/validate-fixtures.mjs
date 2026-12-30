@@ -25,6 +25,8 @@ function assertNoEmptyStrings(value, path = '$') {
 function assertPlayer(player, index) {
   assert.ok(player)
   assert.equal(player.playerIndex, index)
+  for (const key of ['attemptId', 'participantId', 'sessionId', 'turnId'])
+    assert.ok(!(key in player))
   if ('name' in player) assert.equal(typeof player.name, 'string')
   if ('login' in player) {
     assert.equal(typeof player.login, 'string')
@@ -85,6 +87,16 @@ function validateFixture(events, expectedEventTypes) {
 
     if (event.type === 'start') {
       assert.equal(event.players.length, event.game.totalPlayers)
+      assert.equal(event.attempts.length, event.players.length)
+      assert.equal(
+        new Set(event.attempts.map(a => a.participantId)).size,
+        event.players.length
+      )
+      event.attempts.forEach((attempt, index) => {
+        assert.equal(attempt.playerIndex, index)
+        assert.match(attempt.attemptId, uuid)
+        assert.match(attempt.participantId, uuid)
+      })
       event.players.forEach((player, index) => assertPlayer(player, index))
       assert.ok('map' in event)
       assert.ok(event.mode)
@@ -137,6 +149,7 @@ function validateFixture(events, expectedEventTypes) {
       )
     } else {
       assertPlayer(event.player, event.player.playerIndex)
+      assert.deepEqual(event.attempt, start.attempts[event.player.playerIndex])
       if (event.type !== 'first_throttle') assert.ok(event.checkpoint)
     }
   }
@@ -226,6 +239,32 @@ for (const events of [turboEvents, nextEvents]) {
   }
 }
 
+// Representative session payloads: arcade score, confirmed Hot Seat name and finish.
+const [arcade, name, score] = await readFixture('session-events.json')
+for (const event of [arcade, name, score]) {
+  assertNoEmptyStrings(event)
+  assert.equal(event.schemaVersion, '1.1.0')
+  assert.match(event.eventId, uuid)
+  assert.match(event.sessionId, uuid)
+  assert.ok(!('game' in event) && !('durationMs' in event))
+}
+assert.equal(arcade.type, 'score')
+assert.equal(arcade.mode, 'arcade')
+assert.match(arcade.turnId, uuid)
+arcade.participantIds.forEach(id => assert.match(id, uuid))
+arcade.attemptIds.forEach(id => assert.match(id, uuid))
+assert.equal(typeof arcade.captureComplete, 'boolean')
+assert.equal(name.type, 'player_name')
+assert.match(name.participantId, uuid)
+assert.equal(score.mode, 'hot-seat')
+assert.equal(score.sessionId, name.sessionId)
+assert.equal(score.participantId, name.participantId)
+assert.equal(score.player.name, name.name)
+assert.equal(score.sequence, name.sequence + 1)
+assert.match(score.attemptId, uuid)
+assert.equal(score.result.status, 'finished')
+assert.ok(Number.isInteger(score.result.timeMs) && score.result.timeMs >= 0)
+console.log('Validated arcade score and Hot Seat name/score payloads.')
 // Validate every recognized level and omission, using complete event fixtures
 // from each game. Invalid strings and null must fail rather than imply a level.
 const levelCases = await readFixture('map-levels.json')
@@ -258,9 +297,12 @@ const header = openapi.match(/- name: event-type\n((?: {10}.*\n|\s*\n)+)/)
 assert.ok(header, 'openapi.yaml must declare the event-type header')
 assert.match(header[1], /^ {10}in: header$/m, 'event-type must be a header')
 assert.match(header[1], /^ {10}required: true$/m, 'event-type must be required')
-const enumLine = header[1].match(/^ {12}enum: \[(.*)\]$/m)
+const enumLine = header[1].match(/^ {12}enum:\s*\[([^\]]*)\]/m)
 assert.ok(enumLine, 'event-type must declare an enum')
-const headerTypes = enumLine[1].split(',').map(value => value.trim())
+const headerTypes = enumLine[1]
+  .split(',')
+  .map(value => value.trim())
+  .filter(Boolean)
 assert.doesNotMatch(openapi, /- name: event_type\b/)
 const mapping = openapi.match(/ {8}mapping:\n((?: {10}\w+: .*\n)+)/)
 assert.ok(mapping, 'openapi.yaml must declare the Event discriminator mapping')
@@ -268,7 +310,7 @@ const discriminatorTypes = [...mapping[1].matchAll(/^ {10}(\w+):/gm)].map(
   match => match[1]
 )
 assert.deepEqual([...headerTypes].sort(), [...discriminatorTypes].sort())
-for (const event of [...turboEvents, ...nextEvents]) {
+for (const event of [...turboEvents, ...nextEvents, arcade, name, score]) {
   assert.ok(headerTypes.includes(event.type))
 }
 
