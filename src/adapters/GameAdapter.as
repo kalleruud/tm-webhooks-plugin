@@ -3,6 +3,25 @@ interface GameAdapter
     GameObservation@ Observe();
 }
 
+// Countdown observations precede the round roster. Match them by game player ID.
+class LaunchThrottles
+{
+    array<LaunchThrottle@> players;
+
+    void Reset() { players.Resize(0); }
+
+    LaunchThrottle@ ForPlayer(uint id)
+    {
+        for (uint i = 0; i < players.Length; i++) {
+            if (players[i].playerId == id) return players[i];
+        }
+        LaunchThrottle@ input = LaunchThrottle();
+        input.playerId = id;
+        players.InsertLast(input);
+        return input;
+    }
+}
+
 GameAdapter@ CreateGameAdapter()
 {
 #if TMNEXT

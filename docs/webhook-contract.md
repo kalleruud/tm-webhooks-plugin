@@ -255,8 +255,12 @@ Emitted exactly once when a fully captured round begins.
 
 ### `first_throttle`
 
-Emitted when the player first applies throttle during the game. It is emitted
-at most once per player per game and never re-armed.
+Emitted once per player on the first positive throttle reading after a released
+start. A positive reading at the end of the countdown or on the first valid
+racing sample counts as a held start. That player gets no `first_throttle` for
+the entire attempt, even after releasing and pressing again. Unavailable
+readings are ignored. Respawns and laps preserve this decision. A restart
+begins a new attempt.
 
 | Additional field | Type   | Description                         | Rules                                                 |
 | ---------------- | ------ | ----------------------------------- | ----------------------------------------------------- |

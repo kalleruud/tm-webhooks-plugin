@@ -59,14 +59,12 @@ class RoundTracker
     {
         for (uint i = 0; i < states.Length; i++) {
             PlayerObservation@ state = states[i];
-            if (state is null || state.player is null || state.player.playerIndex >= tracked.Length) continue;
+            if (state is null || state.player is null) continue;
+            if (state.firstThrottleMs >= 0) CaptureFirstThrottle(state);
+            if (state.player.playerIndex >= tracked.Length) continue;
             uint index = state.player.playerIndex;
             lastDurationMs = Math::Max(lastDurationMs, state.durationMs);
             TrackedPlayer@ previous = tracked[index];
-            if (!previous.throttled && state.throttle > 0) {
-                previous.throttled = true;
-                EmitPlayerEvent("first_throttle", state, state.durationMs);
-            }
             if (state.checkpointIndex > previous.checkpointIndex) {
                 string type = state.finished ? "finish" : (state.checkpointLapIndex == 0 ? "lap" : "checkpoint");
                 previous.checkpointIndex = state.checkpointIndex;
@@ -83,6 +81,20 @@ class RoundTracker
                 EmitPlayerEvent("respawn", state, state.durationMs);
             }
             previous.finished = previous.finished || state.finished;
+        }
+    }
+
+    void CaptureFirstThrottle(PlayerObservation@ state)
+    {
+        // A missing split-screen player can shift the current observation indexes.
+        for (uint i = 0; i < roster.Length; i++) {
+            if (roster[i].gamePlayerId != state.player.gamePlayerId) continue;
+            if (tracked[i].throttled) return;
+            tracked[i].throttled = true;
+            CapturedEvent@ event = NewEvent("first_throttle", uint(state.firstThrottleMs));
+            @event.player = roster[i];
+            Enqueue(event);
+            return;
         }
     }
 

@@ -90,8 +90,9 @@ behavior. Delivery delay never affects event timestamps or durations.
 - Freeze the player roster and `game.totalPlayers` when `start` is created.
 - Emit `first_throttle` at most once per player per game. Never re-arm it after
   laps or respawns.
-- Trigger first throttle on the first accelerator value strictly greater than
-  zero after the round begins.
+- A positive final countdown reading or first valid racing reading consumes
+  that player's first press silently. Otherwise emit on the first subsequent
+  positive reading. Ignore unavailable readings.
 - Emit checkpoint events only on actual validation transitions, suppressing
   duplicate observations across frames.
 - Normalize `checkpointLapIndex` across modes: intermediate checkpoints are
