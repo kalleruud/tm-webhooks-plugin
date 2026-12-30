@@ -46,12 +46,11 @@ export async function listen({
       return
     }
     const input = new Framer()
-    let codes, selection, game
+    let codes, selection
     function configure(name) {
       selection = readCapture(api, captureFile)(name)
       if (!selection.config.count)
         throw new Error('No fields selected for ' + name)
-      game = name
     }
     function finish(error) {
       if (peer?.socket !== socket) return
@@ -99,7 +98,7 @@ export async function listen({
             false,
             selection?.full ? undefined : selection?.allowed
           )
-          if (game && result.summary.game !== game)
+          if (selection && result.summary.game !== selection.game)
             throw new Error('Game changed during capture')
           if (result.codes) {
             if (codes) throw new Error('Unexpected second dictionary')
@@ -120,8 +119,7 @@ export async function listen({
               'fields'
             )
           } else {
-            if (!codes || result.summary.game !== recorder.active.metadata.game)
-              throw new Error('Missing or mismatched game dictionary')
+            if (!codes) throw new Error('Missing game dictionary')
             recorder.append(packet, result.summary)
           }
           // The sender releases its in-flight byte budget on this reply.

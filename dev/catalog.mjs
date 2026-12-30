@@ -76,8 +76,12 @@ export function recordingCatalog(api, schema) {
       const methods = row.members
         .filter(m => Object.hasOwn(row.methods ?? {}, m.name))
         .slice(0, originalMethods[row.id] ?? 0)
-      const members = fields.concat(methods).map((member, i) => ({
+      const original = fields.concat(methods)
+      // Classes without opaque fields omitted "blocked" from the schema.
+      const hasOpaque = original.some(m => m.blocked)
+      const members = original.map((member, i) => ({
         ...member,
+        blocked: hasOpaque ? member.blocked : undefined,
         id: i + 1,
         when:
           initial && member.name === 'SelectedName'

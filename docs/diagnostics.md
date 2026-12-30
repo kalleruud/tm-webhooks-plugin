@@ -55,34 +55,26 @@ The default records all eligible fields. Restore it at any time.
 { "include": ["*"], "exclude": [] }
 ```
 
-To keep only car positions and speed for the main player classes, use the exact class and field names from the [searchable inventory](race-diagnostics-apis.html).
+For a crash investigation, combine exact names from the [searchable inventory](race-diagnostics-apis.html) with wildcards. This records player positions in both games plus speed, damage and wheel readings, skipping window damage.
 
 ```json
 {
   "include": [
     "CTrackManiaPlayer.Position",
-    "CTrackManiaPlayer.Speed",
     "CSmScriptPlayer.Position",
-    "CSmScriptPlayer.Speed"
-  ]
+    "*.Speed",
+    "*.Damage*",
+    "*.Wheels*"
+  ],
+  "exclude": ["*.DamageWindowRatio"]
 }
 ```
 
-For a broader crash investigation, use wildcards. This example also picks up matching fields on event and map objects.
-
-```json
-{
-  "include": ["*.Position", "*.Velocity", "*.Speed", "*.Damage*", "*.Wheels*"],
-  "exclude": ["CSmScriptMapLandmark.*"]
-}
-```
-
-To remove fields from the default capture, use just `{"exclude":["CGameCtnBlock.*","*.EngineRpm"]}`.
-
-- Patterns are case-sensitive. `*` matches any part of a class or field name. Exclusions win. Use the method name without parentheses for queries. Object links are routes to other classes. Excluding a class omits its own fields while selected children remain reachable.
+- Patterns are case-sensitive. `*` matches any part of a class or field name. Exclusions win. Omit `include` to start with every field. Use the method name without parentheses for queries. Object links are routes to other classes. Excluding a class omits its own fields while selected children remain reachable.
 - Validate before driving with `bun dev/inspect.ts --check`. Run `bun dev/inspect.ts --list` to print matching fields and types. Both commands exit without starting a listener. To use a separate file, append `--capture=/path/to/test.json` to either command or the recorder command.
 - Every pattern must match at least one field in either game. A game with zero selected fields cannot start a recording. Invalid files and unknown patterns reject the new connection and log the problem. Webhook delivery is independent.
 - Selection only narrows the reviewed inventory. Availability, privacy checks, verified control IDs and event permissions still apply. The plugin can read dependencies such as visibility or race state for checks without transmitting their values. Clocks, section paths and status information accompany the selected data. Opaque fields only report a status.
+- For missing readings, retry with full capture. A filter can hide status markers on the way to a selected field. For example, selecting only `CSmArenaRulesMode.CanRespawnPlayer` omits the `CSmScriptPlayer` markers that distinguish an empty player list from a failed read.
 - Rebuild older development plugins once to use filtering. An old sender can still record with a full selection. Update the receiver before using a new sender.
 
 ## Record and review a full race
@@ -104,13 +96,14 @@ TCP acknowledgements follow packet and index writes. The receiver returns HTTP 2
 
 ## Read a recording directly
 
-Run the following at the repository root on the receiver machine. It opens the newest Turbo session and reads its last complete sample. For Next, set `TMW_GAME=next`. Set `TMW_ID` to a specific filename without `.tmw`, `TMW_SAMPLE` to a one-based sample number and `TMW_FIELD` to the exact field name. These settings are optional.
+Run the following at the repository root on the receiver machine. It opens the newest Turbo session and reads its last complete sample. For Next, set `TMW_GAME=next`. Set `TMW_ID` to a specific filename without `.tmw`, `TMW_SAMPLE` to a one-based sample number and `TMW_FIELD` to a bare name such as `Speed` or a `Class.Field` from `--list`. These settings are optional. In older scripts, replace `catalog(html)` with `catalog()`.
 
 ```bash
 bun - <<'JS'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { catalog } from './dev/catalog.mjs'
+import { fieldName } from './dev/selection.mjs'
 import { Recordings } from './dev/receiver/recordings.mjs'
 import { decode } from './dev/receiver/protocol.mjs'
 
@@ -127,8 +120,10 @@ const packet = archive.read(session, sample)
 if (!packet) throw Error('Unknown sample ' + sample)
 const { rows, summary } = decode(packet, session.api, session.codes, true)
 console.log({ id, sample, total: session.index.count, partial: session.partial, summary })
+const field = process.env.TMW_FIELD || 'DisplaySpeed'
 for (const row of rows) {
-  if (row.name !== (process.env.TMW_FIELD || 'DisplaySpeed')) continue
+  const wanted = field.includes('.') ? field : row.c + '.' + field
+  if (!row.name || (row.name !== field && fieldName(row) !== wanted)) continue
   const bytes = row.status ? undefined : packet.subarray(row.offset, row.offset + row.length)
   console.log({ ...row, hex: bytes?.toString('hex') })
 }
@@ -187,7 +182,7 @@ JS
 
 ## Updating the readers
 
-For fields already listed, [change capture settings](#choose-what-to-record). For a **new binding**, find the class in [turbo.json](../dev/api/turbo.json) or [next.json](../dev/api/next.json). Append the reviewed member and exact Openplanet type to `fields`. Keep existing IDs and member order stable for early recordings. New classes use the next free ID across both files and need a route from the application. Add any required access checks to [the generator](../dev/generate.mjs).
+For fields already listed, [change capture settings](#choose-what-to-record). For a **new binding**, find the class in [turbo.json](../dev/api/turbo.json) or [next.json](../dev/api/next.json). Append the reviewed member and exact Openplanet type to `fields`. Preserve class IDs and the order of existing fields and methods. Filters leave IDs unchanged. Member IDs belong to a catalog version because appending a field can shift method IDs. New classes use the next free ID across both files and need a route from the application. Add any required access checks to [the generator](../dev/generate.mjs).
 
 ```bash
 node dev/build.mjs --update-readers --readers-only

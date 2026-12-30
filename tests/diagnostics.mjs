@@ -31,13 +31,6 @@ import { listen } from '../dev/receiver/server.mjs'
 const root = fileURLToPath(new URL('../', import.meta.url))
 const read = name => readFileSync(join(root, name), 'utf8')
 const api = catalog()
-test('offline inventory matches the two source files', () => {
-  const html = read('docs/race-diagnostics-apis.html')
-  const data = html
-    .split('<script id="inventory" type="application/json">')[1]
-    .split('</script>')[0]
-  assert.deepEqual(JSON.parse(data), inventory())
-})
 function number(value, n = 4) {
   const bytes = Buffer.alloc(n)
   bytes.writeUIntLE(value, 0, n)
@@ -560,7 +553,7 @@ test('reject malformed messages, incompatible inventories and partial data', () 
   )
 })
 
-test('production archives exclude the development build', () => {
+test('build checks the inventory and excludes diagnostics from production', () => {
   const tmp = mkdtempSync(join(tmpdir(), 'tm-webhooks-release-'))
   try {
     const run = (cmd, args) =>
@@ -668,23 +661,21 @@ test('both games keep queue observations and complete samples during socket back
   assert.ok(probe.includes('if (pending.Length == 0 && inFlight == 0) Stop()'))
 })
 
+async function readReply(socket, length) {
+  const pieces = []
+  for await (const chunk of socket.iterator({ destroyOnReturn: false })) {
+    pieces.push(chunk)
+    length -= chunk.length
+    assert.ok(length >= 0, 'Unexpected extra reply bytes')
+    if (!length) return Buffer.concat(pieces)
+  }
+  throw new Error('Connection closed before receiving the full reply')
+}
+
 async function transmit(socket, packets) {
-  const bytes = Buffer.concat(packets.map(p => p.subarray(0, 4)))
-  const ack = new Promise((resolve, reject) => {
-    let n = 0
-    function receive(chunk) {
-      if (!chunk.equals(bytes.subarray(n, n + chunk.length)))
-        reject(new Error('Invalid acknowledgement'))
-      n += chunk.length
-      if (n >= bytes.length) {
-        socket.off('data', receive)
-        resolve()
-      }
-    }
-    socket.on('data', receive)
-  })
+  const expected = Buffer.concat(packets.map(p => p.subarray(0, 4)))
   socket.write(Buffer.concat(packets))
-  await ack
+  assert.deepEqual(await readReply(socket, expected.length), expected)
 }
 
 async function receiver(t, options = {}) {
@@ -786,7 +777,8 @@ test('new numeric bindings retain their widths in live and offline decoding', ()
 
 test('adding reviewed fields preserves both early recording dictionaries', () => {
   const rows = inventory()
-  rows[0].fields.ExampleValue = 'float'
+  rows[0].fields.ExampleValue = 'Opaque'
+  rows[0].blocked = ['ExampleValue'] // first opaque field on this class
   rows[44].fields.ExampleValue = 'float' // class with an existing method
   const extended = catalog(rows)
   for (const hash of [0x3b5c29e8, 0x0f053d2a])
@@ -832,26 +824,9 @@ test('capture config validates both games and exclusions win', async t => {
 async function negotiate(socket, game) {
   const { words } = layout(api, game)
   const hello = frame(game, 5)
-  const pieces = []
-  const reply = new Promise((resolve, reject) => {
-    let remaining = 16 + 4 * words
-    function receive(chunk) {
-      pieces.push(chunk)
-      remaining -= chunk.length
-      if (remaining > 0) return
-      socket.off('data', receive)
-      socket.off('close', closed)
-      resolve(Buffer.concat(pieces))
-    }
-    function closed() {
-      reject(new Error('Connection closed during selection'))
-    }
-    socket.once('close', closed)
-    socket.on('data', receive)
-  })
   socket.write(hello.subarray(0, 7))
   socket.write(hello.subarray(7))
-  const buf = await reply
+  const buf = await readReply(socket, 16 + 4 * words)
   assert.equal(buf.toString('latin1', 0, 4), 'SEL1')
   assert.equal(buf.readUInt32LE(4), api.schema)
   assert.equal(buf.readUInt32LE(8), hello[12])
@@ -1024,10 +999,9 @@ for (const game of ['turbo', 'next']) {
       }
       const socket = open()
       await once(socket, 'connect')
-      const ack = once(socket, 'data')
       socket.write(header.subarray(0, 7))
       socket.write(header.subarray(7))
-      assert.deepEqual((await ack)[0], header.subarray(0, 4))
+      assert.deepEqual(await readReply(socket, 4), header.subarray(0, 4))
       for (let i = 1; i <= count; i += 100) {
         await transmit(
           socket,

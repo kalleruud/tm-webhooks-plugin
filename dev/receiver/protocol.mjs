@@ -42,19 +42,20 @@ const components = {
   nat3: ['uint', 3],
   iso4: ['float', 12],
 }
-const widths = {
-  bool: 1,
-  int8: 1,
-  int16: 2,
-  int64: 8,
-  uint64: 8,
-  double: 8,
-  uint8: 1,
-  uint16: 2,
-  uint: 4,
-  int: 4,
-  float: 4,
-  MwId: 4,
+// Live capture skips values and offline replay reads them at the same width.
+const scalars = {
+  bool: [1, 'readUInt8'],
+  int8: [1, 'readInt8'],
+  uint8: [1, 'readUInt8'],
+  int16: [2, 'readInt16LE'],
+  uint16: [2, 'readUInt16LE'],
+  int: [4, 'readInt32LE'],
+  uint: [4, 'readUInt32LE'],
+  MwId: [4, 'readUInt32LE'],
+  int64: [8, 'readBigInt64LE'],
+  uint64: [8, 'readBigUInt64LE'],
+  float: [4, 'readFloatLE'],
+  double: [8, 'readDoubleLE'],
 }
 
 function check(test, reason) {
@@ -143,35 +144,11 @@ class Reader {
       }
       return Array.from({ length: vector[1] }, () => this.read(vector[0], true))
     }
-    if (!show) {
-      this.take(widths[type] ?? 4)
-      return
-    }
-    switch (type) {
-      case 'bool':
-        return this.byte() !== 0
-      case 'int8':
-        return this.buf.readInt8(this.take(1))
-      case 'int16':
-        return this.buf.readInt16LE(this.take(2))
-      case 'int64':
-        return this.buf.readBigInt64LE(this.take(8))
-      case 'uint64':
-        return this.buf.readBigUInt64LE(this.take(8))
-      case 'double':
-        return this.buf.readDoubleLE(this.take(8))
-      case 'uint8':
-        return this.byte()
-      case 'uint16':
-        return this.short()
-      case 'uint':
-      case 'MwId':
-        return this.uint()
-      case 'float':
-        return this.buf.readFloatLE(this.take(4))
-      default:
-        return this.int() // signed int and native enum codes
-    }
+    const [width, read] = scalars[type] ?? scalars.int // Native enums are signed.
+    const offset = this.take(width)
+    if (!show) return
+    const value = this.buf[read](offset)
+    return type === 'bool' ? value !== 0 : value
   }
 }
 
