@@ -8,6 +8,7 @@ class TurboGameAdapter : GameAdapter
     bool roundCompleted;
     string pendingEndReason;
     string launchModeHint;
+    array<LaunchThrottle@> throttles;
 
     GameObservation@ Observe()
     {
@@ -38,6 +39,7 @@ class TurboGameAdapter : GameAdapter
         }
         if (lastMap != app.Challenge.IdName) {
             lastMap = app.Challenge.IdName;
+            throttles.Resize(0);
             activeSessionKey = "";
             startArmed = false;
             roundCompleted = false;
@@ -51,7 +53,9 @@ class TurboGameAdapter : GameAdapter
         for (uint i = 0; i < playground.Players.Length; i++) {
             auto tmPlayer = cast<CTrackManiaPlayer>(playground.Players[i]);
             if (tmPlayer is null || tmPlayer.EnableOnlineMode || tmPlayer.AutoPilotEnabled) continue;
+            auto throttle = ThrottleFor(throttles, tmPlayer.Id.Value);
             if (tmPlayer.RaceState == CTrackManiaPlayer::ERaceState::BeforeStart) {
+                throttle.Observe(tmPlayer.RaceStartTime, -1, tmPlayer.InputGasPedal);
                 if (activeSessionKey.Length > 0) {
                     pendingEndReason = roundCompleted ? "completed" : "restarted";
                 }
@@ -77,6 +81,7 @@ class TurboGameAdapter : GameAdapter
             if (candidateSessionKey != activeSessionKey) continue;
             PlayerSnapshot@ player = PlayerSnapshot();
             player.playerIndex = observation.players.Length;
+            player.gamePlayerId = throttle.playerId;
             player.name = tmPlayer.Name;
             player.login = tmPlayer.Login;
             observation.players.InsertLast(player);
@@ -85,7 +90,9 @@ class TurboGameAdapter : GameAdapter
             state.durationMs = app.PlaygroundScript.Now > tmPlayer.RaceStartTime
                 ? app.PlaygroundScript.Now - tmPlayer.RaceStartTime
                 : 0;
-            state.throttle = tmPlayer.InputGasPedal;
+            throttle.Observe(tmPlayer.RaceStartTime,
+                app.PlaygroundScript.Now < tmPlayer.RaceStartTime ? -1 : int(state.durationMs), tmPlayer.InputGasPedal);
+            state.firstThrottleMs = throttle.TakeFirstPressMs();
             state.respawnCount = tmPlayer.NbRespawns;
             state.finished = tmPlayer.RaceState == CTrackManiaPlayer::ERaceState::Finished;
             state.lapNumber = tmPlayer.CurLapIndex == 0 ? 1 : tmPlayer.CurLapIndex;

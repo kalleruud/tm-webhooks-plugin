@@ -59,14 +59,12 @@ class RoundTracker
     {
         for (uint i = 0; i < states.Length; i++) {
             PlayerObservation@ state = states[i];
-            if (state is null || state.player is null || state.player.playerIndex >= tracked.Length) continue;
+            if (state is null || state.player is null) continue;
+            if (state.firstThrottleMs >= 0) CaptureFirstThrottle(state);
+            if (state.player.playerIndex >= tracked.Length) continue;
             uint index = state.player.playerIndex;
             lastDurationMs = Math::Max(lastDurationMs, state.durationMs);
             TrackedPlayer@ previous = tracked[index];
-            if (!previous.throttled && state.throttle > 0) {
-                previous.throttled = true;
-                EmitPlayerEvent("first_throttle", state, state.durationMs);
-            }
             if (state.checkpointIndex > previous.checkpointIndex) {
                 string type = state.finished ? "finish" : (state.checkpointLapIndex == 0 ? "lap" : "checkpoint");
                 previous.checkpointIndex = state.checkpointIndex;
@@ -76,20 +74,32 @@ class RoundTracker
                 } else if (state.checkpointDurationMs >= 0) {
                     eventDurationMs = uint(state.checkpointDurationMs);
                 }
-                if (!previous.finished) EmitPlayerEvent(type, state, eventDurationMs);
+                if (!previous.finished) EmitPlayerEvent(type, index, state, eventDurationMs);
             }
             while (previous.respawnCount < state.respawnCount) {
                 previous.respawnCount++;
-                EmitPlayerEvent("respawn", state, state.durationMs);
+                EmitPlayerEvent("respawn", index, state, state.durationMs);
             }
             previous.finished = previous.finished || state.finished;
         }
     }
 
-    void EmitPlayerEvent(const string &in type, PlayerObservation@ state, uint durationMs)
+    void CaptureFirstThrottle(PlayerObservation@ state)
+    {
+        // A missing split-screen player can shift the current observation indexes.
+        for (uint i = 0; i < roster.Length; i++) {
+            if (roster[i].gamePlayerId != state.player.gamePlayerId) continue;
+            if (tracked[i].throttled) return;
+            tracked[i].throttled = true;
+            EmitPlayerEvent("first_throttle", i, state, uint(state.firstThrottleMs));
+            return;
+        }
+    }
+
+    void EmitPlayerEvent(const string &in type, uint index, PlayerObservation@ state, uint durationMs)
     {
         CapturedEvent@ event = NewEvent(type, durationMs);
-        @event.player = roster[state.player.playerIndex];
+        @event.player = roster[index];
         event.checkpointIndex = state.checkpointIndex;
         if (type == "lap") {
             event.checkpointLapIndex = 0;

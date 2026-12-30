@@ -9,6 +9,7 @@ class NextGameAdapter : GameAdapter
     uint observationIndex;
     uint replacementObservedAt;
     uint replacementSpawnIndex;
+    array<LaunchThrottle@> throttles;
 
     GameObservation@ Observe()
     {
@@ -26,6 +27,7 @@ class NextGameAdapter : GameAdapter
         if (lastMap != app.RootMap.IdName) {
             bool mapChangedDuringRound = lastMap.Length > 0 && roundActive;
             lastMap = app.RootMap.IdName;
+            throttles.Resize(0);
             ResetRound();
             if (mapChangedDuringRound) {
                 observation.local = true;
@@ -49,10 +51,14 @@ class NextGameAdapter : GameAdapter
             auto smPlayer = cast<CSmPlayer>(playground.Players[i]);
             if (smPlayer is null) continue;
             auto feedPlayer = race.GetPlayer_V4(smPlayer.User.Name);
-            if (feedPlayer is null) continue;
+            if (feedPlayer is null || !feedPlayer.PlayerIsRacing) continue;
             int raceTime = feedPlayer.CurrentRaceTime;
-            bool readyToStart = feedPlayer.PlayerIsRacing &&
-                feedPlayer.SpawnStatus == MLFeed::SpawnStatus::Spawned && raceTime >= 0;
+            bool readyToStart = feedPlayer.SpawnStatus == MLFeed::SpawnStatus::Spawned && raceTime >= 0;
+            LaunchThrottle@ throttle;
+            if (observation.local && (raceTime < 0 || readyToStart)) {
+                @throttle = ThrottleFor(throttles, smPlayer.User.Id.Value);
+                throttle.Observe(feedPlayer.StartTime, raceTime, ReadNextPlayerThrottle(app, smPlayer));
+            }
             if (roundActive && readyToStart && feedPlayer.SpawnIndex != activeSpawnIndex) {
                 replacementCandidateObserved = true;
                 if (ConfirmReplacementSpawn(feedPlayer.SpawnIndex, playerDriving)) {
@@ -66,9 +72,10 @@ class NextGameAdapter : GameAdapter
                 roundCompleted = false;
                 replacementSpawnPending = false;
             }
-            if (!roundActive || !feedPlayer.PlayerIsRacing || feedPlayer.SpawnIndex != activeSpawnIndex) continue;
+            if (!roundActive || feedPlayer.SpawnIndex != activeSpawnIndex) continue;
             PlayerSnapshot@ player = PlayerSnapshot();
             player.playerIndex = observation.players.Length;
+            player.gamePlayerId = smPlayer.User.Id.Value;
             player.name = smPlayer.User.Name;
             player.login = feedPlayer.Login;
             if (feedPlayer.Login.Length > 0) player.localId = "" + feedPlayer.LoginMwId.Value;
@@ -77,7 +84,7 @@ class NextGameAdapter : GameAdapter
             PlayerObservation@ state = PlayerObservation();
             @state.player = player;
             state.durationMs = uint(raceTime);
-            state.throttle = ReadNextPlayerThrottle(app, smPlayer);
+            if (readyToStart && throttle !is null) state.firstThrottleMs = throttle.TakeFirstPressMs();
             state.checkpointDurationMs = Math::Max(0, feedPlayer.LastCpTime);
             state.checkpointIndex = Math::Max(0, feedPlayer.CpCount);
             state.checkpointLapIndex = race.CPCount == 0 ? state.checkpointIndex : state.checkpointIndex % race.CPCount;
@@ -144,13 +151,10 @@ class NextGameAdapter : GameAdapter
 
 float ReadNextPlayerThrottle(CTrackMania@ app, CSmPlayer@ player)
 {
-    if (app.GameScene !is null) {
-        auto vehicle = VehicleState::GetVis(app.GameScene, player);
-        if (vehicle !is null && vehicle.AsyncState !is null) return vehicle.AsyncState.InputGasPedal;
-    }
-    if (app.CurrentPlayground.GameTerminals.Length != 1) return 0;
-    auto viewedVehicle = VehicleState::ViewingPlayerState();
-    return viewedVehicle is null ? 0 : viewedVehicle.InputGasPedal;
+    if (app.GameScene is null) return -1;
+    auto vehicle = VehicleState::GetVis(app.GameScene, player);
+    if (vehicle is null || vehicle.AsyncState is null) return -1;
+    return vehicle.AsyncState.InputGasPedal;
 }
 
 MapSnapshot@ ReadNextMap(CTrackMania@ app)

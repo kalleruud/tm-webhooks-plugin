@@ -4,6 +4,7 @@ const string PLUGIN_NAME = "TM Webhooks";
 class PlayerSnapshot
 {
     uint playerIndex;
+    uint gamePlayerId; // Internal only. Matches a launch to the frozen roster.
     string name;
     string login;
     string localId;
@@ -39,7 +40,7 @@ class PlayerObservation
     uint durationMs;
     int checkpointDurationMs = -1;
     int finishDurationMs = -1;
-    float throttle;
+    int firstThrottleMs = -1;
     uint checkpointIndex;
     uint checkpointLapIndex;
     uint lapNumber = 1;

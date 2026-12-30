@@ -448,7 +448,11 @@ components:
               type: string
               minLength: 1
               enum: [first_throttle]
-              description: The first_throttle event is emitted on the player's first throttle input of the round.
+              description: >-
+                Emitted once per player on the first positive throttle reading
+                of the race unless the last valid countdown sample or first
+                valid race sample was positive. A restart re-arms it. Laps and
+                respawns do not.
     PlayerCheckpointEvent:
       allOf:
         - $ref: '#/components/schemas/PlayerEvent'

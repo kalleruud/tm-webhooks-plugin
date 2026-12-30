@@ -88,10 +88,8 @@ behavior. Delivery delay never affects event timestamps or durations.
 
 - Emit one `start` at timer `0`, after the countdown and before player events.
 - Freeze the player roster and `game.totalPlayers` when `start` is created.
-- Emit `first_throttle` at most once per player per game. Never re-arm it after
-  laps or respawns.
-- Trigger first throttle on the first accelerator value strictly greater than
-  zero after the round begins.
+- Emit [`first_throttle`](webhook-contract.md#first_throttle) once per player
+  after a released start. Only a new attempt re-arms it.
 - Emit checkpoint events only on actual validation transitions, suppressing
   duplicate observations across frames.
 - Normalize `checkpointLapIndex` across modes: intermediate checkpoints are
