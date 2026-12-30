@@ -78,13 +78,13 @@ Trackmania Turbo does not require those helper plugins.
 Build the shared package on Windows:
 
 ```powershell
-.\scripts\build-op.ps1 all
+.\scripts\build-op.ps1
 ```
 
 Or on a Unix-like shell:
 
 ```bash
-./scripts/build-op.sh all
+bash scripts/build-op.sh
 ```
 
 The output file is `dist/tm-webhooks.op`. The archive contains the root

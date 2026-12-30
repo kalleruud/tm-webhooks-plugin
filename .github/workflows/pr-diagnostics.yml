@@ -1,0 +1,64 @@
+name: PR local diagnostics
+
+on:
+  pull_request:
+    paths:
+      - 'dev/**'
+      - 'tests/diagnostics.mjs'
+      - 'scripts/check-release.py'
+      - 'scripts/build-op.*'
+      - 'src/**'
+      - 'info.toml'
+      - '.github/workflows/pr-diagnostics.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  diagnostics:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - run: node --test --test-timeout=15000 tests/diagnostics.mjs
+
+  powershell:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v5
+      - name: Build both variants in the same Plugins folder
+        shell: powershell
+        run: |
+          foreach ($target in 'all', 'shared', 'unified', 'production', 'typo') {
+            try { .\scripts\build-op.ps1 $target }
+            catch { continue }
+            throw "Unexpectedly accepted $target"
+          }
+          .\scripts\build-op.ps1
+          .\scripts\build-op.ps1 diagnostics "dist\OpenplanetTurbo\Plugins"
+          .\scripts\build-op.ps1 "dist\OpenplanetTurbo\Plugins"
+          Copy-Item "dist\OpenplanetTurbo\Plugins\tm-webhooks.op" "dist\production.zip"
+          .\scripts\build-op.ps1 diagnostics "dist\OpenplanetTurbo\Plugins"
+      - name: Check the production and development archives
+        shell: python
+        run: |
+          from pathlib import Path
+          from zipfile import ZipFile
+
+          plugins = Path('dist/OpenplanetTurbo/Plugins')
+          def read(path):
+              with ZipFile(path) as z:
+                  return {p.filename.replace('\\', '/'): z.read(p) for p in z.infolist() if not p.is_dir()}
+
+          assert list(plugins.glob('*.op')) == [plugins / 'tm-webhooks.op']
+          normal = read('dist/production.zip')
+          assert read('dist/tm-webhooks.op') == normal
+          dev = read(plugins / 'tm-webhooks.op')
+          assert normal['info.toml'] == Path('info.toml').read_bytes()
+          assert b'TM Webhooks (Development)' in dev['info.toml'] and b'siteid' not in dev['info.toml']
+          src = {p.as_posix(): p.read_bytes() for p in Path('src').rglob('*') if p.is_file()}
+          assert normal == {**src, 'info.toml': normal['info.toml']}
+          probe = {'probe/' + p.name: p.read_bytes() for p in Path('dev/probe').glob('*.as')}
+          assert dev == {**src, **probe, 'info.toml': dev['info.toml']}
