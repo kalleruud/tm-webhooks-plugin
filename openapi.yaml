@@ -584,6 +584,7 @@ components:
                 Next uses completed for a captured finish, restarted for a stable
                 replacement spawn, and aborted for other exits.
     ScoreEvent:
+      type: object
       oneOf:
         - $ref: '#/components/schemas/ArcadeScoreEvent'
         - $ref: '#/components/schemas/HotSeatScoreEvent'
@@ -592,20 +593,26 @@ components:
         mapping:
           arcade: '#/components/schemas/ArcadeScoreEvent'
           hot-seat: '#/components/schemas/HotSeatScoreEvent'
-    PlayerNameEvent:
+    SessionEvent:
       allOf:
         - $ref: '#/components/schemas/BaseEvent'
         - type: object
-          required: [sessionId, participantId, name]
+          required: [sessionId]
           properties:
             round: false
             durationMs: false
-            type:
-              type: string
-              enum: [player_name]
             sessionId:
               type: string
               format: uuid
+    PlayerNameEvent:
+      allOf:
+        - $ref: '#/components/schemas/SessionEvent'
+        - type: object
+          required: [participantId, name]
+          properties:
+            type:
+              type: string
+              enum: [player_name]
             participantId:
               type: string
               format: uuid
@@ -615,18 +622,13 @@ components:
               description: First explicitly confirmed name or a confirmed change; identical already-confirmed edits and participant switches emit nothing.
     HotSeatScoreEvent:
       allOf:
-        - $ref: '#/components/schemas/BaseEvent'
+        - $ref: '#/components/schemas/SessionEvent'
         - type: object
-          required: [sessionId, participantId, mode, mapUid, attemptId, result]
+          required: [participantId, mode, mapUid, attemptId, result]
           properties:
-            round: false
-            durationMs: false
             type:
               type: string
               enum: [score]
-            sessionId:
-              type: string
-              format: uuid
             participantId:
               type: string
               format: uuid
@@ -661,11 +663,10 @@ components:
                   description: Authoritative completed-attempt time, not the participant's historical best.
     ArcadeScoreEvent:
       allOf:
-        - $ref: '#/components/schemas/BaseEvent'
+        - $ref: '#/components/schemas/SessionEvent'
         - type: object
           required:
             [
-              sessionId,
               turnId,
               mode,
               mapUid,
@@ -682,14 +683,9 @@ components:
                 type: string
                 format: uuid
               description: Captured participants in this turn, in first-capture order.
-            round: false
-            durationMs: false
             type:
               type: string
               enum: [score]
-            sessionId:
-              type: string
-              format: uuid
             turnId:
               type: string
               format: uuid

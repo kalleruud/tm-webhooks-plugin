@@ -54,9 +54,9 @@ class ModeSnapshot
 
 class PlayerObservation
 {
-    PlayerSnapshot@ player;
-    // Internal engine identity survives gaps in the local name/score UI.
-    string racerId;
+    CGamePlayer@ racer;
+    PlayerSnapshot@ player = PlayerSnapshot();
+    AttemptSnapshot@ attempt = AttemptSnapshot();
     uint durationMs;
     int checkpointDurationMs = -1;
     int finishDurationMs = -1;
@@ -78,11 +78,18 @@ class GameObservation
     bool sharedRacer;
     string roundKey; // Adapter timer or spawn key used to detect a new round.
     string endReason = "unknown";
-    array<PlayerSnapshot@> players;
-    array<AttemptSnapshot@> attempts;
     array<PlayerObservation@> playerStates;
     MapSnapshot@ map;
     ModeSnapshot@ mode;
+
+    PlayerObservation@ AddPlayer(CGamePlayer@ racer, const string &in participantId)
+    {
+        PlayerObservation@ state = PlayerObservation();
+        @state.racer = racer;
+        state.attempt.participantId = participantId;
+        playerStates.InsertLast(state);
+        return state;
+    }
 }
 
 class CapturedEvent
@@ -115,7 +122,16 @@ class CapturedEvent
     bool captureComplete;
     string participantId;
     string scoreMode;
+    string confirmedName;
     int timeMs = -1;
+
+    CapturedEvent(const string &in type, uint index)
+    {
+        eventType = type;
+        eventId = CreateUuidV4();
+        occurredAt = OccurredAtUtc();
+        sequence = index;
+    }
 }
 
 class PendingWebhook
@@ -129,11 +145,11 @@ class PendingWebhook
     uint64 startedAt;
     uint64 nextAttemptAt;
 
-    PendingWebhook(const string &in id, const string &in type, uint sequence, const string &in body)
+    PendingWebhook(CapturedEvent@ event)
     {
-        eventId = id;
-        eventType = type;
-        eventSequence = sequence;
-        payload = body;
+        eventId = event.eventId;
+        eventType = event.eventType;
+        eventSequence = event.sequence;
+        payload = SerializeEvent(event);
     }
 }

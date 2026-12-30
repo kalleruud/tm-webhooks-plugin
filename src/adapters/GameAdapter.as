@@ -3,6 +3,49 @@ interface GameAdapter
     GameObservation@ Observe();
 }
 
+// Both games expose the same engine player handles, even in shared-profile modes.
+class ParticipantRegistry
+{
+    array<CGamePlayer@> racers;
+    array<string> ids;
+    string scope;
+
+    void Clear()
+    {
+        racers.Resize(0);
+        ids.Resize(0);
+    }
+
+    void RetainPresent(CGamePlayground@ playground)
+    {
+        for (int i = int(racers.Length) - 1; i >= 0; i--) {
+            bool present = false;
+            for (uint p = 0; p < playground.Players.Length; p++) {
+                if (racers[i] is playground.Players[p]) { present = true; break; }
+            }
+            if (!present) {
+                racers.RemoveAt(i);
+                ids.RemoveAt(i);
+            }
+        }
+    }
+
+    string ParticipantId(CGamePlayer@ racer, const string &in mode)
+    {
+        if (scope != mode) {
+            Clear();
+            scope = mode;
+        }
+        for (uint i = 0; i < racers.Length; i++) {
+            if (racers[i] is racer) return ids[i];
+        }
+        string id = CreateUuidV4();
+        racers.InsertLast(racer);
+        ids.InsertLast(id);
+        return id;
+    }
+}
+
 // Countdown observations precede the round roster. Match them by game player ID.
 LaunchThrottle@ ThrottleFor(array<LaunchThrottle@>@ players, uint id)
 {

@@ -1,8 +1,9 @@
 # Webhook Contract
 
-This document defines the human-readable webhook model for schema version
-`1.1.0`. `openapi.yaml` is the machine-readable authority and must remain
-synchronized with this document.
+**Breaking change in [schema 1.1.0](../openapi.yaml).** Receivers upgrading
+from 1.0.0 must read `round.roundId` and `round.totalPlayers` in place of
+`game.gameId` and `game.totalPlayers`. Read the `event-type` header instead of
+`event_type`. `source.game` still identifies the title.
 
 ## Transport
 
@@ -17,18 +18,11 @@ event-sequence: <sequence>
 [Authorization: Bearer <token>]
 ```
 
-`event-type` is required and exactly matches the payload's `type` property.
-`event-id` and `event-sequence` are required and exactly match the payload's
-`eventId` and `sequence` properties. All three event headers remain unchanged
-across retries. The former `event_type` header is no longer sent, because some
-proxies drop header names containing underscores.
-`Authorization` is included only when a nonempty authentication token is
-configured. An empty token sends an unauthenticated request.
+The three event headers mirror the body and stay fixed across retries.
+`Authorization` is present only when a token is configured.
 
-There is no outer payload wrapper. The `type` property discriminates the event
-shape. Object schemas permit undeclared properties for forward compatibility.
-Unavailable string values are omitted, never represented by empty string
-sentinels. When a string field is emitted, it is non-empty.
+The body is a single event. Use `type` to select its schema. Receivers should
+allow additional properties. Unavailable strings are omitted.
 
 ### Responses
 
@@ -53,15 +47,10 @@ events. Retries honor `Retry-After`; otherwise backoff increases by five seconds
 per failed attempt, capped at 60 seconds. There is no retry limit or queue size
 limit. Plugin unload or game exit discards pending events.
 
-Delivery may be out of order and duplicated (for example, after a response is
-lost). Receivers must deduplicate by `eventId` and reconstruct capture order
-using `round.roundId` for race events or `sessionId` for name/score events, plus
-`sequence`, including accepting events before `start`.
+Events may arrive before `start`, out of order or more than once.
+Deduplicate by `eventId` and sort by [sequence](#common-fields) within each stream.
 
 ## Models
-
-Models group fields by functional dependency. Events compose these nested
-models instead of repeating their fields at the event root.
 
 ### Source
 
@@ -86,8 +75,7 @@ The `end` event closes the round for everyone.
 | One standard Arcade turn with three timed runs |      3 |        3 |
 
 A timer restart creates a new round and new attempts. A respawn while the
-timer continues preserves both IDs. `source.game` identifies the Trackmania
-title on every event.
+timer continues preserves both IDs.
 
 | Field          | Type             | Description                    | Rules                                                |
 | -------------- | ---------------- | ------------------------------ | ---------------------------------------------------- |
@@ -104,15 +92,9 @@ title on every event.
 | `localId`     | string               | Decimal engine-local login ID        | Optional; Next-only                           |
 | `accountId`   | string               | Ubisoft/Nadeo WebServices account ID | Optional; Next-only                           |
 
-`start.players` is ordered by contiguous index, so
-`players[i].playerIndex == i`. Its length equals `round.totalPlayers`.
-Player contains display/account metadata only. Correlation lives separately.
-
-Trackmania Next sources `login`, `localId`, and `accountId` from MLFeed V4's
-login, login MwId, and WebServices user ID. Turbo sources `name` and `login`
-from `CTrackManiaPlayer`, and omits `localId` and `accountId` because its
-runtime does not expose equivalent values. Player string fields are emitted only
-when non-empty.
+`start.players` contains metadata in roster order (`players[i].playerIndex == i`).
+Next reads login, login MwId and WebServices user ID from MLFeed V4.
+Turbo reads name and login from `CTrackManiaPlayer`.
 
 ### Attempt
 
@@ -128,39 +110,27 @@ within the [identity lifetime](#participant-lifetime).
 | `sessionId`     | UUID string          | Local session containing the run           | Optional; verified standard Turbo arcade or Hot Seat      |
 | `turnId`        | UUID string          | Arcade turn containing the run             | Optional; verified standard Turbo arcade only             |
 
-`start.attempts` contains one entry per `start.players` entry. Each entry has
-`playerIndex`, `attemptId` and `participantId`, plus optional `sessionId` and
-`turnId` when verified Turbo lifecycle information is available. Every player
-race event carries that same entry in `attempt`; `end` remains round-scoped.
-`attempt.playerIndex` joins the reference to player metadata. A new run gets a
-fresh attempt UUID; checkpoints, laps and respawns retain it.
+Join `start.attempts[i]` to `start.players[i]`. Each player event repeats the
+same `attempt` through checkpoints, laps and respawns. `end` closes the round.
 
 #### Sessions and turns
 
-A standard Turbo Arcade or Hot Seat session spans successive rounds. In
-Arcade, a `turnId` groups the rounds played for one score. The confirmed
-score links the captured attempts across those rounds. A Hot Seat score
-references a single attempt and its participant. Both modes use `sessionId`
-to order name and score events independently of each round's race events.
+Standard Turbo Arcade and Hot Seat sessions span rounds. A session resets
+on exit, map/script/UI replacement or roster reset. Arcade groups runs by
+the observed turn boundary, regardless of how many attempts finish.
+Hot Seat scores refer to a single attempt.
 
 #### Participant lifetime
 
-Every supported game and mode uses participant UUIDs. In ordinary play, an ID
-follows the observed engine racer object across runs while it remains present
-in the same map/mode. Removal, replacement, map/mode changes, leaving the
-playground, or plugin reload end that continuity. Names and account IDs are
-metadata, never identity keys. There is no persistent or cross-game person ID.
-An unobserved person swapping a controller cannot be detected.
+| Mode                                                | How long `participantId` identifies the same participant        |
+| --------------------------------------------------- | --------------------------------------------------------------- |
+| Ordinary play in either game                        | While the engine racer remains present on the same map and mode |
+| Standard Turbo Arcade                               | One turn                                                        |
+| Standard Turbo Hot Seat                             | One human slot for the session, including handovers and renames |
+| Unverified shared-racer Arcade or Hot Seat variants | One attempt                                                     |
 
-Verified standard Turbo Hot Seat overrides engine identity with a session-local
-human slot UUID, stable through handovers and confirmed renames. Standard
-arcade assigns participant UUIDs within each turn; a new turn can belong to a
-new human and gets new IDs. Arcade scores include `participantIds` in first-capture
-order and `attemptIds` in capture order. Join through captured attempts rather
-than matching names or result times. Unverified shared-racer Turbo arcade/Hot
-Seat variants get fresh participant IDs per attempt instead of claiming human
-continuity. Session IDs reset on map/script/UI replacement, exit or roster reset.
-Turn IDs follow the observed arcade lifecycle rather than counting finishes.
+Plugin reload clears all identities. Join results by ID. Names, accounts and
+times can repeat, and a controller can change hands without a game signal.
 
 ### Map
 
@@ -180,7 +150,14 @@ Turn IDs follow the observed arcade lifecycle rather than counting finishes.
 | `checkpointPositions` | Position[]           | Intermediate checkpoint landmarks          | Optional, non-empty                              |
 | `finishPositions`     | Position[]           | Finish landmarks                           | Optional, non-empty                              |
 
-Trackmania Next sources the map from `app.RootMap`; Trackmania Turbo sources it from `app.Challenge`. `start.map` is always emitted. It is `null` only if a start event is emitted before the game exposes a map object; Map string fields are serialized from scalar game API values and are never emitted as empty strings. `environment` preserves the map's raw `CollectionName`, and `type` preserves its raw `MapType` in both games. Optional `level` reads `CGameCtnChallenge.Difficulty` and emits only `white`, `green`, `blue`, `red`, `black`, or `custom`. Unknown or unavailable difficulty is omitted; names and medal times are never used to infer it. This property describes the map, not guaranteed campaign membership. Both [Turbo](https://turbo.openplanet.dev/lookup/CGameCtnChallenge) and [Next](https://next.openplanet.dev/lookup/CGameCtnChallenge) expose the unnamed enum in that order (values 0–5).
+Next reads `app.RootMap` and Turbo reads `app.Challenge`. Until the map is
+available, `start.map` is `null`. Both games preserve `CollectionName` as
+`environment` and normalize only the casing of the `TrackMania\` prefix in `type`.
+
+In [Turbo](https://turbo.openplanet.dev/lookup/CGameCtnChallenge) and
+[Next](https://next.openplanet.dev/lookup/CGameCtnChallenge), `Difficulty` values
+0–5 map to the levels above in order. Unknown levels are omitted. Difficulty
+alone does not establish campaign membership.
 
 #### Map landmarks
 
@@ -267,26 +244,24 @@ start-checkpoint-finish map with one intermediate checkpoint finishes at index
 
 ### Common Fields
 
-Race events contain the following fields. Session events (`score` and
-`player_name`) omit `round` and `durationMs`.
+All events include the fields below except that session events (`player_name`
+and `score`) replace `round` and `durationMs` with `sessionId`.
 
 | Field           | Type                 | Description                             | Rules                                                    |
 | --------------- | -------------------- | --------------------------------------- | -------------------------------------------------------- |
 | `schemaVersion` | string               | Version of the webhook payload schema   | Required SemVer; currently `1.1.0`                       |
 | `type`          | string               | Kind of event represented               | Required event discriminator                             |
 | `eventId`       | UUID string          | Unique identity of the captured event   | Globally unique UUID v4; immutable across retries        |
-| `sequence`      | non-negative integer | Event position within the round         | Contiguous capture order within `round.roundId`          |
+| `sequence`      | non-negative integer | Event position in the stream            | Zero-based capture order within a round or session       |
 | `occurredAt`    | RFC 3339 string      | Wall-clock time of capture              | UTC with millisecond precision; immutable across retries |
-| `durationMs`    | non-negative integer | Race-clock time of capture              | In-game race timer when the event occurred               |
-| `round`         | Round                | Identity and player count for the round | Required                                                 |
+| `durationMs`    | non-negative integer | Race-clock time of capture              | Race events only                                         |
+| `round`         | Round                | Identity and player count for the round | Race events only                                         |
 | `source`        | Source               | Metadata describing the event producer  | Required producer metadata                               |
 
-`start.sequence` is `0` for complete captures. When capture begins mid-round,
-the first captured event also uses sequence `0`, even though no start event was
-emitted.
+Each `round.roundId` has its own sequence, starting at zero even for partial
+captures. Name and score events share a separate sequence per `sessionId`.
 
-The examples form one Trackmania Turbo round and use fields supported by both
-games. For Trackmania Next, `source.game` is `next`.
+The race examples show one Turbo round. Next uses `source.game: "next"`.
 
 ### `start`
 
@@ -397,12 +372,12 @@ positive. A restart re-arms it. Laps and respawns do not.
 
 These event types share one contract:
 
-| Event type   | Emitted when                                             | Rules                                                          |
-| ------------ | -------------------------------------------------------- | -------------------------------------------------------------- |
-| `checkpoint` | A player validates an intermediate checkpoint            | Both indices are positive; start and finish are not numbered   |
-| `lap`        | A player starts a new lap after crossing the finish line | `checkpointLapIndex` is `0`; not emitted on the final finish   |
-| `respawn`    | A respawn action is detected for a player                | Indices identify the destination and are both `0` at start     |
-| `finish`     | A player finishes the round                              | At most once; `durationMs` is final and finish is not numbered |
+| Event type   | Emitted when                                             | Rules                                                        |
+| ------------ | -------------------------------------------------------- | ------------------------------------------------------------ |
+| `checkpoint` | A player validates an intermediate checkpoint            | Both indices are positive                                    |
+| `lap`        | A player starts a new lap after crossing the finish line | `checkpointLapIndex` is `0`; not emitted on the final finish |
+| `respawn`    | A respawn action is detected for a player                | Indices identify the destination and are both `0` at start   |
+| `finish`     | A player finishes the round                              | Once per finisher, with the final `durationMs`               |
 
 | Additional field | Type       | Description                         | Rules                                                  |
 | ---------------- | ---------- | ----------------------------------- | ------------------------------------------------------ |
@@ -456,23 +431,13 @@ player fields.
 | ---------------- | ---- | ------------------------------- | ------------------------------------------------- |
 | `endReason`      | enum | Reason the captured round ended | `completed`, `restarted`, `aborted`, or `unknown` |
 
-In Trackmania Turbo, an unfinished attempt ended by elimination or by the
-standard arcade end-turn button is reported as `aborted`. The end-turn button
-ends the whole arcade turn, including its current unfinished attempt; it is
-distinct from a per-attempt restart. Standard arcade can return directly to the
-before-start state, so its postgame/final phase distinguishes the interrupted
-attempt from a timer restart into preparation. Mode phase/credit updates may
-lag the player reset: unknown and tentative restart transitions wait up to
-250 ms for clarification. A consumed arcade credit marks an unfinished attempt
-aborted. During that wait the round is retained without replaying player
-observations; end duration stays at the last observed race timer. If the state
-remains inconclusive, the reason is unknown. A fully captured turn can still
-have `captureComplete: true` when its final attempt was aborted: completeness
-describes capture coverage, not whether every attempt finished.
-
-In Trackmania Next, a captured finish is reported as `completed` and a stable
-replacement spawn is reported as `restarted`. Other exits, including quitting
-the playground, fall back to `aborted`.
+- **Turbo** reports elimination and an unfinished Arcade attempt that consumes
+  a credit as `aborted`. The end-turn button also closes the entire turn.
+  Phase and credit updates can lag a reset, so the plugin waits up to 250 ms
+  to distinguish an abort from a restart. It retains the last race time and
+  reports `unknown` if the evidence remains inconclusive.
+- **Next** reports a captured finish as `completed`, a stable replacement
+  spawn as `restarted` and other exits as `aborted`.
 
 ```json
 {
@@ -508,36 +473,14 @@ the playground, fall back to `aborted`.
 | `participantIds`  | UUID[]      | Participants associated with captured turn racers | Required; unique, in first-capture order                             |
 | `captureComplete` | boolean     | Whether the whole turn was captured               | Required; false for missing lifecycle/attempt observations           |
 
-With an endpoint configured, standard Turbo arcade emits one session-scoped score after a changed explicit UI name-submission
-trigger and subsequent insertion-index clearing. It does not depend on catching
-the transient ScoreWritten boolean, text stability, profile names, or matching
-finish times. Timeout/default names do not change the submission trigger.
+A score follows explicit name confirmation and commit, even if the name
+matches a previous turn. Stale triggers, defaults and timeouts emit nothing.
+The score can arrive after the referenced rounds end. Rank, time and best
+attempt are omitted because the leaderboard match is unverified.
 
-A score includes common `schemaVersion`, `type`, `eventId`, `sequence`,
-`occurredAt`, and `source`, plus required `sessionId`, `turnId`,
-`mode: "arcade"`, `mapUid`, `player: {name}`, `attemptIds`, `participantIds`, and
-`captureComplete`. It omits `round` and `durationMs`. No rank, time, or best
-attempt is claimed while reliable leaderboard/ghost association remains unverified.
-
-The session-scoped sequence starts at zero and increments for each captured
-score in that session. Race sequences still restart for each `round.roundId`.
-Receivers choose sequence scope by event type and deduplicate retries by
-`eventId`. A score may arrive after the `end` events of its referenced attempts;
-`end` closes only a round, not the arcade turn or local session. Delivery uses
-the same HTTP headers and concurrent delivery; retries preserve the serialized
-score. Arrival order can differ from session capture order.
-
-The tracker ignores stale submission triggers at attachment. Consecutive turns
-with identical submitted names can produce distinct scores because the trigger,
-turn ID and captured attempt IDs change. Only captured attempts are listed, in
-capture order. Late attachment or an unavailable lifecycle snapshot marks the
-turn partial (`captureComplete: false`); no missing IDs are fabricated. A newly
-verified turn boundary discards pending state from the previous turn. Retention
-is limited to 256 attempt references per turn; overflow suppresses that turn's
-score instead of sending a misleading truncated list.
-
-`tests/fixtures/session-events.json` includes a representative arcade score.
-The unpublished schema remains `1.1.0`. Next emits no unverified equivalents.
+`captureComplete` measures coverage. An aborted run can be fully captured.
+Late attachment or gaps can leave a partial list. A new turn clears pending
+associations. More than 256 attempts suppresses the score.
 
 #### Example
 
@@ -578,20 +521,12 @@ The unpublished schema remains `1.1.0`. Next emits no unverified equivalents.
 | `participantId`  | UUID string | Human slot whose name was confirmed | Required; stable across renames in the session |
 | `name`           | string      | Explicitly confirmed name           | Required; nonempty                             |
 
-Contains the common `schemaVersion`, `type`, `eventId`, `sequence`,
-`occurredAt`, and `source` metadata, plus required `sessionId`,
-`participantId`, and nonempty `name`. It omits `round` and `durationMs`;
-a name edit can be confirmed before any round exists. Emit on the first captured
-explicit confirmation or a changed confirmed name. An identical already-confirmed
-name, default colour label, typing, cancellation, or slot switch emits nothing.
-The shared name-trigger transition and stable slot/handover counters identify
-the edited participant; ambiguous transitions are skipped rather than guessed.
-A stale name present when capture starts is not treated as a new confirmation.
+The first explicit confirmation and each confirmed change emit a name,
+even before a round starts. Typing, cancellation, unchanged names, default
+labels, stale triggers and ambiguous slot switches emit nothing.
 
-The receiver updates that participant's display name across attempts in the
-same session. Existing serialized race/score events remain immutable. Name and
-score events share one session-scoped sequence starting at zero; race events
-retain their separate per-round sequences and existing ordering/HTTP delivery.
+Apply the latest name by session sequence to that participant's earlier
+attempts. Previously serialized events stay unchanged.
 
 #### Example
 
@@ -627,32 +562,13 @@ retain their separate per-round sequences and existing ordering/HTTP delivery.
 | `result.timeMs`  | non-negative integer | Authoritative final time in milliseconds | Required                                                 |
 | `player`         | object               | Entered player metadata                  | Optional; contains nonempty `name`; omitted when unknown |
 
-Contains common event metadata plus required `sessionId`, `participantId`,
-`mode: "hot-seat"`, `mapUid`, `attemptId`, and
-`result: {status: "finished", timeMs}`. Emit once for each captured completed
-attempt when its authoritative final time is available, after its existing
-immediate `finish` event. Aborted/restarted attempts emit no score. Time is not
-inferred from the scoreboard or a personal best. It omits `round` and
-`durationMs`, and has no arcade turn/attempt-list/completeness fields.
+A completed attempt with an authoritative finish time emits one score after
+`finish` in capture order. Aborts and restarts emit none. The time belongs to
+that run, even if the player has a faster personal best.
 
-Optional `player: {name}` contains only the participant's explicitly confirmed
-name at capture. If none was captured, omit both the name and the empty wrapper;
-BLUE/RED/profile names are not substituted. A later `player_name` resolves that
-participant's prior attempts. Renaming a slot preserves its participant UUID; switching back to another
-slot uses that slot's original UUID without emitting another rename.
-
-Standard Hot Seat uses `Net_NbPlayer` for its human roster and
-`Net_CurPlayerIndex` for the active slot; `Net_NbPlayers` is the shared engine
-count and is not the human roster. This path requires one engine racer;
-unverified double-driver/multiple-racer variants are excluded. A session resets on exit, map/script/UI
-replacement, observed roster selection/restart phases, roster-generation or
-roster-size change. Slots persist across name edits and handovers. At most 16
-participant records and one most-recent scored-attempt ID are retained; no
-periodic score-table events are sent. Unsupported modes and Next keep their
-existing race path without these session events.
-
-Representative name and score payloads are in
-`tests/fixtures/session-events.json`.
+`player` is omitted until the participant confirms a name. A later
+[`player_name`](#player_name-standard-turbo-hot-seat) can resolve earlier
+scores. Handing the controller back to a known slot preserves its ID.
 
 #### Example
 

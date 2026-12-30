@@ -14,12 +14,9 @@ class TurboHotSeatCapture
     string sessionId;
     uint sequence;
     int generation = -1;
-    int slot = -1;
     int previousSlot = -1;
     int previousTrigger;
     int previousHandover;
-    bool baseline;
-    bool valid;
     bool disabled;
     string scoredAttempt;
     array<HotSeatParticipant@> participants;
@@ -40,23 +37,19 @@ class TurboHotSeatCapture
         mapUid = "";
         generation = -1;
         participants.Resize(0);
-        slot = -1;
         previousSlot = -1;
-        baseline = false;
-        valid = false;
         scoredAttempt = "";
     }
 
     void BeforeRound(GameObservation@ observation)
     {
-        valid = false;
         if (disabled) return;
         auto app = cast<CGameManiaPlanet>(GetApp());
         if (observation is null || !observation.local || observation.mode is null || observation.mode.name != "hot-seat" ||
             !CaptureEnabled() || app is null || app.Challenge is null ||
             app.Challenge.IdName.Length == 0 || app.CurrentPlayground is null ||
             app.CurrentPlayground.GameTerminals.Length != 1 || app.PlaygroundScript is null ||
-            app.PlaygroundScript.ServerModeName != "TMC_HotSeat" || app.PlaygroundScript.UIManager is null) {
+            app.PlaygroundScript.ServerModeName != "TMC_HotSeat") {
             Reset();
             return;
         }
@@ -65,12 +58,12 @@ class TurboHotSeatCapture
             Reset();
             return;
         }
-        auto ui = app.PlaygroundScript.UIManager.LocalPlayerConfig;
-        if (ui is null) { baseline = false; return; }
+        auto ui = TurboLocalUI(app.PlaygroundScript);
+        if (ui is null) { previousSlot = -1; return; }
         string dump = app.PlaygroundScript.Dbg_DumpDeclareForVariables(ui, false);
         int phase, count, rosterGeneration, currentSlot, trigger, handover, enginePlayers;
         if (dump.Length > 65536 || !ReadTurboUiInteger(dump, "netread", "Net_GamePhase", phase) || phase < -1 || phase > 4) {
-            baseline = false;
+            previousSlot = -1;
             return;
         }
         // The mode returns here on game restart/roster selection. Do not retain
@@ -82,7 +75,7 @@ class TurboHotSeatCapture
             !ReadTurboUiInteger(dump, "netread", "Net_CurPlayerIndex", currentSlot) || currentSlot < 0 || currentSlot >= count ||
             !ReadTurboUiInteger(dump, "netwrite", "LibTMC_ScoresTable_NewNameTrigger", trigger) || trigger < 0 ||
             !ReadTurboUiInteger(dump, "netread", "Net_CurPlayerUpdate", handover) || handover < 0) {
-            baseline = false;
+            previousSlot = -1;
             return;
         }
         if (scopeScript !is app.PlaygroundScript || scopeUI !is ui || mapUid != app.Challenge.IdName ||
@@ -100,40 +93,39 @@ class TurboHotSeatCapture
                 participants[i].id = CreateUuidV4();
             }
         }
-        slot = currentSlot;
-        valid = true;
+        auto participant = participants[currentSlot];
         // Ignore stale initial names and ambiguous confirmation/slot switches.
         // The script confirms the name for the current slot before starting it.
-        if (baseline && currentSlot == previousSlot && handover == previousHandover && trigger > 0 && trigger != previousTrigger && (phase == 0 || phase == 1)) {
+        if (currentSlot == previousSlot && handover == previousHandover &&
+            trigger > 0 && trigger != previousTrigger && (phase == 0 || phase == 1)) {
             string name;
-            if (ReadTurboUiText(dump, "netwrite", "LibTMC_ScoresTable_NewName", name) && name.Length > 0 && name != participants[slot].name) {
-                participants[slot].name = name;
-                CapturedEvent@ event = NewEvent("player_name", participants[slot].id);
-                @event.player = PlayerSnapshot();
-                event.player.name = name;
-                Enqueue(event);
+            if (ReadTurboUiText(dump, "netwrite", "LibTMC_ScoresTable_NewName", name) && name.Length > 0 && name != participant.name) {
+                participant.name = name;
+                CapturedEvent@ event = NewEvent("player_name", participant.id);
+                event.confirmedName = name;
+                delivery.Enqueue(event);
             }
         }
         previousSlot = currentSlot;
         previousHandover = handover;
         previousTrigger = trigger;
-        baseline = true;
-        for (uint i = 0; i < observation.players.Length; i++) {
-            observation.attempts[i].sessionId = sessionId;
-            observation.attempts[i].participantId = participants[slot].id;
+        for (uint i = 0; i < observation.playerStates.Length; i++) {
+            auto attempt = observation.playerStates[i].attempt;
+            attempt.sessionId = sessionId;
+            attempt.participantId = participant.id;
         }
     }
 
     void AfterRound(RoundTracker@ round, GameObservation@ observation)
     {
-        if (!valid || slot < 0 || !round.running || observation is null || !observation.active || round.roundKey != observation.roundKey) return;
+        if (previousSlot < 0 || !round.running || observation is null || !observation.active || round.roundKey != observation.roundKey) return;
         for (uint i = 0; i < observation.playerStates.Length; i++) {
             auto state = observation.playerStates[i];
             int index = round.RacerIndex(state);
             if (index < 0 || !state.finished || state.finishDurationMs < 0) continue;
             auto snapshot = round.attempts[index];
             if (snapshot.sessionId != sessionId || snapshot.attemptId == scoredAttempt ||
-                !round.tracked[index].finished) continue;
+                !round.tracked[index].finishEmitted) continue;
             HotSeatParticipant@ owner;
             for (uint p = 0; p < participants.Length; p++) {
                 if (participants[p].id == snapshot.participantId) { @owner = participants[p]; break; }
@@ -145,29 +137,19 @@ class TurboHotSeatCapture
             event.scoreMode = "hot-seat";
             event.mapUid = mapUid;
             event.timeMs = state.finishDurationMs;
-            @event.player = PlayerSnapshot();
             event.attemptId = snapshot.attemptId;
-            event.player.name = owner.name;
+            event.confirmedName = owner.name;
             scoredAttempt = snapshot.attemptId;
-            Enqueue(event);
+            delivery.Enqueue(event);
         }
     }
 
     CapturedEvent@ NewEvent(const string &in type, const string &in participantId)
     {
-        CapturedEvent@ event = CapturedEvent();
-        event.eventType = type;
-        event.eventId = CreateUuidV4();
-        event.occurredAt = OccurredAtUtc();
-        event.sequence = sequence++;
+        CapturedEvent@ event = CapturedEvent(type, sequence++);
         event.sessionId = sessionId;
         event.participantId = participantId;
         return event;
-    }
-
-    void Enqueue(CapturedEvent@ event)
-    {
-        delivery.Enqueue(event.eventId, event.eventType, event.sequence, SerializeEvent(event));
     }
 }
 #endif

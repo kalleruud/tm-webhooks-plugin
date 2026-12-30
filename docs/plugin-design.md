@@ -1,8 +1,7 @@
 # Trackmania Webhook Plugin
 
-The plugin sends sequenced webhooks when race events occur in supported local
-Trackmania modes. The detailed webhook payload model is defined in
-[`webhook-contract.md`](webhook-contract.md) and must remain synchronized with `openapi.yaml`.
+The plugin sends [webhooks](webhook-contract.md) for local Trackmania races.
+Standard Turbo Arcade and Hot Seat also report confirmed names and scores.
 
 ## Glossary
 
@@ -17,155 +16,95 @@ Trackmania modes. The detailed webhook payload model is defined in
 
 ## Supported Games and Modes
 
-Every feature must work in both Trackmania Turbo and Trackmania Next (2020).
-Trackmania Next requires the `MLHook`, `MLFeedRaceData`, and `VehicleState`
-helper plugins. The shared package declares them as optional dependencies so
-Turbo can still load, then explicitly fails during startup in TMNEXT if they
-are missing.
-
-Only local play is supported:
-
-- Trackmania Next local play and campaign
-- Trackmania Next split screen in any mode
-- Trackmania Turbo campaign, hot seat, arcade, and split screen
-- Trackmania Turbo secret modes
-
-Capture is disabled unless the plugin can positively identify a local mode. An
-unknown mode may still be captured when it is demonstrably local; unavailable
-mode metadata is omitted.
+Both games share race tracking, serialization and delivery.
+[Supported modes](../README.md#supported-play) require a verified local
+playground. Unknown mode metadata can be omitted when local play is certain.
+Next checks its [dependencies](../README.md#dependencies) at startup.
 
 ## Architecture
 
-- Use the clean-code skill during implementation and review.
-- Put deep implementations behind small service interfaces in `src/services`.
-- Keep game-specific detection in separate Turbo and Next adapters that produce
-  the same internal event model.
-- Keep `src/Main.as` as a thin orchestration layer.
-- Keep shared webhook schemas and delivery behavior identical across games.
-- Use preprocessor guards only at game-specific integration boundaries.
+`src/Main.as` coordinates the game adapters and `src/services`. Keep
+game-specific detection behind adapter interfaces and guard integration
+points with the appropriate game define.
 
-Recommended service boundaries are game detection, round tracking, event
-creation, timestamp creation, serialization, and concurrent delivery. Services must
-not expose game API details across those boundaries.
+### Participant identity
+
+Both adapters use `ParticipantRegistry` to assign local UUIDs to engine
+players. `RoundTracker` freezes player metadata and attempts at start, then
+matches engine handles even when the roster shrinks. See [participant
+lifetimes](webhook-contract.md#participant-lifetime) for the mode-specific rules.
+
+### Turbo session events
+
+The standard modes below read UI state before the tracker freezes attempts.
+Secret and unverified multi-racer variants skip session capture. A read
+exception disables the affected service until reload. Race capture continues.
+
+- **Arcade** tracks phases and credits across rounds. A changed name trigger
+  followed by a cleared insertion index confirms a score. The transient
+  `ScoreWritten` flag alone is insufficient. A lifecycle gap clears pending
+  associations. Overflow beyond 256 attempts or 16 participants suppresses
+  the score.
+- **Hot Seat** uses `Net_NbPlayer` for up to 16 human slots sharing one engine
+  player (`Net_NbPlayers`). Roster selection, restart, generation or size
+  changes reset the session. A name trigger requires stable slot and handover
+  counters. Scores use the frozen owner and finish time after `finish`.
 
 ## Configuration
 
-The Openplanet settings are:
-
-- Endpoint URL
-- Optional authentication token
-
-Capture and delivery are disabled while the endpoint URL is empty. An empty
-token sends requests without an `Authorization` header. No URL validation is
-performed; request failures use the normal delivery rules. Settings take effect
-immediately, including during a round. Enabling capture mid-round may therefore
-produce a partial round without a `start` event.
-
-Changing the URL or token does not clear the queue or cancel an event. Every
-delivery attempt uses the current URL and token, including retries of previously queued
-events. The token must be masked in settings where Openplanet permits it and
-must never be logged.
+[Endpoint and token changes](../README.md#configuration) take effect immediately,
+including on retries. Clearing the URL pauses capture and delivery without
+clearing the queue. Enabling capture mid-round can yield a partial round.
+Request failures follow the normal retry policy.
 
 ## Time
 
-`occurredAt` is created with Openplanet's built-in time APIs in both games:
-
-- `Time::Stamp` supplies Unix epoch seconds.
-- `Time::FormatStringUTC` formats UTC rather than local time.
-- `Time::Now` retains millisecond resolution between events.
-
-Do not use local-time formatting, an IANA timezone setting, or an external time
-API. Automated timestamp behavior must be verified for both game builds.
-
-`durationMs` always follows the in-game race timer, including its pause
-behavior. Delivery delay never affects event timestamps or durations.
+Both games use `Time::Stamp` and `Time::FormatStringUTC` for `occurredAt`,
+with milliseconds from `Time::Now`. [Race durations](../README.md#timing-precision)
+follow the in-game timer, including pauses. Delivery delays affect neither.
 
 ## Round Lifecycle
 
-- Emit one `start` at timer `0`, after the countdown and before player events.
-- Freeze the player roster and `round.totalPlayers` when `start` is created.
-- Emit [`first_throttle`](webhook-contract.md#first_throttle) once per player
-  after a released start. Only a new attempt re-arms it.
-- Emit checkpoint events only on actual validation transitions, suppressing
-  duplicate observations across frames.
-- Normalize `checkpointLapIndex` across modes: intermediate checkpoints are
-  `1..checkpointsPerLap`, lap events use `0` for the newly started lap, and
-  finish events use `checkpointsPerLap + 1` for the completed final lap.
-- Emit one respawn event for every detected respawn action, including repeated
-  respawns at the same destination.
-- A start-line respawn remains a respawn while the timer continues. It does not
-  create a new round or another start event.
-- On the final crossing, emit `finish`, not `lap`.
-- Emit at most one `finish` per player. Some modes only allow the winner to
-  finish, so other players may have no finish event.
-- When finish and end are observed together, enqueue every finish before end.
-- Emit exactly one `end` as the last event of a detected round.
-- A normal mode-declared conclusion is `completed`, including winner-only
-  split-screen conclusions. Leaving the map or returning to a menu is
-  `aborted`. A timer restart is `restarted`. Use `unknown` instead of guessing.
-- On game or plugin process termination, end delivery is best-effort and not
-  guaranteed.
+- At timer zero, freeze the roster and emit `start` before any player events.
+- Emit [`first_throttle`](webhook-contract.md#first_throttle) once per eligible attempt.
+- Emit [checkpoint and lap events](webhook-contract.md#checkpoint-lap-respawn-and-finish)
+  only on validation changes. Use the [checkpoint indices](webhook-contract.md#checkpoint)
+  for the current lap.
+- Count every respawn, including repeats at the same destination. Respawning
+  at the start with the timer running preserves the attempt.
+- Emit at most one `finish` per player on the final crossing. Some modes
+  allow only the winner to finish.
+- Close the round with one [`end`](webhook-contract.md#end) after all observed
+  finishes. Delivery on shutdown is best effort.
 
-When multiple events occur in one frame, order them by event priority and then
-by ascending player index. Priority is: `start`, `first_throttle`, `checkpoint`,
-`lap`, `respawn`, `finish`, `end`.
+Within a frame, process players in observation order. For each player, capture
+throttle first, then checkpoint, lap or finish, then respawns.
 
 ## Delivery
 
-Use one process-wide memory-only queue shared across games, with at most four
-HTTP requests in flight. There is no queue size or retry limit. Remove events
-only after a successful `2xx` response. Plugin unload or game exit discards
-pending events. Changing rounds or settings does not clear the queue.
-
-Each event has its own request, attempt count, and next-attempt deadline.
-Poll active requests every 50 ms and cancel requests after 10 seconds. Retry
-all unsuccessful deliveries, including network errors and every non-`2xx`
-response. Honor `Retry-After` as integer seconds or an HTTP date, without a
-local cap; otherwise use five seconds per failed attempt, capped at 60 seconds.
-Retry delays do not pause the queue, and a stalled request occupies only one
-of the four request slots. Log failures with event ID, attempt count, status,
-and a bounded response excerpt.
-
-Send JSON with `POST`, `Content-Type: application/json; charset=utf-8`,
-`event-type`, `event-id`, and `event-sequence` headers matching the payload.
-Include `Authorization: Bearer <token>` only when the token is nonempty.
-Receivers must accept out-of-order events, reconstruct capture order using
-`round.roundId` (race events) or `sessionId` (name/score events) and `sequence`,
-and deduplicate using `eventId`.
-
-Retries reuse the immutable serialized event, including its ID, sequence,
-schema version, timestamp, and duration. They use only the current endpoint and
-token from settings.
+One in-memory queue implements the [transport and retry rules](webhook-contract.md#transport).
+Each event retains its serialized payload, request, retry count and deadline.
+Poll every 50 ms, cancel requests after 10 seconds and keep other slots
+available during backoff. Log the event ID, attempt count, status and a
+bounded response excerpt. Never log the token.
 
 ## Contract
 
-`docs/webhook-contract.md` is the human-readable webhook model. `openapi.yaml` is the
-machine-readable source for generated endpoint types. They must be updated in
-the same change whenever payloads, authentication, response codes, or headers
-change.
+Update [OpenAPI](../openapi.yaml) and the [webhook contract](webhook-contract.md)
+together for changes to payloads, headers, authentication or responses.
+The unpublished 1.1.0 includes a breaking round rename as an exception to
+the usual schema versioning rules. Plugin versions are independent.
 
-The current unpublished schema version is `1.1.0` and follows SemVer:
-
-- MAJOR: removed or renamed fields, changed meanings or types, or removed event
-  variants
-- MINOR: new optional fields or event variants
-- PATCH: documentation or OpenAPI corrections that do not change accepted JSON
-
-Schema version and plugin version are independent.
+- Major versions cover breaking changes.
+- Minor versions add optional fields or event variants.
+- Patches correct documentation or schemas without changing accepted JSON.
 
 ## Build and Release
 
-- The repository has one root `info.toml` for both supported games.
-- `scripts/build-op.sh` and `scripts/build-op.ps1` build one shared artifact.
-- The artifact name is `tm-webhooks.op`.
-- One repository version source is reported as `source.pluginVersion`.
-- `.github/workflows/publish.yml` uses the build scripts and publishes the
-  shared plugin artifact on merge into `main`.
-
-Package the root `info.toml` and `src` contents, not the repository directory
-itself.
-Unsigned development builds require Openplanet Developer signature mode;
-distributed builds require the normal Openplanet review/signing process.
+- [Both build scripts](../README.md#build) package the root `info.toml` and
+  `src` as `tm-webhooks.op` for both games.
+- The manifest version supplies `source.pluginVersion`.
+- `.github/workflows/publish.yml` publishes the artifact on merge into `main`.
 
 ## Automated Verification
 
@@ -175,41 +114,3 @@ CI must:
 - Verify representative JSON fixtures against every event schema.
 - Build the shared plugin artifact.
 - Run shared service tests against both game adapters where practical.
-
-## Arcade name correlation
-
-`TurboArcadeCapture` reads verified Turbo UI scalars before `RoundTracker`
-freezes player snapshots. It retains captured attempt IDs across round end and
-assigns session/turn context using observed mode phases and credit changes.
-A changed explicit name-submission trigger followed by insertion-index clearing
-confirms a committed name. The transient `ScoreWritten` flag is insufficient;
-stale initial triggers are ignored. Unavailable lifecycle data invalidates the
-pending association. Partial turns are marked incomplete and attempt retention
-is bounded at 256 references; overflow suppresses the score.
-
-## Hot Seat correlation
-
-`TurboHotSeatCapture` assigns participant UUIDs to configured human slots.
-Roster generation/count and selection/restart phases distinguish new sessions
-from controller handovers. A changed name trigger is accepted only with stable
-slot/handover counters. Completion uses the existing authoritative player
-observation and frozen attempt ownership, so switching slots or renaming cannot
-reassign a previous result. The existing finish precedes the score. Name and
-score events share session sequencing independently of race sequences.
-
-Both services activate automatically with an endpoint in their verified standard
-Turbo modes. Secret and unverified multiple-racer variants are excluded. The
-shared serializer separates session envelopes from race envelopes. Next retains
-race capture with attempt IDs. A runtime name-access exception disables that
-service until plugin reload while race capture continues.
-
-## Participant identity
-
-Adapters assign UUIDs by observed engine object identity, retaining only racers
-still in the playground and resetting on map/mode changes or exit. The shared
-round tracker owns separate `AttemptSnapshot` records, not identity fields in
-`PlayerSnapshot`. Each start has parallel metadata and attempt arrays joined by
-player index; later player events carry the frozen attempt reference. Verified
-Turbo services override the engine participant with a human Hot Seat slot or
-arcade turn participant. Unverified shared-racer Turbo modes use a fresh
-participant per attempt. These IDs do not claim global human identity.

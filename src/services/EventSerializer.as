@@ -116,16 +116,18 @@ string SerializeEvent(CapturedEvent@ event)
     if (event.eventType == "player_name") {
         json["sessionId"] = event.sessionId;
         json["participantId"] = event.participantId;
-        json["name"] = event.player.name;
+        json["name"] = event.confirmedName;
     } else if (event.eventType == "score") {
         json["sessionId"] = event.sessionId;
         json["mapUid"] = event.mapUid;
         json["mode"] = event.scoreMode;
+        if (event.confirmedName.Length > 0) {
+            Json::Value@ player = Json::Object();
+            player["name"] = event.confirmedName;
+            json["player"] = player;
+        }
         if (event.scoreMode == "arcade") {
             json["turnId"] = event.turnId;
-            Json::Value@ player = Json::Object();
-            player["name"] = event.player.name;
-            json["player"] = player;
             Json::Value@ attempts = Json::Array();
             for (uint i = 0; i < event.attemptIds.Length; i++) attempts.Add(event.attemptIds[i]);
             json["attemptIds"] = attempts;
@@ -136,11 +138,6 @@ string SerializeEvent(CapturedEvent@ event)
         } else if (event.scoreMode == "hot-seat") {
             json["participantId"] = event.participantId;
             json["attemptId"] = event.attemptId;
-            if (event.player.name.Length > 0) {
-                Json::Value@ player = Json::Object();
-                player["name"] = event.player.name;
-                json["player"] = player;
-            }
             Json::Value@ result = Json::Object();
             result["status"] = "finished";
             result["timeMs"] = event.timeMs;

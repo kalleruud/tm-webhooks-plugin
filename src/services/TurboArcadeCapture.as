@@ -13,7 +13,6 @@ class TurboArcadeCapture
     int previousTrigger;
     int scopePlayers = -1;
     bool baseline;
-    bool valid;
     bool disabled;
     bool complete;
     bool overflow;
@@ -57,7 +56,6 @@ class TurboArcadeCapture
         @scopeScript = null;
         @scopeUI = null;
         baseline = false;
-        valid = false;
         previousPhase = -2;
         previousCredits = -1;
         scopePlayers = -1;
@@ -72,12 +70,11 @@ class TurboArcadeCapture
 
     void BeforeRound(GameObservation@ observation)
     {
-        valid = false;
         if (disabled) return;
         auto app = cast<CGameManiaPlanet>(GetApp());
         if (observation is null || !observation.local || observation.mode is null || observation.mode.name != "arcade" ||
             !CaptureEnabled() || app is null || app.CurrentPlayground is null || app.Challenge is null ||
-            app.PlaygroundScript is null || app.PlaygroundScript.UIManager is null ||
+            app.PlaygroundScript is null ||
             app.Challenge.IdName.Length == 0 || app.CurrentPlayground.GameTerminals.Length != 1 || app.PlaygroundScript.ServerModeName != "TMC_LocalArcade") {
             Reset();
             return;
@@ -87,7 +84,7 @@ class TurboArcadeCapture
             Reset();
             return;
         }
-        auto ui = app.PlaygroundScript.UIManager.LocalPlayerConfig;
+        auto ui = TurboLocalUI(app.PlaygroundScript);
         if (ui is null) {
             ClearTurn();
             baseline = false;
@@ -128,7 +125,6 @@ class TurboArcadeCapture
             previousCredits = -1;
         }
         scopePlayers = players;
-        valid = true;
         bool replaced = baseline && ((previousPhase == -1 && phase >= 0) ||
             (credits > previousCredits && credits == 2 && phase <= 1));
         if (replaced) BeginTurn(previousPhase == -1 && phase == 0 && credits == 2);
@@ -152,62 +148,53 @@ class TurboArcadeCapture
         // WriteName clears the insertion index; a timeout never advances trigger.
         if (submittedName.Length > 0 && index == -1 && (phase == 3 || phase == -1) && !overflow) EmitScore();
         if (phase == -1 && submittedName.Length == 0) ClearTurn();
-        if (turnId.Length > 0) {
-            for (uint i = 0; i < observation.players.Length; i++) {
-                string source = observation.attempts[i].participantId;
-                int participant = -1;
-                for (uint p = 0; p < participantSources.Length; p++) {
-                    if (participantSources[p] == source) { participant = int(p); break; }
-                }
-                if (participant < 0) {
-                    if (participantIds.Length >= 16) { complete = false; overflow = true; continue; }
-                    participant = int(participantIds.Length);
-                    participantSources.InsertLast(source);
-                    participantIds.InsertLast(CreateUuidV4());
-                }
-                observation.attempts[i].sessionId = sessionId;
-                observation.attempts[i].turnId = turnId;
-                observation.attempts[i].participantId = participantIds[participant];
+        if (turnId.Length == 0) return;
+        for (uint i = 0; i < observation.playerStates.Length; i++) {
+            auto attempt = observation.playerStates[i].attempt;
+            int participant = participantSources.Find(attempt.participantId);
+            if (participant < 0) {
+                if (participantIds.Length >= 16) { complete = false; overflow = true; continue; }
+                participant = int(participantIds.Length);
+                participantSources.InsertLast(attempt.participantId);
+                participantIds.InsertLast(CreateUuidV4());
             }
+            attempt.sessionId = sessionId;
+            attempt.turnId = turnId;
+            attempt.participantId = participantIds[participant];
         }
     }
 
     void AfterRound(RoundTracker@ round)
     {
-        if (!valid || turnId.Length == 0 || !round.running || round.roundId == lastRoundId) return;
+        if (turnId.Length == 0 || !round.running || round.roundId == lastRoundId) return;
         lastRoundId = round.roundId;
-        for (uint i = 0; i < round.roster.Length; i++) {
-            auto player = round.attempts[i];
-            if (player.sessionId != sessionId || player.turnId != turnId) { complete = false; continue; }
+        for (uint i = 0; i < round.attempts.Length; i++) {
+            auto attempt = round.attempts[i];
+            if (attempt.sessionId != sessionId || attempt.turnId != turnId) { complete = false; continue; }
             if (attempts.Length >= 256) {
                 if (!overflow) warn("[arcade] Turn exceeded 256 captured attempts; score suppressed.");
                 overflow = true;
                 continue;
             }
-            attempts.InsertLast(player.attemptId);
-            if (capturedParticipantIds.Find(player.participantId) < 0) {
-                capturedParticipantIds.InsertLast(player.participantId);
+            attempts.InsertLast(attempt.attemptId);
+            if (capturedParticipantIds.Find(attempt.participantId) < 0) {
+                capturedParticipantIds.InsertLast(attempt.participantId);
             }
         }
     }
 
     void EmitScore()
     {
-        CapturedEvent@ event = CapturedEvent();
-        event.eventType = "score";
+        CapturedEvent@ event = CapturedEvent("score", sequence++);
         event.scoreMode = "arcade";
-        event.eventId = CreateUuidV4();
-        event.occurredAt = OccurredAtUtc();
-        event.sequence = sequence++;
         event.sessionId = sessionId;
         event.turnId = turnId;
         event.mapUid = mapUid;
         event.attemptIds = attempts;
         event.participantIds = capturedParticipantIds;
         event.captureComplete = complete;
-        @event.player = PlayerSnapshot();
-        event.player.name = submittedName;
-        delivery.Enqueue(event.eventId, event.eventType, event.sequence, SerializeEvent(event));
+        event.confirmedName = submittedName;
+        delivery.Enqueue(event);
         ClearTurn();
     }
 }

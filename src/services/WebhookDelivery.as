@@ -3,9 +3,9 @@ class WebhookDelivery
     array<PendingWebhook@> queue;
     bool stopping;
 
-    void Enqueue(const string &in eventId, const string &in eventType, uint eventSequence, const string &in payload)
+    void Enqueue(CapturedEvent@ event)
     {
-        queue.InsertLast(PendingWebhook(eventId, eventType, eventSequence, payload));
+        queue.InsertLast(PendingWebhook(event));
     }
 
     void Run()

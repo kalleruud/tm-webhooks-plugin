@@ -11,24 +11,7 @@ class NextGameAdapter : GameAdapter
     uint replacementSpawnIndex;
     array<LaunchThrottle@> throttles;
 
-    array<CSmPlayer@> identityPlayers;
-    array<string> participantIds;
-    string participantScope;
-
-    string ParticipantId(CSmPlayer@ player, const string &in scope)
-    {
-        if (participantScope != scope) {
-            identityPlayers.Resize(0);
-            participantIds.Resize(0);
-            participantScope = scope;
-        }
-        for (uint i = 0; i < identityPlayers.Length; i++) {
-            if (identityPlayers[i] is player) return participantIds[i];
-        }
-        identityPlayers.InsertLast(player);
-        participantIds.InsertLast(CreateUuidV4());
-        return participantIds[participantIds.Length - 1];
-    }
+    ParticipantRegistry participants;
 
     GameObservation@ Observe()
     {
@@ -36,15 +19,13 @@ class NextGameAdapter : GameAdapter
         GameObservation@ observation = GameObservation();
         CTrackMania@ app = cast<CTrackMania>(GetApp());
         if (app is null || app.CurrentPlayground is null || app.RootMap is null) {
-            identityPlayers.Resize(0);
-            participantIds.Resize(0);
+            participants.Clear();
             EndInterruptedRound(observation);
             return observation;
         }
         if (lastMap != app.RootMap.IdName) {
             bool mapChangedDuringRound = lastMap.Length > 0 && roundActive;
-            identityPlayers.Resize(0);
-            participantIds.Resize(0);
+            participants.Clear();
             lastMap = app.RootMap.IdName;
             throttles.Resize(0);
             ResetRound();
@@ -61,8 +42,7 @@ class NextGameAdapter : GameAdapter
             return observation;
         }
         if (!app.Network.PlaygroundClientScriptAPI.IsServerOrSolo) {
-            identityPlayers.Resize(0);
-            participantIds.Resize(0);
+            participants.Clear();
             throttles.Resize(0);
             EndInterruptedRound(observation);
             return observation;
@@ -70,14 +50,7 @@ class NextGameAdapter : GameAdapter
         observation.local = true;
         @observation.map = ReadNextMap(app);
         auto playground = app.CurrentPlayground;
-        // Retain only engine racers still present; replacement objects get new IDs.
-        for (int i = int(identityPlayers.Length) - 1; i >= 0; i--) {
-            bool present;
-            for (uint p = 0; p < playground.Players.Length; p++) {
-                if (identityPlayers[i] is cast<CSmPlayer>(playground.Players[p])) { present = true; break; }
-            }
-            if (!present) { identityPlayers.RemoveAt(i); participantIds.RemoveAt(i); }
-        }
+        participants.RetainPresent(playground);
         bool playerDriving;
         for (uint i = 0; i < playground.GameTerminals.Length; i++) {
             auto terminal = playground.GameTerminals[i];
@@ -116,20 +89,15 @@ class NextGameAdapter : GameAdapter
                 replacementSpawnPending = false;
             }
             if (!roundActive || feedPlayer.SpawnIndex != activeSpawnIndex) continue;
-            PlayerSnapshot@ player = PlayerSnapshot();
-            player.playerIndex = observation.players.Length;
+            auto racer = playground.Players[i];
+            string scope = NextServerModeName(app) + ":" + playground.GameTerminals.Length;
+            auto state = observation.AddPlayer(racer, participants.ParticipantId(racer, scope));
+            auto player = state.player;
             player.name = smPlayer.User.Name;
             player.login = feedPlayer.Login;
             if (feedPlayer.Login.Length > 0) player.localId = "" + feedPlayer.LoginMwId.Value;
             player.accountId = feedPlayer.WebServicesUserId;
-            observation.players.InsertLast(player);
-            AttemptSnapshot@ attempt = AttemptSnapshot();
-            attempt.playerIndex = player.playerIndex;
-            attempt.participantId = ParticipantId(smPlayer, NextServerModeName(app) + ":" + playground.GameTerminals.Length);
-            observation.attempts.InsertLast(attempt);
-            PlayerObservation@ state = PlayerObservation();
-            state.racerId = attempt.participantId;
-            @state.player = player;
+
             state.durationMs = uint(raceTime);
             if (readyToStart && throttle !is null) state.firstThrottleMs = throttle.TakeFirstPressMs();
             state.checkpointDurationMs = Math::Max(0, feedPlayer.LastCpTime);
@@ -146,18 +114,15 @@ class NextGameAdapter : GameAdapter
             state.theoreticalDurationMs = feedPlayer.LastTheoreticalCpTime;
             state.lostMs = feedPlayer.TimeLostToRespawns;
             roundCompleted = roundCompleted || state.finished;
-            observation.playerStates.InsertLast(state);
         }
         if (!replacementCandidateObserved && !observation.playerStates.IsEmpty()) {
             replacementSpawnPending = false;
         }
-        bool splitScreen = playground.GameTerminals.Length > 1 || observation.players.Length > 1;
+        bool splitScreen = playground.GameTerminals.Length > 1 || observation.playerStates.Length > 1;
         @observation.mode = ReadNextMode(app, splitScreen);
-        observation.active = !observation.playerStates.IsEmpty();
+        observation.active = !observation.playerStates.IsEmpty() ||
+            (roundActive && !roundCompleted && !replacementSpawnReady);
         if (observation.active) {
-            observation.roundKey = app.RootMap.IdName + ":" + activeSpawnIndex;
-        } else if (roundActive && !roundCompleted && !replacementSpawnReady) {
-            observation.active = true;
             observation.roundKey = app.RootMap.IdName + ":" + activeSpawnIndex;
         } else {
             observation.endReason = roundCompleted

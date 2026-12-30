@@ -8,42 +8,46 @@
 
 ---
 
-The plugin sends race webhooks for `start`, `first_throttle`, `checkpoint`,
-`lap`, `respawn`, `finish`, and `end`, with attempt IDs, per-round sequencing,
-UTC timestamps, in-game durations, and source metadata. Standard
-Turbo arcade capture adds confirmed-name `score` events. Standard Turbo
-Hot Seat capture adds `player_name` and completed-attempt `score` events with
-participant IDs and shared session sequencing. These session events omit
-`round` and `durationMs`. See [the webhook contract](docs/webhook-contract.md)
-or [the OpenAPI description](openapi.yaml) for the complete payload model.
+See the [webhook contract](docs/webhook-contract.md) for field tables and JSON
+examples, or use [OpenAPI](openapi.yaml) to generate receiver types.
 
 ## Supported play
 
 - Trackmania Next local play, campaign, and split screen
 - Trackmania Turbo campaign, hot seat, arcade, split screen, and secret modes
 
-Capture is conservative: it stays disabled unless a local playground can be
-identified. Pending events share one memory-only queue across rounds. Failed deliveries retry
-until a `2xx` response, independently of other events. Delivery may arrive out of
-order. Deduplicate by `eventId` and sort by `sequence` within each
-`round.roundId` for race events or `sessionId` for name and score events. Pending events are lost on plugin unload or game exit.
+Capture requires a verified local playground. All modes emit race events
+(`start`, `first_throttle`, `checkpoint`, `lap`, `respawn`, `finish`, `end`).
+Two standard Turbo modes also emit session events.
+
+- **Arcade** sends a [score](docs/webhook-contract.md#score-standard-turbo-arcade)
+  when the player confirms a leaderboard name and the game saves it.
+- **Hot Seat** sends [name changes](docs/webhook-contract.md#player_name-standard-turbo-hot-seat)
+  and a [score](docs/webhook-contract.md#score-standard-turbo-hot-seat) for each completed attempt.
+
+## Receiving events
+
+One [round](docs/webhook-contract.md#round) is a timed race. Four split-screen
+players share one round and have four [attempts](docs/webhook-contract.md#attempt).
+Three solo runs in one Arcade turn have three rounds and three attempts.
+Join `start.players` to `start.attempts` by `playerIndex`. Use `participantId`
+to follow a [local participant](docs/webhook-contract.md#participant-lifetime) across attempts.
+
+Events can arrive out of order or more than once. Deduplicate by `eventId` and
+sort by `sequence` within each `round.roundId` (race) or `sessionId` (name and
+score). Delivery retries until a `2xx` response. Unloading the plugin or exiting
+the game discards pending events.
 
 ## Timing precision
 
-`durationMs` uses the in-game race clock, not wall-clock or webhook delivery
-time. Its precision depends on how the game exposes each event:
+Race events use the in-game clock for `durationMs`.
 
-- `first_throttle` and `respawn` use the first frame that shows the change.
-  Missing readings can delay detection. Holding throttle through the start
-  suppresses `first_throttle` for that player for the entire attempt.
-- `checkpoint`, `lap`, and `finish` are not stamped with the frame in which the
-  plugin notices them. The game records their authoritative race-clock times;
-  the plugin reads those stored values (`CurCheckpointRaceTime`/`CurRace.Time`
-  in Turbo and MLFeed checkpoint/finish times in Trackmania Next). A later
-  observation can delay webhook creation and delivery, but it does not change
-  these events' `durationMs`.
-- `start` is defined at race-clock `0`. `end` uses the race clock when the end
-  condition is observed.
+- `start` uses zero. `end` uses the last observed race time.
+- `first_throttle` and `respawn` use the first frame showing the change. Missing
+  readings can delay detection. Holding throttle through the start suppresses
+  `first_throttle` for that attempt.
+- `checkpoint`, `lap`, and `finish` use stored game times, even when detected
+  later. Turbo reads `CurCheckpointRaceTime` and `CurRace.Time`. Next uses MLFeed.
 
 ## Configuration
 
@@ -55,21 +59,13 @@ Open **Openplanet > Settings > TM Webhooks > Webhook** and set:
 Capture and delivery are disabled while the URL is empty. Requests use
 `Content-Type: application/json; charset=utf-8` plus `event-type`,
 `event-id`, and `event-sequence` headers matching the corresponding payload
-fields. When
-the token is empty, the request is sent without authentication. The token is
-masked and never logged.
+fields. An empty token omits the authorization header. The plugin masks the
+token and never logs it.
 
 ## Dependencies
 
-The plugin now ships as one package with one root `info.toml`.
-
-For Trackmania Next, `MLHook`, `MLFeedRaceData`, and `VehicleState` must be
-installed. They are declared as optional plugin dependencies so the same
-package can still load in Trackmania Turbo, but the plugin intentionally probes
-them during startup in Trackmania Next and fails during load if any of them are
-missing.
-
-Trackmania Turbo does not require those helper plugins.
+Trackmania Next requires `MLHook`, `MLFeedRaceData`, and `VehicleState` at
+startup. The shared package marks them optional so Turbo can load without them.
 
 ## Build
 
@@ -90,25 +86,3 @@ The output file is `dist/tm-webhooks.op`. The archive contains the root
 
 Unsigned builds require Openplanet Developer signature mode. Public
 distribution requires the normal Openplanet review and signing process.
-
-## Rounds, attempts and participants
-
-A [round](docs/webhook-contract.md#round) is one timed race. An attempt is
-one participant's run in that race. Four split-screen players share one
-`round.roundId` and have four distinct attempt IDs. Three solo runs in one
-Arcade turn have three round IDs, three attempt IDs and one `turnId`.
-`source.game` identifies the Trackmania title (`turbo` or `next`).
-
-Player objects contain display/account metadata. Separate attempt references
-link race events to local participant UUIDs, with optional session and turn IDs.
-Participant IDs are local to the observed lifecycle, not permanent human IDs.
-
-Standard Turbo arcade emits `score` after explicit name confirmation and commit.
-Standard Turbo Hot Seat emits `player_name` on confirmed names/renames and
-`score` for captured completed attempts. Unsupported modes retain race capture.
-
-See the [Attempt object](docs/webhook-contract.md#attempt),
-[arcade score](docs/webhook-contract.md#score-standard-turbo-arcade),
-[Hot Seat name](docs/webhook-contract.md#player_name-standard-turbo-hot-seat) and
-[Hot Seat score](docs/webhook-contract.md#score-standard-turbo-hot-seat) sections
-for field tables, complete JSON examples, identity lifetimes and delivery rules.
