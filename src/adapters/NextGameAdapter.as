@@ -63,7 +63,8 @@ class NextGameAdapter : GameAdapter
             int raceTime = feedPlayer.CurrentRaceTime;
             bool readyToStart = feedPlayer.SpawnStatus == MLFeed::SpawnStatus::Spawned && raceTime >= 0;
             auto script = cast<CSmScriptPlayer>(smPlayer.ScriptAPI);
-            PlayerObservation@ state = ReadNextVehicle(smPlayer, script, feedPlayer.StartTime);
+            auto state = ReadNextVehicle(smPlayer, script, feedPlayer.StartTime,
+                                         readyToStart && !feedPlayer.IsFinished, race.CPsToFinish);
             LaunchThrottle@ throttle;
             if (raceTime < 0 || readyToStart) {
                 @throttle = ThrottleFor(throttles, smPlayer, smPlayer.User.Id.Value);
@@ -168,14 +169,19 @@ bool HasDuplicateName(CGamePlayground@ playground, CSmPlayer@ player)
     return false;
 }
 
-PlayerObservation@ ReadNextVehicle(CSmPlayer@ driver, CSmScriptPlayer@ script, uint startTime)
+PlayerObservation@ ReadNextVehicle(CSmPlayer@ driver, CSmScriptPlayer@ script, uint startTime, bool racing = false, uint finishTarget = 0)
 {
     PlayerObservation@ state = PlayerObservation();
     @state.attempt = DriverAttempt(driver, driver.User.Id.Value, startTime);
     // The script may already describe a replacement attempt while MLFeed still
     // reports the previous one. Never sample the viewed car as a fallback.
-    if (script is null || script.StartTime <= 0 || uint(script.StartTime) != startTime ||
-        script.SpawnStatus != CSmScriptPlayer::ESpawnStatus::Spawned) return state;
+    if (script is null || script.StartTime <= 0 || uint(script.StartTime) != startTime) return state;
+    // The native waypoint count can reach the finish before MLFeed reports it.
+    if (racing && finishTarget > 0) {
+        try { state.nativeFinish = script.RaceWaypointTimes.Length >= finishTarget; }
+        catch { racing = false; }
+    }
+    if (script.SpawnStatus != CSmScriptPlayer::ESpawnStatus::Spawned) return state;
 
     // A request can precede a respawn or be rejected. Read the race counter
     // from the same spawned player as the destination.
@@ -183,7 +189,9 @@ PlayerObservation@ ReadNextVehicle(CSmPlayer@ driver, CSmScriptPlayer@ script, u
         state.durationMs = uint(script.CurrentRaceTime);
         state.respawnCount = script.CurrentRaceRespawns;
     }
-    if (script.IsEntityStateAvailable) @state.vehicle = CaptureVehicle(script.DisplaySpeed, script.Position);
+    if (script.IsEntityStateAvailable) {
+        CaptureVehicle(state, script, racing && !state.nativeFinish && script.CurrentRaceTime >= 0);
+    }
     return state;
 }
 

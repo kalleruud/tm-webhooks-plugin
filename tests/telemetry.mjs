@@ -8,10 +8,14 @@ const read = path => readFileSync(new URL(path, import.meta.url), 'utf8')
 
 // Compile the production observation and tracking code. Stop at the unrelated
 // HTTP, factory and map bindings, which the SDK runner doesn't provide.
-function source(path, boundary) {
+function source(path, boundary, game) {
   const code = read('../src/' + path + '.as')
   if (boundary && !code.includes(boundary)) throw Error('Missing ' + boundary)
   return (boundary ? code.slice(0, code.indexOf(boundary)) : code)
+    .replace(
+      /^#if TMNEXT\n(.*)\n#elif TURBO\n(.*)\n#endif$/gm,
+      game === 'Next' ? '$1' : '$2'
+    )
     .replace(/^#if .*$/gm, '')
     .replace(/^#endif$/gm, '')
     .replaceAll('.Length', '.length()')
@@ -30,8 +34,9 @@ try {
       [
         source('services/Models', 'class PendingWebhook'),
         source('services/LaunchThrottle'),
+        source('services/DrivingStatistics'),
         source('services/RoundTracker'),
-        source('adapters/GameAdapter', 'GameAdapter@ CreateGameAdapter'),
+        source('adapters/GameAdapter', 'GameAdapter@ CreateGameAdapter', game),
         game === 'Turbo' ? source('services/TurboHotSeatCapture') : '',
         source(
           'adapters/' + game + 'GameAdapter',

@@ -54,6 +54,28 @@ async function readFixture(name) {
 
 const mapLevels = ['white', 'green', 'blue', 'red', 'black', 'custom']
 
+const statistics = {
+  topSpeedKmh: 'integer',
+  longestJumpMeters: 'number',
+  longestAirTimeMs: 'integer',
+  longestSkidMeters: 'number',
+  longestSkidTimeMs: 'integer',
+  airTimeMs: 'integer',
+  skiddingTimeMs: 'integer',
+}
+
+function assertStatistics(event) {
+  if (!('statistics' in event)) return
+  assert.equal(event.type, 'finish')
+  const fields = Object.entries(event.statistics)
+  assert.ok(fields.length > 0)
+  for (const [key, value] of fields) {
+    assert.ok(Object.hasOwn(statistics, key))
+    assert.ok(Number.isFinite(value) && value >= 0)
+    if (statistics[key] === 'integer') assert.ok(Number.isInteger(value))
+  }
+}
+
 // Mirrors NormalizeMapType in src/adapters/GameAdapter.as.
 const mapTypePrefix = 'TrackMania\\'
 function normalizeMapType(value) {
@@ -299,6 +321,9 @@ assert.equal(name.player.name, '7777')
 assert.equal(name.player.name, turboEvents[0].entries[0].player.name)
 assert.deepEqual(score.player, name.player)
 const finish = turboEvents.at(-2)
+assert.equal(finish.statistics.topSpeedKmh, 432)
+assert.equal(finish.statistics.longestAirTimeMs, 3952)
+assert.equal(finish.statistics.longestJumpMeters.toFixed(1), '380.2')
 assert.deepEqual(score.attemptIds, [finish.attemptId])
 assert.equal(score.player.playerId, finish.player.playerId)
 assert.equal(score.durationMs, finish.durationMs)
@@ -337,6 +362,23 @@ for (const events of [turboEvents, nextEvents]) {
 // Keep the required event-type header, discriminator and fixtures in sync.
 const apiUrl = new URL('../openapi.yaml', import.meta.url)
 const openapi = await readFile(apiUrl, 'utf8')
+// The finish-only constraint must cover session events too.
+const baseEvent = openapi.match(/^    BaseEvent:\n((?: {6}.*\n)+)/m)
+assert.match(
+  openapi,
+  /statistics:\n +\$ref: '#\/components\/schemas\/DrivingStatistics'/
+)
+assert.match(
+  baseEvent[1],
+  /      dependentSchemas:\n        statistics:\n          properties:\n            type:\n              const: finish/
+)
+for (const [field, type] of Object.entries(statistics)) {
+  assert.ok(
+    openapi.includes(
+      `        ${field}:\n          type: ${type}\n          minimum: 0`
+    )
+  )
+}
 const header = openapi.match(/- name: event-type\n((?: {10}.*\n|\s*\n)+)/)
 assert.ok(header, 'openapi.yaml must declare the event-type header')
 assert.match(header[1], /^ {10}in: header$/m, 'event-type must be a header')
@@ -355,6 +397,7 @@ const discriminatorTypes = [...mapping[1].matchAll(/^ {10}(\w+):/gm)].map(
 )
 assert.deepEqual([...headerTypes].sort(), [...discriminatorTypes].sort())
 for (const event of [...turboEvents, ...nextEvents, arcade, name, score]) {
+  assertStatistics(event)
   assert.match(event.eventId, uuid)
   assert.match(event.sessionId, uuid)
   assert.equal(event.source.pluginName, 'TM Webhooks')

@@ -6,7 +6,8 @@ See [OpenAPI](../openapi.yaml) for the schema shared by both games.
 
 Every event includes the [common fields](#common-fields). The table lists
 the additional fields. A verified Turbo Arcade turn also has a top-level
-`turnId` on every race event and its score.
+`turnId` on every race event and its score. Only `finish` can include
+[driving statistics](#driving-statistics).
 
 | Event                                                                          | Scope         | Additional fields                                                                 |
 | ------------------------------------------------------------------------------ | ------------- | --------------------------------------------------------------------------------- |
@@ -411,16 +412,48 @@ a replacement spawn later, the sample still comes from the press.
 | `respawn`    | A respawn action is detected for a player                | Indices identify the destination and are both `0` at start   |
 | `finish`     | A player finishes the round                              | Once per finisher, with the final `durationMs`               |
 
-| Additional field | Type                | Description                    | Rules                                        |
-| ---------------- | ------------------- | ------------------------------ | -------------------------------------------- |
-| `vehicle`        | [Vehicle](#vehicle) | Spawned car at observation     | Optional                                     |
-| `player`         | [Player](#player)   | Player reference               | Only `playerId`, matching the starting entry |
-| `attemptId`      | UUID string         | Run by this player             | Required, matches the same starting entry    |
-| `checkpoint`     | Checkpoint          | Checkpoint state for the event | Required                                     |
+| Additional field | Type                                      | Description                    | Rules                                        |
+| ---------------- | ----------------------------------------- | ------------------------------ | -------------------------------------------- |
+| `vehicle`        | [Vehicle](#vehicle)                       | Spawned car at observation     | Optional                                     |
+| `player`         | [Player](#player)                         | Player reference               | Only `playerId`, matching the starting entry |
+| `attemptId`      | UUID string                               | Run by this player             | Required, matches the same starting entry    |
+| `checkpoint`     | Checkpoint                                | Checkpoint state for the event | Required                                     |
+| `statistics`     | [Driving statistics](#driving-statistics) | Measurements for this attempt  | Optional on `finish` only                    |
 
 The first `NbRespawns` (Turbo) or `CurrentRaceRespawns` (Next) sets the
 baseline. Requests alone do not count. Only the last `respawn` in a jump
 can include `vehicle.position`, the observed destination after the reset.
+
+#### Driving statistics
+
+Both games sample each spawned player while racing until the first finish
+signal. In Next, reaching the final waypoint stops sampling even if MLFeed
+reports the finish later. Respawns preserve peaks and accumulated time.
+A new attempt starts fresh. Each field is optional. Zero means a measured
+zero. Without any valid readings, the plugin omits `statistics`.
+
+| Field               | Type                 | Measurement                                                  |
+| ------------------- | -------------------- | ------------------------------------------------------------ |
+| `topSpeedKmh`       | non-negative integer | Highest sampled `DisplaySpeed` in km/h                       |
+| `longestJumpMeters` | non-negative number  | Highest sampled `FlyingDistance` in meters                   |
+| `longestAirTimeMs`  | non-negative integer | Highest sampled `FlyingDuration` in milliseconds             |
+| `longestSkidMeters` | non-negative number  | Highest sampled `SkiddingDistance` in meters                 |
+| `longestSkidTimeMs` | non-negative integer | Highest sampled `SkiddingDuration` in milliseconds           |
+| `airTimeMs`         | non-negative integer | Sum of observed `FlyingDuration` increases in milliseconds   |
+| `skiddingTimeMs`    | non-negative integer | Sum of observed `SkiddingDuration` increases in milliseconds |
+
+`vehicle.speedKmh` is the speed observed at finish. `statistics.topSpeedKmh`
+is the peak before the finish signal. A missing position can prevent a
+vehicle snapshot without affecting the measured speed.
+
+Peaks are independent. Distance and duration can peak on different samples.
+Turbo can report flying distance while its flying duration is still zero.
+
+Time totals sum nonnegative changes between consecutive readings of the
+same counter. Each pair requires a known, unchanged respawn count. The first
+reading, a decrease or a gap sets a new baseline. The plugin omits totals
+without a comparable pair. Late capture, unavailable readings and resets
+between samples can leave out time or peaks.
 
 #### Example
 

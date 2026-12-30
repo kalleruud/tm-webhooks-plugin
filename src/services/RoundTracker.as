@@ -2,6 +2,11 @@ class TrackedPlayer
 {
     const DriverAttempt@ attempt;
     RoundEntry entry;
+    DrivingStatistics statistics;
+    uint lastDrivingUpdate;
+    // Duration deltas compare adjacent readings. Event delivery keeps the high count.
+    uint lastDrivingRespawns = NO_RESPAWN_COUNT;
+    bool finishObserved;
     bool throttled;
     bool finishEmitted;
     bool finishedWhilePaused;
@@ -28,6 +33,7 @@ class RoundTracker
     string roundKey;
     LocalSession@ game;
     EventSession@ session;
+    uint updateIndex;
     uint lastDurationMs;
     array<TrackedPlayer@> tracked;
     MapSnapshot@ roundMap;
@@ -36,6 +42,8 @@ class RoundTracker
 
     void Update(GameObservation@ observation)
     {
+        // Include paused and empty updates so time never bridges an observation gap.
+        updateIndex++;
         if (observation is null || observation.session is null) {
             if (observation is null || !observation.active) Stop("aborted");
             return;
@@ -77,6 +85,7 @@ class RoundTracker
             lastDurationMs = Math::Max(lastDurationMs, state.durationMs);
             previous.checkpointIndex = Math::Max(previous.checkpointIndex, state.checkpointIndex);
             previous.AdvanceRespawns(state.respawnCount);
+            if (state.nativeFinish) previous.finishObserved = true;
             if (state.finished) previous.finishedWhilePaused = true;
         }
     }
@@ -136,9 +145,18 @@ class RoundTracker
             auto previous = FindRacer(state);
             if (previous is null || previous.finishedWhilePaused) continue;
             lastDurationMs = Math::Max(lastDurationMs, state.durationMs);
+            // Finish evidence can precede the final checkpoint increment.
+            if (state.finished || state.nativeFinish) previous.finishObserved = true;
+            if (!previous.finishObserved) {
+                bool gap = previous.lastDrivingUpdate + 1 != updateIndex ||
+                    state.respawnCount == NO_RESPAWN_COUNT || previous.lastDrivingRespawns != state.respawnCount;
+                previous.statistics.Observe(state.driving, gap);
+                previous.lastDrivingUpdate = updateIndex;
+                previous.lastDrivingRespawns = state.respawnCount;
+            }
             if (!previous.throttled && state.firstThrottleMs >= 0) {
                 previous.throttled = true;
-                EmitPlayerEvent("first_throttle", previous.entry, state, uint(state.firstThrottleMs), state.firstThrottleVehicle);
+                EmitPlayerEvent("first_throttle", previous, state, uint(state.firstThrottleMs), state.firstThrottleVehicle);
             }
             if (!previous.finishEmitted && state.checkpointIndex > previous.checkpointIndex) {
                 string type = state.finished ? "finish" : (state.checkpointLapIndex == 0 ? "lap" : "checkpoint");
@@ -149,22 +167,24 @@ class RoundTracker
                 } else if (state.checkpointDurationMs >= 0) {
                     eventDurationMs = uint(state.checkpointDurationMs);
                 }
-                EmitPlayerEvent(type, previous.entry, state, eventDurationMs, state.vehicle);
+                EmitPlayerEvent(type, previous, state, eventDurationMs, state.vehicle);
                 previous.finishEmitted = state.finished;
             }
             // Only the last respawn in a jump has an observable destination.
             uint respawns = previous.AdvanceRespawns(state.respawnCount);
             for (uint remaining = respawns; remaining > 0; remaining--) {
-                EmitPlayerEvent("respawn", previous.entry, state, state.durationMs, remaining == 1 ? state.vehicle : null);
+                EmitPlayerEvent("respawn", previous, state, state.durationMs, remaining == 1 ? state.vehicle : null);
             }
         }
     }
 
-    void EmitPlayerEvent(const string &in type, RoundEntry@ entry, PlayerObservation@ state, uint durationMs, const VehicleSnapshot@ vehicle)
+    void EmitPlayerEvent(const string &in type, TrackedPlayer@ driver, PlayerObservation@ state,
+                         uint durationMs, const VehicleSnapshot@ vehicle)
     {
         CapturedEvent@ event = NewEvent(type, durationMs);
-        @event.entry = entry;
+        @event.entry = driver.entry;
         @event.vehicle = vehicle;
+        if (type == "finish") @event.statistics = driver.statistics;
         event.checkpointIndex = state.checkpointIndex;
         if (type == "lap") {
             event.checkpointLapIndex = 0;

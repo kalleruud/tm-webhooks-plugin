@@ -105,6 +105,19 @@ Json::Value@ SerializeVehicle(const VehicleSnapshot@ vehicle)
     return json;
 }
 
+Json::Value@ SerializeStatistics(DrivingStatistics@ stats)
+{
+    Json::Value@ json = Json::Object();
+    if (stats.peak.speedKmh >= 0) json["topSpeedKmh"] = stats.peak.speedKmh;
+    if (stats.peak.flyingMeters >= 0) json["longestJumpMeters"] = stats.peak.flyingMeters;
+    if (stats.peak.flyingMs >= 0) json["longestAirTimeMs"] = stats.peak.flyingMs;
+    if (stats.peak.skiddingMeters >= 0) json["longestSkidMeters"] = stats.peak.skiddingMeters;
+    if (stats.peak.skiddingMs >= 0) json["longestSkidTimeMs"] = stats.peak.skiddingMs;
+    if (stats.airTimeMs >= 0) json["airTimeMs"] = stats.airTimeMs;
+    if (stats.skiddingTimeMs >= 0) json["skiddingTimeMs"] = stats.skiddingTimeMs;
+    return json;
+}
+
 string SerializeEvent(CapturedEvent@ event)
 {
     Json::Value@ json = Json::Object();
@@ -152,6 +165,9 @@ string SerializeEvent(CapturedEvent@ event)
     } else {
         json["player"] = SerializePlayer(event.entry.player.playerId);
         json["attemptId"] = event.entry.attemptId;
+        if (event.eventType == "finish" && event.statistics !is null && event.statistics.HasReadings()) {
+            json["statistics"] = SerializeStatistics(event.statistics);
+        }
         if (event.eventType != "first_throttle") {
             Json::Value@ checkpoint = Json::Object();
             checkpoint["checkpointIndex"] = event.checkpointIndex;

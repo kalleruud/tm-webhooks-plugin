@@ -162,6 +162,11 @@ components:
     BaseEvent:
       type: object
       additionalProperties: true
+      dependentSchemas:
+        statistics:
+          properties:
+            type:
+              const: finish
       required:
         - schemaVersion
         - type
@@ -574,6 +579,49 @@ components:
                 of the race unless the last valid countdown sample or first
                 valid race sample was positive. A restart re-arms it. Laps and
                 respawns do not. The sample is from the press even if Next confirms a replacement spawn later.
+    DrivingStatistics:
+      type: object
+      additionalProperties: true
+      minProperties: 1
+      description: >-
+        Per-player samples from the current attempt while spawned and racing,
+        until the first finish signal. In Next, the native final waypoint can
+        stop sampling before MLFeed reports the finish. Partial capture can miss
+        peaks and time. Each field is optional. Zero is an observed value.
+        Peaks are independent and persist across respawns. Time totals sum
+        nonnegative changes between consecutive valid readings of the same
+        counter, without bridging gaps or changes in the respawn count. An
+        unavailable respawn count breaks the baseline. Totals are omitted without
+        a comparable pair. Counter decreases establish a new baseline.
+      properties:
+        topSpeedKmh:
+          type: integer
+          minimum: 0
+          description: Highest sampled DisplaySpeed in km/h before the finish signal, independent of vehicle.speedKmh and position availability.
+        longestJumpMeters:
+          type: number
+          minimum: 0
+          description: Highest sampled FlyingDistance in meters.
+        longestAirTimeMs:
+          type: integer
+          minimum: 0
+          description: Highest sampled FlyingDuration in milliseconds.
+        longestSkidMeters:
+          type: number
+          minimum: 0
+          description: Highest sampled SkiddingDistance in meters.
+        longestSkidTimeMs:
+          type: integer
+          minimum: 0
+          description: Highest sampled SkiddingDuration in milliseconds.
+        airTimeMs:
+          type: integer
+          minimum: 0
+          description: Sum of observed FlyingDuration increases in milliseconds.
+        skiddingTimeMs:
+          type: integer
+          minimum: 0
+          description: Sum of observed SkiddingDuration increases in milliseconds.
     PlayerCheckpointEvent:
       allOf:
         - $ref: '#/components/schemas/PlayerEvent'
@@ -593,6 +641,8 @@ components:
                 include the observed destination.
             checkpoint:
               $ref: '#/components/schemas/Checkpoint'
+            statistics:
+              $ref: '#/components/schemas/DrivingStatistics'
     RoundEndEvent:
       allOf:
         - $ref: '#/components/schemas/TimedRaceEvent'

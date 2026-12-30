@@ -93,13 +93,31 @@ LaunchThrottle@ ThrottleFor(array<LaunchThrottle@>@ players, CGamePlayer@ driver
     return input;
 }
 
-VehicleSnapshot@ CaptureVehicle(uint displaySpeed, const vec3 &in position)
+#if TMNEXT
+void CaptureVehicle(PlayerObservation@ state, CSmScriptPlayer@ driver, bool racing)
+#elif TURBO
+void CaptureVehicle(PlayerObservation@ state, CTrackManiaPlayer@ driver, bool racing)
+#endif
 {
-    if (!IsFinitePosition(position)) return null;
-    VehicleSnapshot@ vehicle = VehicleSnapshot();
-    vehicle.speedKmh = displaySpeed;
-    vehicle.position = position;
-    return vehicle;
+    // A missing position must not suppress valid speed or counter readings.
+    if (racing) {
+        DrivingSample@ sample = DrivingSample();
+        @state.driving = sample;
+        try { sample.flyingMs = int(driver.FlyingDuration); } catch {}
+        try { sample.skiddingMs = int(driver.SkiddingDuration); } catch {}
+        try { sample.flyingMeters = driver.FlyingDistance; } catch {}
+        try { sample.skiddingMeters = driver.SkiddingDistance; } catch {}
+    }
+    try {
+        uint speed = driver.DisplaySpeed;
+        if (racing) state.driving.speedKmh = int(speed);
+        vec3 position = driver.Position;
+        if (!IsFinitePosition(position)) return;
+        VehicleSnapshot@ vehicle = VehicleSnapshot();
+        vehicle.speedKmh = speed;
+        vehicle.position = position;
+        @state.vehicle = vehicle;
+    } catch {}
 }
 
 GameAdapter@ CreateGameAdapter()

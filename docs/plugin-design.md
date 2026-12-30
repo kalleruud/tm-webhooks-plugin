@@ -88,8 +88,10 @@ follow the in-game timer, including pauses. Delivery delays affect neither.
 - Close the round with one [`round_end`](webhook-contract.md#round_end) after all observed
   finishes. Delivery on shutdown is best effort.
 
-Within a frame, process players in observation order. For each player, capture
-throttle first, then checkpoint, lap or finish, then respawns.
+Within a frame, process players in observation order. Sample each attempt's
+[driving statistics](webhook-contract.md#driving-statistics) until the first
+finish signal. Gaps and respawns reset the duration baselines. Emit throttle
+first, then checkpoint, lap or finish, then respawns.
 
 ## Delivery
 

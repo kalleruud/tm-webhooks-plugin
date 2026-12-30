@@ -75,6 +75,8 @@ class PlayerObservation
     int checkpointDurationMs = -1;
     int finishDurationMs = -1;
     int firstThrottleMs = -1;
+    DrivingSample@ driving;
+    bool nativeFinish;
     uint checkpointIndex;
     uint checkpointLapIndex;
     uint lapNumber = 1;
@@ -119,6 +121,7 @@ class CapturedEvent
     uint lapNumber;
     int theoreticalDurationMs = -1;
     int lostMs = -1;
+    DrivingStatistics@ statistics;
     string endReason;
     array<string> attemptIds;
     string playerId;

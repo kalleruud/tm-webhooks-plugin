@@ -170,6 +170,15 @@
     "player": {
       "playerId": "6799a01b-238b-44a4-9cb3-f9df73d5f5c7"
     },
+    "statistics": {
+      "topSpeedKmh": 432,
+      "longestJumpMeters": 380.20105,
+      "longestAirTimeMs": 3952,
+      "longestSkidMeters": 6.773001,
+      "longestSkidTimeMs": 73,
+      "airTimeMs": 7677,
+      "skiddingTimeMs": 132
+    },
     "checkpoint": {
       "checkpointIndex": 8,
       "checkpointLapIndex": 4,

@@ -2,8 +2,11 @@ namespace SGamePlaygroundUIConfig { enum EUISequence { Playing } }
 namespace CSmScriptPlayer { enum ESpawnStatus { Spawned, NotSpawned } }
 class CSmScriptPlayer {
     int StartTime = 100, CurrentRaceTime;
+    array<int> RaceWaypointTimes;
     uint CurrentRaceRespawns = 2, DisplaySpeed;
     bool IsEntityStateAvailable = true;
+    uint FlyingDuration, SkiddingDuration;
+    float FlyingDistance, SkiddingDistance;
     vec3 Position;
     CSmScriptPlayer::ESpawnStatus SpawnStatus;
 }
@@ -40,7 +43,7 @@ namespace MLFeed {
         Id LoginMwId;
     }
     class Data {
-        uint CPCount = 3;
+        uint CPCount = 3, CPsToFinish = 4;
         Feed a, b;
         bool missing;
         Feed@ GetPlayer_V4(string name) {
@@ -139,12 +142,41 @@ void main()
     if (events.length() != 1) throw("Accepted a different login");
     MLFeed::data.b.LoginMwId.Value = 1;
     b.ScriptAPI.Position.x = 42;
+    b.ScriptAPI.FlyingDuration = 100;
+    b.ScriptAPI.DisplaySpeed = 210;
     tick();
     checkRespawns();
+    a.ScriptAPI.DisplaySpeed = 500;
+    b.ScriptAPI.FlyingDuration = 110;
+    b.ScriptAPI.DisplaySpeed = 120;
+    tick();
+    b.ScriptAPI.CurrentRaceRespawns = NO_RESPAWN_COUNT;
+    b.ScriptAPI.FlyingDuration = 120;
+    tick();
+    b.ScriptAPI.CurrentRaceRespawns = 5;
+    b.ScriptAPI.FlyingDuration = 130;
+    tick();
+    // A stale count can recover to the previous high without a new respawn event.
+    b.ScriptAPI.CurrentRaceRespawns = 4;
+    b.ScriptAPI.FlyingDuration = 140;
+    tick();
+    b.ScriptAPI.CurrentRaceRespawns = 5;
+    b.ScriptAPI.FlyingDuration = 150;
+    tick();
+    if (events.length() != 4) throw("Reported a respawn on counter recovery");
+    b.ScriptAPI.RaceWaypointTimes.resize(4);
+    b.ScriptAPI.DisplaySpeed = 300;
+    tick();
+    b.ScriptAPI.RaceWaypointTimes.resize(0);
+    tick();
     a.ScriptAPI.Position.x = 0;
     MLFeed::data.b.IsFinished = true;
     MLFeed::data.b.CpCount = 1;
     tick();
+    auto finish = events[events.length() - 1];
+    if (finish.eventType != "finish" || finish.vehicle.speedKmh != 300 ||
+        finish.statistics.peak.speedKmh != 210 || finish.statistics.airTimeMs != 10)
+        throw("Mixed racers or included samples after the native finish");
     MLFeed::data.missing = true;
     a.ScriptAPI.StartTime = 200;
     a.ScriptAPI.CurrentRaceTime = 900;

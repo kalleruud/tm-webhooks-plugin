@@ -123,7 +123,7 @@ class TurboGameAdapter : GameAdapter
                 if (ReadArcadeEndState(app, phase, credits)) arcadeRoundCredits = credits;
             }
             if (candidateRoundKey != activeRoundKey) continue;
-            auto state = ReadTurboVehicle(tmPlayer, app.PlaygroundScript.Now);
+            auto state = ReadTurboVehicle(tmPlayer, app.PlaygroundScript.Now, true);
             observation.playerStates.InsertLast(state);
             state.player.playerId = session.PlayerId(tmPlayer);
             state.player.profileName = tmPlayer.Name;
@@ -131,8 +131,6 @@ class TurboGameAdapter : GameAdapter
             throttle.Observe(tmPlayer.RaceStartTime,
                 app.PlaygroundScript.Now < tmPlayer.RaceStartTime ? -1 : int(state.durationMs), tmPlayer.InputGasPedal, state.vehicle);
             state.firstThrottleMs = throttle.TakeFirstPressMs(state.firstThrottleVehicle);
-            state.respawnCount = tmPlayer.NbRespawns;
-            state.finished = tmPlayer.RaceState == CTrackManiaPlayer::ERaceState::Finished;
             state.lapNumber = tmPlayer.CurLapIndex == 0 ? uint(1) : tmPlayer.CurLapIndex;
             if (state.finished && state.lapNumber > 1) state.lapNumber--;
             if (observation.map.totalLaps > 0 && state.lapNumber > observation.map.totalLaps) {
@@ -232,12 +230,16 @@ CGamePlaygroundUIConfig@ TurboLocalUI(CGamePlaygroundScript@ script)
     return script.UIManager.LocalPlayerConfig;
 }
 
-PlayerObservation@ ReadTurboVehicle(CTrackManiaPlayer@ driver, uint now)
+PlayerObservation@ ReadTurboVehicle(CTrackManiaPlayer@ driver, uint now, bool active = false)
 {
     PlayerObservation@ state = PlayerObservation();
     @state.attempt = DriverAttempt(driver, driver.Id.Value, driver.RaceStartTime);
     if (now > driver.RaceStartTime) state.durationMs = now - driver.RaceStartTime;
-    if (driver.IsSpawned) @state.vehicle = CaptureVehicle(driver.DisplaySpeed, driver.Position);
+    if (active) {
+        state.respawnCount = driver.NbRespawns;
+        state.finished = driver.RaceState == CTrackManiaPlayer::ERaceState::Finished;
+    }
+    if (driver.IsSpawned) CaptureVehicle(state, driver, active && !state.finished && now >= driver.RaceStartTime);
     return state;
 }
 

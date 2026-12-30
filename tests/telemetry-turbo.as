@@ -25,6 +25,8 @@ class CTrackManiaPlayer : CGamePlayer {
     bool EnableOnlineMode, AutoPilotEnabled, IsSpawned = true;
     CTrackManiaPlayer::ERaceState RaceState;
     uint RaceStartTime = 100, CurLapIndex, CurCheckpointRaceTime, NbRespawns = 2, DisplaySpeed;
+    uint FlyingDuration, SkiddingDuration;
+    float FlyingDistance, SkiddingDistance;
     vec3 Position;
     string Name, Login;
     float InputGasPedal;
@@ -127,8 +129,21 @@ void hotSeatScore(bool handover)
     a.RaceStartTime = handover ? 300 : 200;
     tick();
     a.IsSpawned = true;
+    a.DisplaySpeed = 510;
     a.RaceState = CTrackManiaPlayer::ERaceState::Running;
+    app.PlaygroundScript.Now = a.RaceStartTime - 1;
+    tick();
     app.PlaygroundScript.Now = a.RaceStartTime + 1;
+    a.DisplaySpeed = handover ? 100 : 432;
+    a.Position.x = float(parseFloat("nan"));
+    a.FlyingDuration = 30;
+    tick();
+    a.Position.x = 0;
+    a.NbRespawns++;
+    a.DisplaySpeed = 80;
+    a.FlyingDuration = 40;
+    tick();
+    a.FlyingDuration = 45;
     tick();
     TurboHotSeatCapture hotSeat(tracker.delivery);
     @hotSeat.session = tracker.session;
@@ -141,6 +156,9 @@ void hotSeatScore(bool handover)
     a.RaceState = CTrackManiaPlayer::ERaceState::Finished;
     auto finish = adapter.Observe();
     tracker.Update(finish);
+    auto stats = events[events.length() - 1].statistics;
+    if (stats is null || stats.peak.speedKmh != (handover ? 100 : 432) || stats.airTimeMs != 5)
+        throw("Lost speed without a position or included countdown, respawn or finish");
     if (handover) finish.playerStates[0].player.playerId = CreateUuidV4();
     hotSeat.AfterRound(tracker, finish);
     auto score = events[events.length() - 1];
