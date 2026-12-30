@@ -1,0 +1,90 @@
+// In-memory substitutes for Openplanet. No disk or network access from the plugin.
+bool Setting_ArchiveGhosts = true, Setting_ManualReplays = false;
+string Setting_GhostUrl, Setting_GhostToken;
+bool CaptureEnabled() { return true; }
+string AdapterGameName() { return "turbo"; }
+namespace Time { uint64 Now = 100; }
+void sleep(uint ms) { Time::Now += ms; }
+void print(const string &in message) {}
+void warn(const string &in message) {}
+
+class PlayerSnapshot { string login = "driver", playerId = "owner"; }
+class RoundEntry { PlayerSnapshot player; string attemptId = "attempt"; }
+class CapturedEvent
+{
+    string sessionId = "session", roundId = "round", eventId = "finish";
+    uint durationMs = 32100;
+    RoundEntry@ entry = RoundEntry();
+}
+class CTrackManiaPlayer { Score@ CurRace = Score(); }
+class PlayerObservation
+{
+    CTrackManiaPlayer@ racer = CTrackManiaPlayer();
+    PlayerSnapshot@ player = PlayerSnapshot();
+    uint respawnCount = 1;
+}
+
+// Identity transforms let the tests check byte flow, not the host's codecs.
+namespace Crypto { string Sha256(const string &in data) { return data; } }
+namespace Text { string EncodeBase64(const string &in data) { return data; } }
+namespace Json
+{
+    dictionary@ Object() { return dictionary(); }
+    dictionary@ sent;
+    string Write(dictionary@ obj) { @sent = obj; return string(obj["data"]); }
+}
+namespace Net
+{
+    enum HttpMethod { Post }
+    class HttpRequest
+    {
+        string Url, Body;
+        dictionary Headers;
+        HttpMethod Method;
+        bool Redirect = true, done;
+        void Start() {}
+        void Cancel() {}
+        bool Finished() { return done; }
+        int ResponseCode() { return 204; }
+    }
+}
+
+class MemoryBuffer
+{
+    string data;
+    void Seek(uint offset) {}
+    uint64 GetSize() { return data.Length; }
+    string ReadString(uint64 size) { return data; }
+    void WriteFromBase64(const string &in bytes) { data = bytes; }
+}
+namespace IO
+{
+    dictionary files;
+    string FromUserGameFolder(const string &in file) { return "game/" + file; }
+    string FromStorageFolder(const string &in file) { return "storage/" + file; }
+    bool FileExists(const string &in path) { return files.exists(path); }
+    bool FolderExists(const string &in path) { return true; }
+    void CreateFolder(const string &in path, bool recursive) {}
+    array<string>@ IndexFolder(const string &in path, bool recursive) { return {}; }
+    void Move(const string &in path, const string &in target)
+    {
+        files[target] = string(files[path]);
+        files.delete(path);
+    }
+    uint64 FileSize(const string &in path) { return string(files[path]).Length; }
+    enum FileMode { Read, Write }
+    class File
+    {
+        string path;
+        File(const string &in file, FileMode mode) { path = file; }
+        uint64 Size() { return FileSize(path); }
+        MemoryBuffer@ Read(uint64 size)
+        {
+            MemoryBuffer buffer;
+            buffer.data = string(files[path]);
+            return buffer;
+        }
+        void Write(MemoryBuffer@ buffer) { files[path] = buffer.data; }
+        void Close() {}
+    }
+}

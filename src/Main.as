@@ -21,6 +21,7 @@ void Main()
     @g_arcadeCapture = TurboArcadeCapture(g_delivery);
     @g_hotSeatCapture = TurboHotSeatCapture(g_delivery);
 #endif
+    startnew(CoroutineFunc(RunGhost::Run));
 }
 
 #if TMNEXT
@@ -76,4 +77,5 @@ void LogConfigurationState()
 void OnDestroyed()
 {
     if (g_tracker !is null) g_tracker.Stop("unknown");
+    RunGhost::Stop();
 }

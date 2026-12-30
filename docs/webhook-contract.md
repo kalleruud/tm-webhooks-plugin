@@ -63,6 +63,52 @@ limit. Plugin unload or game exit discards pending events.
 Events may arrive before `round_start`, out of order or more than once.
 Deduplicate by `eventId`. Retries keep the same [sequence](#common-fields).
 
+## Optional run files
+
+A separate opt-in HTTPS POST carries one original game file as JSON. Configure
+the full file URL (`/ghost` in OpenAPI) independently of the race endpoint.
+The request uses `application/json; charset=utf-8` and an optional bearer token
+from the file settings. It has no event headers or sequence number. A finish
+event can have zero files, or both a ghost and a replay. Accept either delivery
+order and handle duplicates.
+
+| Required field  | Meaning                                            |
+| --------------- | -------------------------------------------------- |
+| `game`          | `turbo` or `next`                                  |
+| `sessionId`     | Session UUID from the finish                       |
+| `roundId`       | Round UUID from the finish                         |
+| `attemptId`     | Attempt UUID from the finish                       |
+| `playerId`      | The finish event's `player.playerId`               |
+| `finishEventId` | UUID of the original `finish` event                |
+| `format`        | `ghost` for Ghost.Gbx or `replay` for Replay.Gbx   |
+| `size`          | Decoded byte length, 33 through 8,388,608          |
+| `sha256`        | Lowercase hexadecimal SHA-256 of the decoded bytes |
+| `data`          | Standard base64 encoding of the full file          |
+
+Verify size and digest, match the IDs and game to the finish, and deduplicate
+by `(finishEventId, format)`. Treat conflicting digests as errors. Restrict access
+and retention because GBX files may disclose account, input and map data.
+
+Turbo compares Arcade records against a baseline from a single profile's
+`MapsGhosts/FileList.Gbx`. It ignores existing map/time pairs even when files
+move. It also supports new manual replay filenames when enabled. A supported
+Turbo v6 file must match one of the last 128 finishes within 15 minutes by
+map UID, login, exact milliseconds, respawns and every checkpoint. Turbo keeps
+one in-memory SHA-256 fingerprint per distinct finish until capture stops.
+An identical finish stays ambiguous even if the earlier run left the queue
+before the later run finished. Changing file delivery settings preserves this
+history. Disabling capture or unloading the plugin clears it. The plugin
+skips ambiguous matches and unsupported files. Next requests the controlled local
+player's ghost at finish, checks the map, identity, time, respawns and splits,
+then waits up to a minute for the game's replay save.
+
+File delivery runs independently with one request at a time, a 30-second timeout
+and a 60-second minimum interval between attempts for a file. Any 2xx succeeds.
+Other responses and network errors retry without following redirects. Up to
+128 files can await delivery in memory. Overflow stays local. Disabling capture,
+changing the file URL or token, or unloading the plugin drops pending work.
+The plugin skips missing or changed archives and never backfills old files.
+
 ## Models
 
 ### Source

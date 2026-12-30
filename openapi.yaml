@@ -127,6 +127,31 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+  /ghost:
+    post:
+      operationId: receiveTrackmaniaRunFile
+      summary: Receive an optional original ghost or replay for a finished run
+      description: >-
+        Independently configured HTTPS destination with a dedicated optional token.
+        Handle files before or after the finish event. Verify decoded size and digest
+        and deduplicate by finishEventId and format. Any 2xx acknowledges receipt.
+        Other responses retry without redirects while the file remains queued.
+      security:
+        - bearerAuth: []
+        - {}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RunFile'
+      responses:
+        '204':
+          description: File accepted.
+        '4XX':
+          description: File rejected or authentication failed.
+        '5XX':
+          description: Receiver failed to save the file.
 components:
   securitySchemes:
     bearerAuth:
@@ -139,6 +164,55 @@ components:
       schema:
         type: string
   schemas:
+    RunFile:
+      type: object
+      required:
+        [
+          game,
+          sessionId,
+          roundId,
+          attemptId,
+          playerId,
+          finishEventId,
+          format,
+          size,
+          sha256,
+          data,
+        ]
+      properties:
+        game:
+          type: string
+          enum: [turbo, next]
+        sessionId:
+          type: string
+          format: uuid
+        roundId:
+          type: string
+          format: uuid
+        attemptId:
+          $ref: '#/components/schemas/AttemptId'
+        playerId:
+          type: string
+          format: uuid
+        finishEventId:
+          type: string
+          format: uuid
+        format:
+          type: string
+          enum: [ghost, replay]
+        size:
+          type: integer
+          minimum: 33
+          maximum: 8388608
+        sha256:
+          type: string
+          pattern: '^[a-f0-9]{64}$'
+        data:
+          type: string
+          contentEncoding: base64
+          contentMediaType: application/octet-stream
+          minLength: 44
+          maxLength: 11184812
     Event:
       oneOf:
         - $ref: '#/components/schemas/RoundStartEvent'

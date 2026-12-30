@@ -177,6 +177,10 @@ class RoundTracker
         event.theoreticalDurationMs = state.theoreticalDurationMs;
         event.lostMs = state.lostMs;
         Enqueue(event);
+        if (type == "finish" && Setting_ArchiveGhosts && roundMap !is null && state.finishDurationMs > 0) {
+            try { RunGhost::OnFinish(event, state, roundMap.uid); }
+            catch { warn("[ghost] Could not capture finish " + event.eventId); }
+        }
     }
 
     // Keep the first inactive clock even if the racer disappears before
