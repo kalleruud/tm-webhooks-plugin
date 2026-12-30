@@ -100,12 +100,18 @@ class TurboArcadeCapture
             sequence = 0;
         }
         string dump = app.PlaygroundScript.Dbg_DumpDeclareForVariables(ui, false);
-        int phase, credits, trigger, index, players;
-        if (dump.Length > 65536 || !ReadTurboUiInteger(dump, "netread", "Net_NbPlayers", players) || players < 1 || players > 2 || !ReadTurboUiInteger(dump, "netread", "Net_GamePhase", phase) ||
-            !ReadTurboUiInteger(dump, "netread", "Net_Credits_Count", credits) ||
+        int phase, trigger, index, players;
+        int credits = -1;
+        // On a fresh map Turbo publishes the idle phase before it initializes credits.
+        // Keep that boundary, but require credits from preparation through score confirmation.
+        if (dump.Length > 65536 ||
+            !ReadTurboUiInteger(dump, "netread", "Net_NbPlayers", players) || players < 1 || players > 2 ||
+            !ReadTurboUiInteger(dump, "netread", "Net_GamePhase", phase) || phase < -1 || phase > 4 ||
+            ((phase != -1 || turnId.Length > 0) &&
+                (!ReadTurboUiInteger(dump, "netread", "Net_Credits_Count", credits) || credits < 0 || credits > 2)) ||
             !ReadTurboUiInteger(dump, "netwrite", "LibTMC_ScoresTable_NewNameTrigger", trigger) ||
             !ReadTurboUiInteger(dump, "netread", "LibTMC_ScoresTable_NewScoreIndex", index) ||
-            phase < -1 || phase > 4 || credits < 0 || credits > 2 || trigger < 0 || index < -1 || index > 9) {
+            trigger < 0 || index < -1 || index > 9) {
             // Do not retain another turn's attempts across a gap in lifecycle data.
             ClearTurn();
             baseline = false;
@@ -126,7 +132,7 @@ class TurboArcadeCapture
         if (replaced) BeginTurn(previousPhase == -1 && phase == 0 && credits == 2);
         else if (turnId.Length == 0 && phase >= 0) BeginTurn(false);
 
-        if (!replaced && baseline && credits < previousCredits) {
+        if (!replaced && baseline && credits >= 0 && credits < previousCredits) {
             if (previousCredits - credits != 1 || attempts.Length <= attemptsAtCreditChange) complete = false;
             attemptsAtCreditChange = attempts.Length;
         }
