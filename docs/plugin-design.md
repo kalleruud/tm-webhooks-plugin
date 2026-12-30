@@ -6,26 +6,14 @@ Trackmania modes. The detailed webhook payload model is defined in
 
 ## Glossary
 
-A **round** is one timed race shared by the starting roster. An **attempt**
-is one participant's run in that round. At `start`, the tracker creates a
-single `roundId` for the roster. Each player gets a distinct `attemptId`.
-A `finish` belongs to an attempt. The final `end` closes the round, even if
-some players never finished. Restarting the timer creates a new round with
-fresh attempts. Respawns preserve both IDs.
-
-- **Player index** joins a player's metadata to their attempt within the
-  round's starting roster.
-- **Participant** identifies the local racer or human slot. A participant can
-  make several attempts across rounds.
-- **Session** groups rounds in standard Turbo Arcade and Hot Seat. Its
-  `sessionId` scopes the sequence of name and score events.
-- **Turn** groups the rounds played for one standard Turbo Arcade score.
-  Hot Seat participants take turns driving, but their attempts use
-  `sessionId` and `participantId` without an Arcade `turnId`.
-
-The adapter's internal `roundKey` detects a timer or spawn change. The
-tracker generates the public `round.roundId` independently. `source.game`
-identifies the Trackmania title.
+| Term         | Definition                                             | Example                                          |
+| ------------ | ------------------------------------------------------ | ------------------------------------------------ |
+| Session      | A series of rounds in Turbo Arcade or Hot Seat.        | Two friends alternate runs in Hot Seat.          |
+| Turn         | The rounds that count toward one Arcade score.         | Three runs, one leaderboard entry.               |
+| Round        | One timed race shared by all starting players.         | Four split-screen players share one round.       |
+| Attempt      | One participant's run in a round.                      | Four split-screen players make four attempts.    |
+| Participant  | A local racer or human player slot.                    | A Hot Seat player keeps their ID after a rename. |
+| Player index | A player's zero-based position in the starting roster. | The second player has index `1`.                 |
 
 ## Supported Games and Modes
 
