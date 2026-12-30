@@ -1,5 +1,18 @@
 import assert from 'node:assert/strict'
-import { readFile } from 'node:fs/promises'
+import { readFile, writeFile } from 'node:fs/promises'
+
+const info = await readFile(new URL('../info.toml', import.meta.url), 'utf8')
+const version = info.match(/^version\s*=\s*"(\d+\.\d+\.\d+)"/m)?.[1]
+assert.ok(version, 'Expected a numeric release version in info.toml')
+
+async function readVersioned(path, pattern) {
+  const url = new URL(path, import.meta.url)
+  const text = await readFile(url, 'utf8')
+  if (!process.argv.includes('--sync-version')) return text
+  const updated = text.replace(pattern, (_, prefix) => prefix + version)
+  if (updated !== text) await writeFile(url, updated)
+  return updated
+}
 
 const uuid =
   /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/
@@ -27,15 +40,8 @@ function assertPlayer(player, index) {
   assert.equal(player.playerIndex, index)
   for (const key of ['attemptId', 'participantId', 'sessionId', 'turnId'])
     assert.ok(!(key in player))
-  if ('name' in player) assert.equal(typeof player.name, 'string')
-  if ('login' in player) {
-    assert.equal(typeof player.login, 'string')
-  }
-  if ('localId' in player) {
-    assert.equal(typeof player.localId, 'string')
-  }
-  if ('accountId' in player) {
-    assert.equal(typeof player.accountId, 'string')
+  for (const key of ['name', 'login', 'localId', 'accountId']) {
+    if (key in player) assert.equal(typeof player[key], 'string', key)
   }
 }
 
@@ -46,9 +52,8 @@ function assertPosition(position) {
 }
 
 async function readFixture(name) {
-  return JSON.parse(
-    await readFile(new URL(`fixtures/${name}`, import.meta.url))
-  )
+  const fields = /("(?:schemaVersion|pluginVersion)"\s*:\s*")[^"]+/g
+  return JSON.parse(await readVersioned(`fixtures/${name}`, fields))
 }
 
 const mapLevels = ['white', 'green', 'blue', 'red', 'black', 'custom']
@@ -73,7 +78,6 @@ function validateFixture(events, expectedEventTypes) {
 
   for (const event of events) {
     assertNoEmptyStrings(event)
-    assert.equal(event.schemaVersion, '1.1.0')
     assert.match(event.eventId, uuid)
     assert.ok(!('game' in event))
     assert.match(event.round.roundId, uuid)
@@ -90,14 +94,10 @@ function validateFixture(events, expectedEventTypes) {
     if (event.type === 'start') {
       assert.equal(event.players.length, event.round.totalPlayers)
       assert.equal(event.attempts.length, event.players.length)
-      assert.equal(
-        new Set(event.attempts.map(a => a.participantId)).size,
-        event.players.length
-      )
-      assert.equal(
-        new Set(event.attempts.map(a => a.attemptId)).size,
-        event.players.length
-      )
+      for (const key of ['participantId', 'attemptId']) {
+        const ids = event.attempts.map(attempt => attempt[key])
+        assert.equal(new Set(ids).size, event.players.length, key)
+      }
       event.attempts.forEach((attempt, index) => {
         assert.notEqual(attempt.attemptId, event.round.roundId)
         assert.equal(attempt.playerIndex, index)
@@ -250,7 +250,6 @@ for (const events of [turboEvents, nextEvents]) {
 const [arcade, name, score] = await readFixture('session-events.json')
 for (const event of [arcade, name, score]) {
   assertNoEmptyStrings(event)
-  assert.equal(event.schemaVersion, '1.1.0')
   assert.match(event.eventId, uuid)
   assert.match(event.sessionId, uuid)
   assert.ok(
@@ -294,14 +293,10 @@ for (const events of [turboEvents, nextEvents]) {
   }
 }
 
-// The `event-type` header must stay declared and required, and accept every
-// fixture event type and every discriminator value of the payload contract.
-// The former `event_type` header must not return: some proxies drop header
-// names containing underscores.
-const openapi = await readFile(
-  new URL('../openapi.yaml', import.meta.url),
-  'utf8'
-)
+// Keep the required event-type header, discriminator and fixtures in sync.
+const openapi = await readVersioned('../openapi.yaml', /^(  version: )\S+/m)
+const apiVersion = openapi.match(/^  version: (\S+)$/m)?.[1]
+assert.equal(apiVersion, version, 'OpenAPI version')
 const header = openapi.match(/- name: event-type\n((?: {10}.*\n|\s*\n)+)/)
 assert.ok(header, 'openapi.yaml must declare the event-type header')
 assert.match(header[1], /^ {10}in: header$/m, 'event-type must be a header')
@@ -320,6 +315,8 @@ const discriminatorTypes = [...mapping[1].matchAll(/^ {10}(\w+):/gm)].map(
 )
 assert.deepEqual([...headerTypes].sort(), [...discriminatorTypes].sort())
 for (const event of [...turboEvents, ...nextEvents, arcade, name, score]) {
+  assert.equal(event.schemaVersion, version, 'schemaVersion')
+  assert.equal(event.source.pluginVersion, version, 'pluginVersion')
   assert.ok(headerTypes.includes(event.type))
 }
 

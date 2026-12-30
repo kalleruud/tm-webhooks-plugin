@@ -95,7 +95,8 @@ Json::Value@ SerializeMode(ModeSnapshot@ mode)
 string SerializeEvent(CapturedEvent@ event)
 {
     Json::Value@ json = Json::Object();
-    PutNonEmptyString(json, "schemaVersion", SCHEMA_VERSION);
+    string version = Meta::ExecutingPlugin().Version;
+    PutNonEmptyString(json, "schemaVersion", version);
     PutNonEmptyString(json, "type", event.eventType);
     PutNonEmptyString(json, "eventId", event.eventId);
     json["sequence"] = event.sequence;
@@ -109,7 +110,7 @@ string SerializeEvent(CapturedEvent@ event)
     }
     Json::Value@ source = Json::Object();
     PutNonEmptyString(source, "pluginName", PLUGIN_NAME);
-    PutNonEmptyString(source, "pluginVersion", Meta::ExecutingPlugin().Version);
+    PutNonEmptyString(source, "pluginVersion", version);
     PutNonEmptyString(source, "game", AdapterGameName());
     json["source"] = source;
 

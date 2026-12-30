@@ -1,4 +1,3 @@
-const string SCHEMA_VERSION = "1.1.0";
 const string PLUGIN_NAME = "TM Webhooks";
 
 class PlayerSnapshot

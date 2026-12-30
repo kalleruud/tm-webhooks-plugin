@@ -7,7 +7,7 @@
     "occurredAt": "2026-11-09T17:43:33.750Z",
     "source": {
       "pluginName": "TM Webhooks",
-      "pluginVersion": "1.0.3",
+      "pluginVersion": "1.1.0",
       "game": "turbo"
     },
     "sessionId": "08b71b17-dfa7-421b-895c-b28c2e55dbe3",
@@ -33,7 +33,7 @@
     "occurredAt": "2026-11-09T19:20:00.000Z",
     "source": {
       "pluginName": "TM Webhooks",
-      "pluginVersion": "1.0.6",
+      "pluginVersion": "1.1.0",
       "game": "turbo"
     },
     "sessionId": "0e4cb220-49d7-4c84-a42b-e4d21c212947",
@@ -48,7 +48,7 @@
     "occurredAt": "2026-11-09T19:20:00.000Z",
     "source": {
       "pluginName": "TM Webhooks",
-      "pluginVersion": "1.0.6",
+      "pluginVersion": "1.1.0",
       "game": "turbo"
     },
     "sessionId": "0e4cb220-49d7-4c84-a42b-e4d21c212947",

@@ -3,6 +3,7 @@ name: PR Webhook Fixtures
 on:
   pull_request:
     paths:
+      - 'info.toml'
       - 'openapi.yaml'
       - 'tests/fixtures/**'
       - 'tests/validate-fixtures.mjs'

@@ -1,8 +1,7 @@
 # Webhook Contract
 
-**Breaking change in [schema 1.1.0](../openapi.yaml).** Receivers upgrading
-from 1.0.0 must read `round.roundId` and `round.totalPlayers` in place of
-`game.gameId` and `game.totalPlayers`. Read the `event-type` header instead of
+**Receiver migration.** Read `round.roundId` and `round.totalPlayers` in place
+of `game.gameId` and `game.totalPlayers`. Use the `event-type` header instead of
 `event_type`. `source.game` still identifies the title.
 
 ## Transport
@@ -93,7 +92,7 @@ timer continues preserves both IDs.
 | `accountId`   | string               | Ubisoft/Nadeo WebServices account ID | Optional; Next-only                           |
 
 `start.players` contains metadata in roster order (`players[i].playerIndex == i`).
-Next reads login, login MwId and WebServices user ID from MLFeed V4.
+Next reads login, login MwId and WebServices user ID from MLFeed.
 Turbo reads name and login from `CTrackManiaPlayer`.
 
 ### Attempt
@@ -249,7 +248,7 @@ and `score`) replace `round` and `durationMs` with `sessionId`.
 
 | Field           | Type                 | Description                             | Rules                                                    |
 | --------------- | -------------------- | --------------------------------------- | -------------------------------------------------------- |
-| `schemaVersion` | string               | Version of the webhook payload schema   | Required SemVer; currently `1.1.0`                       |
+| `schemaVersion` | string               | Version of the webhook payload schema   | Required SemVer                                          |
 | `type`          | string               | Kind of event represented               | Required event discriminator                             |
 | `eventId`       | UUID string          | Unique identity of the captured event   | Globally unique UUID v4; immutable across retries        |
 | `sequence`      | non-negative integer | Event position in the stream            | Zero-based capture order within a round or session       |
@@ -261,6 +260,8 @@ and `score`) replace `round` and `durationMs` with `sessionId`.
 Each `round.roundId` has its own sequence, starting at zero even for partial
 captures. Name and score events share a separate sequence per `sessionId`.
 
+In the examples, `<version>` stands for the shared `schemaVersion` and
+`source.pluginVersion` from [the manifest](../info.toml) and [OpenAPI](../openapi.yaml).
 The race examples show one Turbo round. Next uses `source.game: "next"`.
 
 ### `start`
@@ -276,7 +277,7 @@ Emitted exactly once when a fully captured round begins.
 
 ```json
 {
-  "schemaVersion": "1.1.0",
+  "schemaVersion": "<version>",
   "type": "start",
   "eventId": "4fda6f13-e003-47f6-a5df-32ec4e826749",
   "sequence": 0,
@@ -288,7 +289,7 @@ Emitted exactly once when a fully captured round begins.
   },
   "source": {
     "pluginName": "TM Webhooks",
-    "pluginVersion": "1.1.0",
+    "pluginVersion": "<version>",
     "game": "turbo"
   },
   "players": [
@@ -340,7 +341,7 @@ positive. A restart re-arms it. Laps and respawns do not.
 
 ```json
 {
-  "schemaVersion": "1.1.0",
+  "schemaVersion": "<version>",
   "type": "first_throttle",
   "eventId": "652d3844-9e57-4528-94e4-1bfe20c0b194",
   "sequence": 1,
@@ -352,7 +353,7 @@ positive. A restart re-arms it. Laps and respawns do not.
   },
   "source": {
     "pluginName": "TM Webhooks",
-    "pluginVersion": "1.1.0",
+    "pluginVersion": "<version>",
     "game": "turbo"
   },
   "player": {
@@ -389,7 +390,7 @@ These event types share one contract:
 
 ```json
 {
-  "schemaVersion": "1.1.0",
+  "schemaVersion": "<version>",
   "type": "checkpoint",
   "eventId": "a86f8d3d-7a36-4ec4-a9c9-60c69932bfd1",
   "sequence": 2,
@@ -401,7 +402,7 @@ These event types share one contract:
   },
   "source": {
     "pluginName": "TM Webhooks",
-    "pluginVersion": "1.1.0",
+    "pluginVersion": "<version>",
     "game": "turbo"
   },
   "player": {
@@ -441,7 +442,7 @@ player fields.
 
 ```json
 {
-  "schemaVersion": "1.1.0",
+  "schemaVersion": "<version>",
   "type": "end",
   "eventId": "b0985c12-77ac-4f81-8f69-19e89f937df1",
   "sequence": 6,
@@ -453,7 +454,7 @@ player fields.
   },
   "source": {
     "pluginName": "TM Webhooks",
-    "pluginVersion": "1.1.0",
+    "pluginVersion": "<version>",
     "game": "turbo"
   },
   "endReason": "completed"
@@ -486,14 +487,14 @@ associations. More than 256 attempts suppresses the score.
 
 ```json
 {
-  "schemaVersion": "1.1.0",
+  "schemaVersion": "<version>",
   "type": "score",
   "eventId": "e28f890d-eb39-4a70-8f69-ad139fe0e8f3",
   "sequence": 0,
   "occurredAt": "2026-11-09T17:43:33.750Z",
   "source": {
     "pluginName": "TM Webhooks",
-    "pluginVersion": "1.1.0",
+    "pluginVersion": "<version>",
     "game": "turbo"
   },
   "sessionId": "08b71b17-dfa7-421b-895c-b28c2e55dbe3",
@@ -532,14 +533,14 @@ attempts. Previously serialized events stay unchanged.
 
 ```json
 {
-  "schemaVersion": "1.1.0",
+  "schemaVersion": "<version>",
   "type": "player_name",
   "eventId": "0b2b5412-9da6-4700-8343-c92f512ccf97",
   "sequence": 0,
   "occurredAt": "2026-11-09T19:20:00.000Z",
   "source": {
     "pluginName": "TM Webhooks",
-    "pluginVersion": "1.1.0",
+    "pluginVersion": "<version>",
     "game": "turbo"
   },
   "sessionId": "0e4cb220-49d7-4c84-a42b-e4d21c212947",
@@ -574,14 +575,14 @@ scores. Handing the controller back to a known slot preserves its ID.
 
 ```json
 {
-  "schemaVersion": "1.1.0",
+  "schemaVersion": "<version>",
   "type": "score",
   "eventId": "908e2de4-61dc-40e5-86c4-799a9a2175b4",
   "sequence": 1,
   "occurredAt": "2026-11-09T19:20:00.000Z",
   "source": {
     "pluginName": "TM Webhooks",
-    "pluginVersion": "1.1.0",
+    "pluginVersion": "<version>",
     "game": "turbo"
   },
   "sessionId": "0e4cb220-49d7-4c84-a42b-e4d21c212947",

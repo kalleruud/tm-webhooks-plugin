@@ -166,7 +166,7 @@ components:
         schemaVersion:
           type: string
           pattern: '^[0-9]+\.[0-9]+\.[0-9]+$'
-          examples: ['1.1.0']
+          description: Matches info.version and source.pluginVersion.
         type:
           type: string
           minLength: 1

@@ -92,18 +92,17 @@ bounded response excerpt. Never log the token.
 
 Update [OpenAPI](../openapi.yaml) and the [webhook contract](webhook-contract.md)
 together for changes to payloads, headers, authentication or responses.
-The unpublished 1.1.0 includes a breaking round rename as an exception to
-the usual schema versioning rules. Plugin versions are independent.
+To bump the version, edit [`info.toml`](../info.toml) and run
+`node tests/validate-fixtures.mjs --sync-version` to update OpenAPI and fixtures.
 
-- Major versions cover breaking changes.
-- Minor versions add optional fields or event variants.
-- Patches correct documentation or schemas without changing accepted JSON.
+Use major releases for breaking changes, minor releases for optional additions
+and patches for corrections that preserve the accepted JSON.
 
 ## Build and Release
 
 - [Both build scripts](../README.md#build) package the root `info.toml` and
   `src` as `tm-webhooks.op` for both games.
-- The manifest version supplies `source.pluginVersion`.
+- The manifest supplies both `schemaVersion` and `source.pluginVersion`.
 - `.github/workflows/publish.yml` publishes the artifact on merge into `main`.
 
 ## Automated Verification
