@@ -13,7 +13,7 @@ paths:
       summary: Receive one Trackmania race or session name/score event
       description: >-
         Events may arrive out of order and more than once. Deduplicate by eventId
-        and reconstruct capture order using game.gameId (race events) or sessionId (name/score events) and sequence, accepting
+        and reconstruct capture order using round.roundId (race events) or sessionId (name/score events) and sequence, accepting
         events before start. The plugin keeps events in memory and retries all
         unsuccessful deliveries until a 2xx response, with up to four concurrent
         requests. Retry-After is honored; otherwise retry delays increase by five
@@ -178,7 +178,7 @@ components:
           type: integer
           format: int64
           minimum: 0
-          description: Capture order within game.gameId for race events or the combined player_name/score stream within sessionId.
+          description: Capture order within round.roundId for race events or the combined player_name/score stream within sessionId.
         occurredAt:
           type: string
           format: date-time
@@ -188,15 +188,15 @@ components:
           format: int64
           minimum: 0
           description: In-game race timer when the event occurred.
-        game:
-          $ref: '#/components/schemas/Game'
+        round:
+          $ref: '#/components/schemas/Round'
         source:
           $ref: '#/components/schemas/Source'
     RaceEvent:
       allOf:
         - $ref: '#/components/schemas/BaseEvent'
         - type: object
-          required: [game, durationMs]
+          required: [round, durationMs]
     Source:
       type: object
       additionalProperties: true
@@ -221,12 +221,13 @@ components:
           description: >-
             Possible values are `turbo` for Trackmania Turbo and `next` for
             Trackmania Next.
-    Game:
+    Round:
+      description: One timed race shared by all players who start together. Each player has a separate attempt within the round.
       type: object
       additionalProperties: true
-      required: [gameId, totalPlayers]
+      required: [roundId, totalPlayers]
       properties:
-        gameId:
+        roundId:
           type: string
           format: uuid
           description: UUID v4 shared by all captured events in one round.
@@ -234,8 +235,8 @@ components:
           type: integer
           minimum: 1
           description: >-
-            Number of players in the round, constant within the game and equal
-            to start.players.length when start is emitted.
+            Roster size fixed at round start. Equals both start.players.length
+            and start.attempts.length.
     Player:
       type: object
       additionalProperties: true
@@ -265,6 +266,7 @@ components:
             Ubisoft/Nadeo WebServices account ID. Available in Trackmania Next;
             omitted when the runtime does not expose it.
     Attempt:
+      description: One participant’s run within a round. A respawn preserves the attempt. A timer restart creates a new round and new attempts.
       type: object
       additionalProperties: false
       required: [playerIndex, attemptId, participantId]
@@ -288,7 +290,7 @@ components:
         turnId:
           type: string
           format: uuid
-          description: Verified arcade turn, when available.
+          description: Standard Turbo Arcade turn grouping the rounds played before one score submission, when available.
     PlayerEvent:
       allOf:
         - $ref: '#/components/schemas/RaceEvent'
@@ -596,7 +598,7 @@ components:
         - type: object
           required: [sessionId, participantId, name]
           properties:
-            game: false
+            round: false
             durationMs: false
             type:
               type: string
@@ -617,7 +619,7 @@ components:
         - type: object
           required: [sessionId, participantId, mode, mapUid, attemptId, result]
           properties:
-            game: false
+            round: false
             durationMs: false
             type:
               type: string
@@ -680,7 +682,7 @@ components:
                 type: string
                 format: uuid
               description: Captured participants in this turn, in first-capture order.
-            game: false
+            round: false
             durationMs: false
             type:
               type: string

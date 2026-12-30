@@ -10,11 +10,11 @@
 
 The plugin sends race webhooks for `start`, `first_throttle`, `checkpoint`,
 `lap`, `respawn`, `finish`, and `end`, with attempt IDs, per-round sequencing,
-UTC timestamps, in-game durations, and game/source metadata. Standard
+UTC timestamps, in-game durations, and source metadata. Standard
 Turbo arcade capture adds confirmed-name `score` events. Standard Turbo
 Hot Seat capture adds `player_name` and completed-attempt `score` events with
 participant IDs and shared session sequencing. These session events omit
-race-only game/duration fields. See [the webhook contract](docs/webhook-contract.md)
+`round` and `durationMs`. See [the webhook contract](docs/webhook-contract.md)
 or [the OpenAPI description](openapi.yaml) for the complete payload model.
 
 ## Supported play
@@ -25,9 +25,8 @@ or [the OpenAPI description](openapi.yaml) for the complete payload model.
 Capture is conservative: it stays disabled unless a local playground can be
 identified. Pending events share one memory-only queue across rounds. Failed deliveries retry
 until a `2xx` response, independently of other events. Delivery may arrive out of
-order; receivers must use `game.gameId` (race events) or `sessionId` (name/score events),
-`sequence`, and `eventId` to reconstruct
-and deduplicate events. Pending events are lost on plugin unload or game exit.
+order. Deduplicate by `eventId` and sort by `sequence` within each
+`round.roundId` for race events or `sessionId` for name and score events. Pending events are lost on plugin unload or game exit.
 
 ## Timing precision
 
@@ -92,7 +91,13 @@ The output file is `dist/tm-webhooks.op`. The archive contains the root
 Unsigned builds require Openplanet Developer signature mode. Public
 distribution requires the normal Openplanet review and signing process.
 
-## Name, score and participant contracts
+## Rounds, attempts and participants
+
+A [round](docs/webhook-contract.md#round) is one timed race. An attempt is
+one participant's run in that race. Four split-screen players share one
+`round.roundId` and have four distinct attempt IDs. Three solo runs in one
+Arcade turn have three round IDs, three attempt IDs and one `turnId`.
+`source.game` identifies the Trackmania title (`turbo` or `next`).
 
 Player objects contain display/account metadata. Separate attempt references
 link race events to local participant UUIDs, with optional session and turn IDs.

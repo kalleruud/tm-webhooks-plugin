@@ -11,8 +11,8 @@ class RoundTracker
 {
     WebhookDelivery@ delivery;
     bool running;
-    string gameId;
-    string sessionKey;
+    string roundId;
+    string roundKey;
     uint sequence;
     uint lastDurationMs;
     array<PlayerSnapshot@> roster;
@@ -35,7 +35,7 @@ class RoundTracker
             if (running) Stop(observation.endReason);
             return;
         }
-        if (!running || observation.sessionKey != sessionKey) {
+        if (!running || observation.roundKey != roundKey) {
             if (running) Stop("restarted");
             Start(observation);
         }
@@ -45,8 +45,8 @@ class RoundTracker
     void Start(GameObservation@ observation)
     {
         running = true;
-        gameId = CreateUuidV4();
-        sessionKey = observation.sessionKey;
+        roundId = CreateUuidV4();
+        roundKey = observation.roundKey;
         sequence = 0;
         lastDurationMs = 0;
         // Own the snapshots: adapters may reuse their objects on a later frame.
@@ -169,7 +169,7 @@ class RoundTracker
         CapturedEvent@ event = CapturedEvent();
         event.eventType = type;
         event.eventId = CreateUuidV4();
-        event.gameId = gameId;
+        event.roundId = roundId;
         event.sequence = sequence++;
         event.occurredAt = OccurredAtUtc();
         event.durationMs = durationMs;

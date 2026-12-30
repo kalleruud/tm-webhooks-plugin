@@ -42,7 +42,7 @@ For custom scans, follow the helper's `Recordings.open`, `read` and `decode` cal
 
 ## Trace a webhook
 
-`--hooks` shows linked deliveries only. Check `receipts.jsonl` for unlinked or late arrivals and read the referenced `hooks/` file for the exact request body. Group by `game.gameId` and order by `sequence`. Repeated `eventId` values indicate retries. A receipt links to the latest saved sample at delivery, which can lag the event. Keep Unix receipt times separate from game clocks.
+`--hooks` shows linked deliveries only. Check `receipts.jsonl` for unlinked or late arrivals and read the referenced `hooks/` file for the exact request body. Group race events by `round.roundId` and name or score events by `sessionId`. Order each group by `sequence`. Repeated `eventId` values indicate retries. A receipt links to the latest saved sample at delivery, which can lag the event. Keep Unix receipt times separate from game clocks.
 
 Follow the evidence from `src/adapters/` through `src/services/RoundTracker.as`, `EventSerializer.as` and `WebhookDelivery.as`. Compare the raw transition with the adapter observation, tracker decision, emitted payload and HTTP response. A blank webhook URL disables normal delivery independently of diagnostics. Report the recording ID, sample range, relevant paths, expected and observed behavior, and any remaining uncertainty.
 

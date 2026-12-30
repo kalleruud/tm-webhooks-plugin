@@ -6,25 +6,26 @@ Trackmania modes. The detailed webhook payload model is defined in
 
 ## Glossary
 
-- **Game**: A complete race activity where one or more people race. In the
-  supported scope, a game contains exactly one round and receives a new unique
-  game ID when that round begins. Standard Turbo arcade capture correlates rounds through session and turn UUIDs.
-- **Round**: One continuous in-game timing session, from its single `start`
-  event through its single final `end` event. Stopping or restarting the timer
-  ends the round. A new timer session is a new round and game.
-- **Attempt**: One captured player's continuously timed run. Its UUID v4 is
-  allocated by the shared round tracker before start serialization. The tracker
-  owns separate frozen player metadata and attempt references, so adapter
-  observations cannot change either. All player events reuse it; respawns preserve it and a new round
-  replaces it. It is not a hot-seat participant or arcade turn identity.
-- **Player index**: The required zero-based identity for a player within one
-  game. Platform account identifiers are optional metadata.
+A **round** is one timed race shared by the starting roster. An **attempt**
+is one participant's run in that round. At `start`, the tracker creates a
+single `roundId` for the roster. Each player gets a distinct `attemptId`.
+A `finish` belongs to an attempt. The final `end` closes the round, even if
+some players never finished. Restarting the timer creates a new round with
+fresh attempts. Respawns preserve both IDs.
 
-In Trackmania Turbo hot seat, each player's continuously timed attempt is a
-separate round and game. The race roster contains observed engine players, while Hot Seat
-session tracking assigns a separate participant UUID to each configured human
-slot. Player-scoped race events retain their engine metadata and a separate
-`attempt` reference; the engine login is not a human identity.
+- **Player index** joins a player's metadata to their attempt within the
+  round's starting roster.
+- **Participant** identifies the local racer or human slot. A participant can
+  make several attempts across rounds.
+- **Session** groups rounds in standard Turbo Arcade and Hot Seat. Its
+  `sessionId` scopes the sequence of name and score events.
+- **Turn** groups the rounds played for one standard Turbo Arcade score.
+  Hot Seat participants take turns driving, but their attempts use
+  `sessionId` and `participantId` without an Arcade `turnId`.
+
+The adapter's internal `roundKey` detects a timer or spawn change. The
+tracker generates the public `round.roundId` independently. `source.game`
+identifies the Trackmania title.
 
 ## Supported Games and Modes
 
@@ -70,10 +71,10 @@ Capture and delivery are disabled while the endpoint URL is empty. An empty
 token sends requests without an `Authorization` header. No URL validation is
 performed; request failures use the normal delivery rules. Settings take effect
 immediately, including during a round. Enabling capture mid-round may therefore
-produce a partial game without a `start` event.
+produce a partial round without a `start` event.
 
 Changing the URL or token does not clear the queue or cancel an event. Every
-attempt uses the current URL and token, including retries of previously queued
+delivery attempt uses the current URL and token, including retries of previously queued
 events. The token must be masked in settings where Openplanet permits it and
 must never be logged.
 
@@ -94,7 +95,7 @@ behavior. Delivery delay never affects event timestamps or durations.
 ## Round Lifecycle
 
 - Emit one `start` at timer `0`, after the countdown and before player events.
-- Freeze the player roster and `game.totalPlayers` when `start` is created.
+- Freeze the player roster and `round.totalPlayers` when `start` is created.
 - Emit [`first_throttle`](webhook-contract.md#first_throttle) once per player
   after a released start. Only a new attempt re-arms it.
 - Emit checkpoint events only on actual validation transitions, suppressing
@@ -105,7 +106,7 @@ behavior. Delivery delay never affects event timestamps or durations.
 - Emit one respawn event for every detected respawn action, including repeated
   respawns at the same destination.
 - A start-line respawn remains a respawn while the timer continues. It does not
-  create a new game or another start event.
+  create a new round or another start event.
 - On the final crossing, emit `finish`, not `lap`.
 - Emit at most one `finish` per player. Some modes only allow the winner to
   finish, so other players may have no finish event.
@@ -126,7 +127,7 @@ by ascending player index. Priority is: `start`, `first_throttle`, `checkpoint`,
 Use one process-wide memory-only queue shared across games, with at most four
 HTTP requests in flight. There is no queue size or retry limit. Remove events
 only after a successful `2xx` response. Plugin unload or game exit discards
-pending events. Changing game ID or settings does not clear the queue.
+pending events. Changing rounds or settings does not clear the queue.
 
 Each event has its own request, attempt count, and next-attempt deadline.
 Poll active requests every 50 ms and cancel requests after 10 seconds. Retry
@@ -141,7 +142,7 @@ Send JSON with `POST`, `Content-Type: application/json; charset=utf-8`,
 `event-type`, `event-id`, and `event-sequence` headers matching the payload.
 Include `Authorization: Bearer <token>` only when the token is nonempty.
 Receivers must accept out-of-order events, reconstruct capture order using
-`game.gameId` (race events) or `sessionId` (name/score events) and `sequence`,
+`round.roundId` (race events) or `sessionId` (name/score events) and `sequence`,
 and deduplicate using `eventId`.
 
 Retries reuse the immutable serialized event, including its ID, sequence,

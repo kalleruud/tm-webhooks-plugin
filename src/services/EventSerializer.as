@@ -102,10 +102,10 @@ string SerializeEvent(CapturedEvent@ event)
     PutNonEmptyString(json, "occurredAt", event.occurredAt);
     if (event.eventType != "score" && event.eventType != "player_name") {
         json["durationMs"] = event.durationMs;
-        Json::Value@ game = Json::Object();
-        PutNonEmptyString(game, "gameId", event.gameId);
-        game["totalPlayers"] = event.totalPlayers;
-        json["game"] = game;
+        Json::Value@ round = Json::Object();
+        PutNonEmptyString(round, "roundId", event.roundId);
+        round["totalPlayers"] = event.totalPlayers;
+        json["round"] = round;
     }
     Json::Value@ source = Json::Object();
     PutNonEmptyString(source, "pluginName", PLUGIN_NAME);

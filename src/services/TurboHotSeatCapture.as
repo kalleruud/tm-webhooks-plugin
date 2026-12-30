@@ -126,7 +126,7 @@ class TurboHotSeatCapture
 
     void AfterRound(RoundTracker@ round, GameObservation@ observation)
     {
-        if (!valid || slot < 0 || !round.running || observation is null || !observation.active || round.sessionKey != observation.sessionKey) return;
+        if (!valid || slot < 0 || !round.running || observation is null || !observation.active || round.roundKey != observation.roundKey) return;
         for (uint i = 0; i < observation.playerStates.Length; i++) {
             auto state = observation.playerStates[i];
             int index = round.RacerIndex(state);

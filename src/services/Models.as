@@ -76,7 +76,7 @@ class GameObservation
     bool active;
     bool pendingEnd;
     bool sharedRacer;
-    string sessionKey;
+    string roundKey; // Adapter timer or spawn key used to detect a new round.
     string endReason = "unknown";
     array<PlayerSnapshot@> players;
     array<AttemptSnapshot@> attempts;
@@ -89,7 +89,7 @@ class CapturedEvent
 {
     string eventType;
     string eventId;
-    string gameId;
+    string roundId;
     uint sequence;
     string occurredAt;
     uint durationMs;

@@ -75,7 +75,9 @@ function validateFixture(events, expectedEventTypes) {
     assertNoEmptyStrings(event)
     assert.equal(event.schemaVersion, '1.1.0')
     assert.match(event.eventId, uuid)
-    assert.match(event.game.gameId, uuid)
+    assert.ok(!('game' in event))
+    assert.match(event.round.roundId, uuid)
+    assert.deepEqual(event.round, start.round)
     assert.equal(event.source.pluginName, 'TM Webhooks')
     assert.ok(['turbo', 'next'].includes(event.source.game))
     assert.ok(Number.isInteger(event.sequence) && event.sequence >= 0)
@@ -86,13 +88,18 @@ function validateFixture(events, expectedEventTypes) {
     )
 
     if (event.type === 'start') {
-      assert.equal(event.players.length, event.game.totalPlayers)
+      assert.equal(event.players.length, event.round.totalPlayers)
       assert.equal(event.attempts.length, event.players.length)
       assert.equal(
         new Set(event.attempts.map(a => a.participantId)).size,
         event.players.length
       )
+      assert.equal(
+        new Set(event.attempts.map(a => a.attemptId)).size,
+        event.players.length
+      )
       event.attempts.forEach((attempt, index) => {
+        assert.notEqual(attempt.attemptId, event.round.roundId)
         assert.equal(attempt.playerIndex, index)
         assert.match(attempt.attemptId, uuid)
         assert.match(attempt.participantId, uuid)
@@ -246,7 +253,9 @@ for (const event of [arcade, name, score]) {
   assert.equal(event.schemaVersion, '1.1.0')
   assert.match(event.eventId, uuid)
   assert.match(event.sessionId, uuid)
-  assert.ok(!('game' in event) && !('durationMs' in event))
+  assert.ok(
+    !('round' in event) && !('game' in event) && !('durationMs' in event)
+  )
 }
 assert.equal(arcade.type, 'score')
 assert.equal(arcade.mode, 'arcade')

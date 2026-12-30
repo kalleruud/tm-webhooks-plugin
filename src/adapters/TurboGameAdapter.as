@@ -3,7 +3,7 @@ class TurboGameAdapter : GameAdapter
 {
     string lastMap;
     string diagnosticState;
-    string activeSessionKey;
+    string activeRoundKey;
     bool startArmed;
     bool roundCompleted;
     string pendingEndReason;
@@ -82,7 +82,7 @@ class TurboGameAdapter : GameAdapter
             participantIds.Resize(0);
             lastMap = app.Challenge.IdName;
             throttles.Resize(0);
-            activeSessionKey = "";
+            activeRoundKey = "";
             startArmed = false;
             roundCompleted = false;
             pendingEndReason = "";
@@ -104,25 +104,25 @@ class TurboGameAdapter : GameAdapter
             auto throttle = ThrottleFor(throttles, tmPlayer.Id.Value);
             if (tmPlayer.RaceState == CTrackManiaPlayer::ERaceState::BeforeStart) {
                 throttle.Observe(tmPlayer.RaceStartTime, -1, tmPlayer.InputGasPedal);
-                if (activeSessionKey.Length > 0) {
+                if (activeRoundKey.Length > 0) {
                     if (roundCompleted) pendingEndReason = "completed";
                     else if (pendingEndReason != "aborted") pendingEndReason = "restarted";
                 }
                 startArmed = true;
-                activeSessionKey = "";
+                activeRoundKey = "";
                 continue;
             }
             if (tmPlayer.RaceState == CTrackManiaPlayer::ERaceState::Eliminated) {
-                if (activeSessionKey.Length > 0) pendingEndReason = "aborted";
+                if (activeRoundKey.Length > 0) pendingEndReason = "aborted";
                 continue;
             }
             bool racing = tmPlayer.RaceState == CTrackManiaPlayer::ERaceState::Running ||
                 tmPlayer.RaceState == CTrackManiaPlayer::ERaceState::Finished;
             if (!racing || !playingSequence || tmPlayer.RaceStartTime == 0) continue;
-            string candidateSessionKey = lastMap + ":" + tmPlayer.RaceStartTime;
-            if (activeSessionKey.Length == 0) {
+            string candidateRoundKey = lastMap + ":" + tmPlayer.RaceStartTime;
+            if (activeRoundKey.Length == 0) {
                 if (!startArmed) continue;
-                activeSessionKey = candidateSessionKey;
+                activeRoundKey = candidateRoundKey;
                 startArmed = false;
                 roundCompleted = false;
                 pendingEndReason = "";
@@ -130,7 +130,7 @@ class TurboGameAdapter : GameAdapter
                 int phase, credits;
                 if (ReadArcadeEndState(app, phase, credits)) arcadeRoundCredits = credits;
             }
-            if (candidateSessionKey != activeSessionKey) continue;
+            if (candidateRoundKey != activeRoundKey) continue;
             PlayerSnapshot@ player = PlayerSnapshot();
             player.playerIndex = observation.players.Length;
             player.name = tmPlayer.Name;
@@ -175,7 +175,7 @@ class TurboGameAdapter : GameAdapter
         if (observation.active) {
             observedRound = true;
             waitingForEnd = false;
-            observation.sessionKey = activeSessionKey;
+            observation.roundKey = activeRoundKey;
             LogTurboState("active", "Turbo capture detected an active local round with " + observation.players.Length + " player(s).");
         } else {
             observation.endReason = pendingEndReason.Length > 0

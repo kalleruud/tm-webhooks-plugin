@@ -155,10 +155,10 @@ class NextGameAdapter : GameAdapter
         @observation.mode = ReadNextMode(app, splitScreen);
         observation.active = !observation.playerStates.IsEmpty();
         if (observation.active) {
-            observation.sessionKey = app.RootMap.IdName + ":" + activeSpawnIndex;
+            observation.roundKey = app.RootMap.IdName + ":" + activeSpawnIndex;
         } else if (roundActive && !roundCompleted && !replacementSpawnReady) {
             observation.active = true;
-            observation.sessionKey = app.RootMap.IdName + ":" + activeSpawnIndex;
+            observation.roundKey = app.RootMap.IdName + ":" + activeSpawnIndex;
         } else {
             observation.endReason = roundCompleted
                 ? "completed"

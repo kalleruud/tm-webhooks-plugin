@@ -55,7 +55,7 @@ limit. Plugin unload or game exit discards pending events.
 
 Delivery may be out of order and duplicated (for example, after a response is
 lost). Receivers must deduplicate by `eventId` and reconstruct capture order
-using `game.gameId` for race events or `sessionId` for name/score events, plus
+using `round.roundId` for race events or `sessionId` for name/score events, plus
 `sequence`, including accepting events before `start`.
 
 ## Models
@@ -71,25 +71,41 @@ models instead of repeating their fields at the event root.
 | `pluginVersion` | string | Version of the producing plugin     | Required plugin SemVer  |
 | `game`          | enum   | Trackmania game producing the event | `turbo` or `next`       |
 
-### Game
+### Round
+
+A round is one timed race. Everyone who starts together shares the same
+`round.roundId`, roster size and race event sequence. Each participant has a
+separate [attempt](#attempt). A `finish` records one participant's result.
+The `end` event closes the round for everyone.
+
+| Example                                        | Rounds | Attempts |
+| ---------------------------------------------- | -----: | -------: |
+| One solo run                                   |      1 |        1 |
+| Four players starting together in split screen |      1 |        4 |
+| Two Hot Seat participants driving once each    |      2 |        2 |
+| One standard Arcade turn with three timed runs |      3 |        3 |
+
+A timer restart creates a new round and new attempts. A respawn while the
+timer continues preserves both IDs. `source.game` identifies the Trackmania
+title on every event.
 
 | Field          | Type             | Description                    | Rules                                                |
 | -------------- | ---------------- | ------------------------------ | ---------------------------------------------------- |
-| `gameId`       | UUID string      | Identity of the captured round | Required UUID v4, shared by all events in the round  |
+| `roundId`      | UUID string      | Identity of the captured round | Required UUID v4, shared by all events in the round  |
 | `totalPlayers` | positive integer | Number of players in the round | Required and constant; equals `start.players.length` |
 
 ### Player
 
-| Field         | Type                 | Description                          | Rules                                        |
-| ------------- | -------------------- | ------------------------------------ | -------------------------------------------- |
-| `playerIndex` | non-negative integer | Position of the player in the roster | Required, zero-based, stable within the game |
-| `name`        | string               | Display name of the player           | Optional; omitted when unavailable           |
-| `login`       | string               | Game login of the player             | Optional; omitted when not exposed           |
-| `localId`     | string               | Decimal engine-local login ID        | Optional; Next-only                          |
-| `accountId`   | string               | Ubisoft/Nadeo WebServices account ID | Optional; Next-only                          |
+| Field         | Type                 | Description                          | Rules                                         |
+| ------------- | -------------------- | ------------------------------------ | --------------------------------------------- |
+| `playerIndex` | non-negative integer | Position of the player in the roster | Required, zero-based, stable within the round |
+| `name`        | string               | Display name of the player           | Optional; omitted when unavailable            |
+| `login`       | string               | Game login of the player             | Optional; omitted when not exposed            |
+| `localId`     | string               | Decimal engine-local login ID        | Optional; Next-only                           |
+| `accountId`   | string               | Ubisoft/Nadeo WebServices account ID | Optional; Next-only                           |
 
 `start.players` is ordered by contiguous index, so
-`players[i].playerIndex == i`. Its length equals `game.totalPlayers`.
+`players[i].playerIndex == i`. Its length equals `round.totalPlayers`.
 Player contains display/account metadata only. Correlation lives separately.
 
 Trackmania Next sources `login`, `localId`, and `accountId` from MLFeed V4's
@@ -99,6 +115,10 @@ runtime does not expose equivalent values. Player string fields are emitted only
 when non-empty.
 
 ### Attempt
+
+An attempt is one participant's run within a round. Use `attemptId` to follow
+that run and `participantId` to connect runs by the same local participant
+within the [identity lifetime](#participant-lifetime).
 
 | Field           | Type                 | Description                                | Rules                                                     |
 | --------------- | -------------------- | ------------------------------------------ | --------------------------------------------------------- |
@@ -114,6 +134,14 @@ when non-empty.
 race event carries that same entry in `attempt`; `end` remains round-scoped.
 `attempt.playerIndex` joins the reference to player metadata. A new run gets a
 fresh attempt UUID; checkpoints, laps and respawns retain it.
+
+#### Sessions and turns
+
+A standard Turbo Arcade or Hot Seat session spans successive rounds. In
+Arcade, a `turnId` groups the rounds played for one score. The confirmed
+score links the captured attempts across those rounds. A Hot Seat score
+references a single attempt and its participant. Both modes use `sessionId`
+to order name and score events independently of each round's race events.
 
 #### Participant lifetime
 
@@ -239,18 +267,18 @@ start-checkpoint-finish map with one intermediate checkpoint finishes at index
 
 ### Common Fields
 
-Race events contain the following fields. Session-scoped `score` and `player_name` use the same
-metadata but omits `game` and `durationMs`, as detailed below:
+Race events contain the following fields. Session events (`score` and
+`player_name`) omit `round` and `durationMs`.
 
 | Field           | Type                 | Description                             | Rules                                                    |
 | --------------- | -------------------- | --------------------------------------- | -------------------------------------------------------- |
 | `schemaVersion` | string               | Version of the webhook payload schema   | Required SemVer; currently `1.1.0`                       |
 | `type`          | string               | Kind of event represented               | Required event discriminator                             |
 | `eventId`       | UUID string          | Unique identity of the captured event   | Globally unique UUID v4; immutable across retries        |
-| `sequence`      | non-negative integer | Event position within the round         | Contiguous capture order within `game.gameId`            |
+| `sequence`      | non-negative integer | Event position within the round         | Contiguous capture order within `round.roundId`          |
 | `occurredAt`    | RFC 3339 string      | Wall-clock time of capture              | UTC with millisecond precision; immutable across retries |
 | `durationMs`    | non-negative integer | Race-clock time of capture              | In-game race timer when the event occurred               |
-| `game`          | Game                 | Identity and player count for the round | Required                                                 |
+| `round`         | Round                | Identity and player count for the round | Required                                                 |
 | `source`        | Source               | Metadata describing the event producer  | Required producer metadata                               |
 
 `start.sequence` is `0` for complete captures. When capture begins mid-round,
@@ -264,12 +292,12 @@ games. For Trackmania Next, `source.game` is `next`.
 
 Emitted exactly once when a fully captured round begins.
 
-| Additional field | Type      | Description                        | Rules                                                   |
-| ---------------- | --------- | ---------------------------------- | ------------------------------------------------------- |
-| `players`        | Player[]  | Players participating in the round | Required; ordered and length equals `game.totalPlayers` |
-| `attempts`       | Attempt[] | Attempt and participant references | Required; same indices and length as `players`          |
-| `map`            | Map       | Map played during the round        | Nullable;                                               |
-| `mode`           | Mode      | Game mode used during the round    | Nullable;                                               |
+| Additional field | Type      | Description                        | Rules                                                    |
+| ---------------- | --------- | ---------------------------------- | -------------------------------------------------------- |
+| `players`        | Player[]  | Players participating in the round | Required; ordered and length equals `round.totalPlayers` |
+| `attempts`       | Attempt[] | Attempt and participant references | Required; same indices and length as `players`           |
+| `map`            | Map       | Map played during the round        | Nullable;                                                |
+| `mode`           | Mode      | Game mode used during the round    | Nullable;                                                |
 
 ```json
 {
@@ -279,13 +307,13 @@ Emitted exactly once when a fully captured round begins.
   "sequence": 0,
   "occurredAt": "2026-06-21T12:34:56.789Z",
   "durationMs": 0,
-  "game": {
-    "gameId": "b979cde4-2ef3-49b6-9ae8-c8231ba701f2",
+  "round": {
+    "roundId": "b979cde4-2ef3-49b6-9ae8-c8231ba701f2",
     "totalPlayers": 1
   },
   "source": {
     "pluginName": "TM Webhooks",
-    "pluginVersion": "x.y.z",
+    "pluginVersion": "1.1.0",
     "game": "turbo"
   },
   "players": [
@@ -343,13 +371,13 @@ positive. A restart re-arms it. Laps and respawns do not.
   "sequence": 1,
   "occurredAt": "2026-06-21T12:34:56.914Z",
   "durationMs": 125,
-  "game": {
-    "gameId": "b979cde4-2ef3-49b6-9ae8-c8231ba701f2",
+  "round": {
+    "roundId": "b979cde4-2ef3-49b6-9ae8-c8231ba701f2",
     "totalPlayers": 1
   },
   "source": {
     "pluginName": "TM Webhooks",
-    "pluginVersion": "x.y.z",
+    "pluginVersion": "1.1.0",
     "game": "turbo"
   },
   "player": {
@@ -392,13 +420,13 @@ These event types share one contract:
   "sequence": 2,
   "occurredAt": "2026-06-21T12:35:06.789Z",
   "durationMs": 10000,
-  "game": {
-    "gameId": "b979cde4-2ef3-49b6-9ae8-c8231ba701f2",
+  "round": {
+    "roundId": "b979cde4-2ef3-49b6-9ae8-c8231ba701f2",
     "totalPlayers": 1
   },
   "source": {
     "pluginName": "TM Webhooks",
-    "pluginVersion": "x.y.z",
+    "pluginVersion": "1.1.0",
     "game": "turbo"
   },
   "player": {
@@ -454,13 +482,13 @@ the playground, fall back to `aborted`.
   "sequence": 6,
   "occurredAt": "2026-06-21T12:36:46.789Z",
   "durationMs": 110000,
-  "game": {
-    "gameId": "b979cde4-2ef3-49b6-9ae8-c8231ba701f2",
+  "round": {
+    "roundId": "b979cde4-2ef3-49b6-9ae8-c8231ba701f2",
     "totalPlayers": 1
   },
   "source": {
     "pluginName": "TM Webhooks",
-    "pluginVersion": "x.y.z",
+    "pluginVersion": "1.1.0",
     "game": "turbo"
   },
   "endReason": "completed"
@@ -488,11 +516,11 @@ finish times. Timeout/default names do not change the submission trigger.
 A score includes common `schemaVersion`, `type`, `eventId`, `sequence`,
 `occurredAt`, and `source`, plus required `sessionId`, `turnId`,
 `mode: "arcade"`, `mapUid`, `player: {name}`, `attemptIds`, `participantIds`, and
-`captureComplete`. It omits `game` and `durationMs`. No rank, time, or best
+`captureComplete`. It omits `round` and `durationMs`. No rank, time, or best
 attempt is claimed while reliable leaderboard/ghost association remains unverified.
 
 The session-scoped sequence starts at zero and increments for each captured
-score in that session. Race sequences still restart for each `game.gameId`.
+score in that session. Race sequences still restart for each `round.roundId`.
 Receivers choose sequence scope by event type and deduplicate retries by
 `eventId`. A score may arrive after the `end` events of its referenced attempts;
 `end` closes only a round, not the arcade turn or local session. Delivery uses
@@ -532,7 +560,11 @@ The unpublished schema remains `1.1.0`. Next emits no unverified equivalents.
   "player": {
     "name": "2222"
   },
-  "attemptIds": ["57ef73e9-9407-4219-a08f-f4dd8e79c558"],
+  "attemptIds": [
+    "57ef73e9-9407-4219-a08f-f4dd8e79c558",
+    "bc2d8fa8-2f06-4753-b102-62df6c17b543",
+    "b019acd8-ed7f-439c-8596-d5a5f78a92e3"
+  ],
   "captureComplete": true,
   "participantIds": ["35340a39-0348-405f-85ba-d6e35ea8075d"]
 }
@@ -548,7 +580,7 @@ The unpublished schema remains `1.1.0`. Next emits no unverified equivalents.
 
 Contains the common `schemaVersion`, `type`, `eventId`, `sequence`,
 `occurredAt`, and `source` metadata, plus required `sessionId`,
-`participantId`, and nonempty `name`. It omits `game` and `durationMs`;
+`participantId`, and nonempty `name`. It omits `round` and `durationMs`;
 a name edit can be confirmed before any round exists. Emit on the first captured
 explicit confirmation or a changed confirmed name. An identical already-confirmed
 name, default colour label, typing, cancellation, or slot switch emits nothing.
@@ -559,7 +591,7 @@ A stale name present when capture starts is not treated as a new confirmation.
 The receiver updates that participant's display name across attempts in the
 same session. Existing serialized race/score events remain immutable. Name and
 score events share one session-scoped sequence starting at zero; race events
-retain their separate per-game sequences and existing ordering/HTTP delivery.
+retain their separate per-round sequences and existing ordering/HTTP delivery.
 
 #### Example
 
@@ -600,7 +632,7 @@ Contains common event metadata plus required `sessionId`, `participantId`,
 `result: {status: "finished", timeMs}`. Emit once for each captured completed
 attempt when its authoritative final time is available, after its existing
 immediate `finish` event. Aborted/restarted attempts emit no score. Time is not
-inferred from the scoreboard or a personal best. It omits `game` and
+inferred from the scoreboard or a personal best. It omits `round` and
 `durationMs`, and has no arcade turn/attempt-list/completeness fields.
 
 Optional `player: {name}` contains only the participant's explicitly confirmed

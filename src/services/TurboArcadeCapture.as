@@ -20,7 +20,7 @@ class TurboArcadeCapture
     uint attemptsAtCreditChange;
     int pendingIndex = -1;
     string submittedName;
-    string lastRound;
+    string lastRoundId;
     array<string> attempts;
     array<string> participantIds;
     array<string> participantSources;
@@ -40,7 +40,7 @@ class TurboArcadeCapture
         complete = false;
         overflow = false;
         attemptsAtCreditChange = 0;
-        lastRound = "";
+        lastRoundId = "";
     }
 
     void Disable()
@@ -174,8 +174,8 @@ class TurboArcadeCapture
 
     void AfterRound(RoundTracker@ round)
     {
-        if (!valid || turnId.Length == 0 || !round.running || round.gameId == lastRound) return;
-        lastRound = round.gameId;
+        if (!valid || turnId.Length == 0 || !round.running || round.roundId == lastRoundId) return;
+        lastRoundId = round.roundId;
         for (uint i = 0; i < round.roster.Length; i++) {
             auto player = round.attempts[i];
             if (player.sessionId != sessionId || player.turnId != turnId) { complete = false; continue; }

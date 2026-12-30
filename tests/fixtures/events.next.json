@@ -6,13 +6,13 @@
     "sequence": 0,
     "occurredAt": "2026-06-21T13:00:00.000Z",
     "durationMs": 0,
-    "game": {
-      "gameId": "4039f5d4-80b1-41d1-a703-2037b3039fe7",
+    "round": {
+      "roundId": "4039f5d4-80b1-41d1-a703-2037b3039fe7",
       "totalPlayers": 2
     },
     "source": {
       "pluginName": "TM Webhooks",
-      "pluginVersion": "x.y.z",
+      "pluginVersion": "1.1.0",
       "game": "next"
     },
     "players": [
@@ -68,13 +68,13 @@
     "sequence": 1,
     "occurredAt": "2026-06-21T13:00:00.150Z",
     "durationMs": 150,
-    "game": {
-      "gameId": "4039f5d4-80b1-41d1-a703-2037b3039fe7",
+    "round": {
+      "roundId": "4039f5d4-80b1-41d1-a703-2037b3039fe7",
       "totalPlayers": 2
     },
     "source": {
       "pluginName": "TM Webhooks",
-      "pluginVersion": "x.y.z",
+      "pluginVersion": "1.1.0",
       "game": "next"
     },
     "player": {
@@ -97,13 +97,13 @@
     "sequence": 2,
     "occurredAt": "2026-06-21T13:00:12.000Z",
     "durationMs": 12000,
-    "game": {
-      "gameId": "4039f5d4-80b1-41d1-a703-2037b3039fe7",
+    "round": {
+      "roundId": "4039f5d4-80b1-41d1-a703-2037b3039fe7",
       "totalPlayers": 2
     },
     "source": {
       "pluginName": "TM Webhooks",
-      "pluginVersion": "x.y.z",
+      "pluginVersion": "1.1.0",
       "game": "next"
     },
     "player": {
@@ -130,13 +130,13 @@
     "sequence": 3,
     "occurredAt": "2026-06-21T13:00:41.000Z",
     "durationMs": 41000,
-    "game": {
-      "gameId": "4039f5d4-80b1-41d1-a703-2037b3039fe7",
+    "round": {
+      "roundId": "4039f5d4-80b1-41d1-a703-2037b3039fe7",
       "totalPlayers": 2
     },
     "source": {
       "pluginName": "TM Webhooks",
-      "pluginVersion": "x.y.z",
+      "pluginVersion": "1.1.0",
       "game": "next"
     },
     "player": {
@@ -166,13 +166,13 @@
     "sequence": 4,
     "occurredAt": "2026-06-21T13:00:41.001Z",
     "durationMs": 41000,
-    "game": {
-      "gameId": "4039f5d4-80b1-41d1-a703-2037b3039fe7",
+    "round": {
+      "roundId": "4039f5d4-80b1-41d1-a703-2037b3039fe7",
       "totalPlayers": 2
     },
     "source": {
       "pluginName": "TM Webhooks",
-      "pluginVersion": "x.y.z",
+      "pluginVersion": "1.1.0",
       "game": "next"
     },
     "endReason": "completed"
