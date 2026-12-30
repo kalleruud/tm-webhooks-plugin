@@ -255,12 +255,9 @@ Emitted exactly once when a fully captured round begins.
 
 ### `first_throttle`
 
-Emitted once per player on the first positive throttle reading after a released
-start. A positive reading at the end of the countdown or on the first valid
-racing sample counts as a held start. That player gets no `first_throttle` for
-the entire attempt, even after releasing and pressing again. Unavailable
-readings are ignored. Respawns and laps preserve this decision. A restart
-begins a new attempt.
+Emitted once per player on the first positive throttle reading of the race
+unless the last valid countdown sample or first valid race sample was
+positive. A restart re-arms it. Laps and respawns do not.
 
 | Additional field | Type   | Description                         | Rules                                                 |
 | ---------------- | ------ | ----------------------------------- | ----------------------------------------------------- |

@@ -30,12 +30,9 @@ and deduplicate events. Pending events are lost on plugin unload or game exit.
 `durationMs` uses the in-game race clock, not wall-clock or webhook delivery
 time. Its precision depends on how the game exposes each event:
 
-- `first_throttle` and `respawn` are detected by polling game state once per
-  rendered frame. Their true transition happened sometime after the previous
-  poll and before the current poll, so `durationMs` can be late by up to roughly
-  one frame. Holding throttle through the start suppresses `first_throttle`
-  for that player for the entire attempt. Turbo can briefly report zero at
-  launch, so the plugin also checks the last valid countdown reading.
+- `first_throttle` and `respawn` use the first frame that shows the change.
+  Missing readings can delay detection. Holding throttle through the start
+  suppresses `first_throttle` for that player for the entire attempt.
 - `checkpoint`, `lap`, and `finish` are not stamped with the frame in which the
   plugin notices them. The game records their authoritative race-clock times;
   the plugin reads those stored values (`CurCheckpointRaceTime`/`CurRace.Time`

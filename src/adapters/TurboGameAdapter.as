@@ -8,7 +8,7 @@ class TurboGameAdapter : GameAdapter
     bool roundCompleted;
     string pendingEndReason;
     string launchModeHint;
-    LaunchThrottles throttles;
+    array<LaunchThrottle@> throttles;
 
     GameObservation@ Observe()
     {
@@ -39,7 +39,7 @@ class TurboGameAdapter : GameAdapter
         }
         if (lastMap != app.Challenge.IdName) {
             lastMap = app.Challenge.IdName;
-            throttles.Reset();
+            throttles.Resize(0);
             activeSessionKey = "";
             startArmed = false;
             roundCompleted = false;
@@ -53,7 +53,7 @@ class TurboGameAdapter : GameAdapter
         for (uint i = 0; i < playground.Players.Length; i++) {
             auto tmPlayer = cast<CTrackManiaPlayer>(playground.Players[i]);
             if (tmPlayer is null || tmPlayer.EnableOnlineMode || tmPlayer.AutoPilotEnabled) continue;
-            auto throttle = throttles.ForPlayer(tmPlayer.Id.Value);
+            auto throttle = ThrottleFor(throttles, tmPlayer.Id.Value);
             if (tmPlayer.RaceState == CTrackManiaPlayer::ERaceState::BeforeStart) {
                 throttle.Observe(tmPlayer.RaceStartTime, -1, tmPlayer.InputGasPedal);
                 if (activeSessionKey.Length > 0) {

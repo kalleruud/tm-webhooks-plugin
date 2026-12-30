@@ -24,15 +24,13 @@ class LaunchThrottle
         if (pedal < 0) return; // No vehicle reading.
         if (raceTime < 0) {
             // Turbo can briefly report zero as a held pedal crosses the start.
-            // Only the last valid countdown reading matters.
             state = pedal > 0 ? LaunchPedal::Consumed : LaunchPedal::Unknown;
             pendingPressMs = -1;
-        } else if (state == LaunchPedal::Unknown) {
-            state = pedal > 0 ? LaunchPedal::Consumed : LaunchPedal::Released;
-        } else if (state == LaunchPedal::Released && pedal > 0) {
+        } else if (pedal > 0) {
+            if (state == LaunchPedal::Released && CaptureEnabled()) pendingPressMs = raceTime;
             state = LaunchPedal::Consumed;
-            // Keep the time through spawn confirmation only for captured presses.
-            if (CaptureEnabled()) pendingPressMs = raceTime;
+        } else if (state == LaunchPedal::Unknown) {
+            state = LaunchPedal::Released;
         }
     }
 }

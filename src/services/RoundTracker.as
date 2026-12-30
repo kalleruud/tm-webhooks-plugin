@@ -74,11 +74,11 @@ class RoundTracker
                 } else if (state.checkpointDurationMs >= 0) {
                     eventDurationMs = uint(state.checkpointDurationMs);
                 }
-                if (!previous.finished) EmitPlayerEvent(type, state, eventDurationMs);
+                if (!previous.finished) EmitPlayerEvent(type, index, state, eventDurationMs);
             }
             while (previous.respawnCount < state.respawnCount) {
                 previous.respawnCount++;
-                EmitPlayerEvent("respawn", state, state.durationMs);
+                EmitPlayerEvent("respawn", index, state, state.durationMs);
             }
             previous.finished = previous.finished || state.finished;
         }
@@ -91,17 +91,15 @@ class RoundTracker
             if (roster[i].gamePlayerId != state.player.gamePlayerId) continue;
             if (tracked[i].throttled) return;
             tracked[i].throttled = true;
-            CapturedEvent@ event = NewEvent("first_throttle", uint(state.firstThrottleMs));
-            @event.player = roster[i];
-            Enqueue(event);
+            EmitPlayerEvent("first_throttle", i, state, uint(state.firstThrottleMs));
             return;
         }
     }
 
-    void EmitPlayerEvent(const string &in type, PlayerObservation@ state, uint durationMs)
+    void EmitPlayerEvent(const string &in type, uint index, PlayerObservation@ state, uint durationMs)
     {
         CapturedEvent@ event = NewEvent(type, durationMs);
-        @event.player = roster[state.player.playerIndex];
+        @event.player = roster[index];
         event.checkpointIndex = state.checkpointIndex;
         if (type == "lap") {
             event.checkpointLapIndex = 0;

@@ -450,11 +450,9 @@ components:
               enum: [first_throttle]
               description: >-
                 Emitted once per player on the first positive throttle reading
-                after a released start. A positive final countdown reading or
-                first valid racing reading suppresses the event for the entire
-                attempt. Unavailable readings are ignored. Releasing, pressing
-                again, laps and respawns do not re-arm it. A restart begins a
-                new attempt.
+                of the race unless the last valid countdown sample or first
+                valid race sample was positive. A restart re-arms it. Laps and
+                respawns do not.
     PlayerCheckpointEvent:
       allOf:
         - $ref: '#/components/schemas/PlayerEvent'
