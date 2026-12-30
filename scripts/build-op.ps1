@@ -1,11 +1,18 @@
 [CmdletBinding()]
 param(
-    [ValidateSet("all", "shared", "unified", "diagnostics")]
-    [string]$Target = "all",
+    [string]$Target,
     [string]$OutputDirectory
 )
 
 $ErrorActionPreference = "Stop"
+
+# A single path installs the normal build. Reject misspelled targets before writing.
+if ($Target -and $Target -ne "diagnostics") {
+    if ($OutputDirectory -or ($Target -notmatch '[\\/]' -and $Target -notin '.', '..')) {
+        throw "Usage: build-op.ps1 [diagnostics] [output path]. Prefix a relative folder with .\"
+    }
+    $OutputDirectory = $Target
+}
 
 $repositoryRoot = Split-Path -Parent $PSScriptRoot
 if ([string]::IsNullOrWhiteSpace($OutputDirectory)) {

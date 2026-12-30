@@ -532,23 +532,26 @@ test('build checks both generated readers and excludes diagnostics from producti
   try {
     const run = (cmd, args) =>
       execFileSync(cmd, args, { cwd: root, stdio: 'pipe' })
-    run(process.execPath, ['dev/build.mjs'])
-    const dev = join(root, 'dist/dev/tm-webhooks.op')
-    const list = run('unzip', ['-Z1', dev]).toString().split('\n')
+    const build = (...args) => run('bash', ['scripts/build-op.sh', ...args])
+    const artifact = join(tmp, 'tm-webhooks.op')
+    for (const target of ['all', 'shared', 'unified', 'production', 'typo'])
+      assert.throws(() => build(target), /Usage:/)
+    assert.throws(() => build('diagnostics', tmp, 'extra'), /Usage:/)
+    build('diagnostics', tmp)
+    const list = run('unzip', ['-Z1', artifact]).toString().split('\n')
     for (const f of ['Probe', 'Queues', 'Stream', 'next', 'turbo'])
       assert.ok(list.includes('probe/' + f + '.as'))
     assert.doesNotMatch(
-      run('unzip', ['-p', dev, 'info.toml']).toString(),
+      run('unzip', ['-p', artifact, 'info.toml']).toString(),
       /siteid/
     )
-    assert.throws(() => run('python3', ['scripts/check-release.py', dev]))
-    writeFileSync(join(tmp, 'tm-webhooks.op'), readFileSync(dev))
-    run('bash', ['scripts/build-op.sh', 'all', tmp])
+    assert.throws(() => run('python3', ['scripts/check-release.py', artifact]))
+    build(tmp)
     assert.deepEqual(
       readdirSync(tmp).filter(n => n.endsWith('.op')),
       ['tm-webhooks.op']
     )
-    run('python3', ['scripts/check-release.py', join(tmp, 'tm-webhooks.op')])
+    run('python3', ['scripts/check-release.py', artifact])
   } finally {
     rmSync(tmp, { force: true, recursive: true })
   }
