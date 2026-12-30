@@ -41,6 +41,12 @@ function assertPosition(position) {
   }
 }
 
+function assertVehicle(vehicle) {
+  assert.ok(Number.isInteger(vehicle.speedKmh) && vehicle.speedKmh >= 0)
+  assert.ok(!('playerIndex' in vehicle))
+  assertPosition(vehicle.position)
+}
+
 async function readFixture(name) {
   const url = new URL(`fixtures/${name}`, import.meta.url)
   return JSON.parse(await readFile(url, 'utf8'))
@@ -77,12 +83,16 @@ function validateFixture(events, expectedEventTypes) {
     if (event === start) assert.ok(!('durationMs' in event))
     else assert.ok(Number.isInteger(event.durationMs) && event.durationMs >= 0)
 
+    assert.ok(!('vehicles' in event))
     if (event.type === 'round_start') {
+      assert.ok(!('vehicle' in event))
       assert.ok(!('players' in event) && !('attempts' in event))
       assert.ok(event.entries.length > 0)
       const players = new Set()
       const attempts = new Set()
-      for (const entry of event.entries) {
+      for (const [index, entry] of event.entries.entries()) {
+        assert.equal(entry.playerIndex, index)
+        if ('vehicle' in entry) assertVehicle(entry.vehicle)
         assertEntry(entry)
         assert.ok(!('attempt' in entry) && !('turnId' in entry))
         assert.notEqual(entry.attemptId, event.roundId)
@@ -135,12 +145,35 @@ function validateFixture(events, expectedEventTypes) {
       assert.notEqual(event.mode.type, 'script')
       if (event.mode.name === 'secret') assert.ok(event.mode.type)
     } else if (event.type === 'round_end') {
+      assert.ok(!('vehicle' in event) && !('players' in event))
+      if ('entries' in event) {
+        assert.ok(Array.isArray(event.entries) && event.entries.length > 0)
+        let previous = -1
+        for (const {
+          playerIndex,
+          player,
+          attemptId,
+          vehicle,
+        } of event.entries) {
+          assert.ok(
+            Number.isInteger(playerIndex) &&
+              playerIndex > previous &&
+              playerIndex < start.entries.length
+          )
+          const owner = start.entries[playerIndex]
+          assert.equal(attemptId, owner.attemptId)
+          assert.deepEqual(player, { playerId: owner.player.playerId })
+          assertVehicle(vehicle)
+          previous = playerIndex
+        }
+      }
       assert.ok(
         ['completed', 'restarted', 'aborted', 'unknown'].includes(
           event.endReason
         )
       )
     } else {
+      if ('vehicle' in event) assertVehicle(event.vehicle)
       const { player, attemptId } = event
       const entry = start.entries.find(
         e => e.player.playerId === player.playerId
@@ -251,6 +284,8 @@ for (const event of [arcade, score]) {
   for (const key of ['playerIds', 'attemptId', 'mapUid', 'captureComplete'])
     assert.ok(!(key in event))
 }
+assertVehicle(score.vehicle)
+assert.ok(!('vehicle' in arcade) && !('vehicle' in name))
 assert.match(arcade.turnId, uuid)
 assert.ok(arcade.player.name)
 assert.equal(name.type, 'player_name')
@@ -352,3 +387,51 @@ for (const events of [turboEvents, nextEvents]) {
     }
   }
 }
+
+// The roster keeps its identity when a car is unavailable or has moved.
+for (const events of [turboEvents, nextEvents]) {
+  const types = events.map(event => event.type)
+  const variant = structuredClone(events)
+  for (const player of variant[0].entries) assertVehicle(player.vehicle)
+  for (const event of variant.slice(1, -1)) assertVehicle(event.vehicle)
+  delete variant[0].entries[0].vehicle
+  delete variant[1].vehicle
+  delete variant.at(-1).entries
+  validateFixture(variant, types)
+  variant[0].vehicles = [events[0].entries[0].vehicle]
+  assert.throws(() => validateFixture(variant, types))
+  delete variant[0].vehicles
+  for (const value of [null, undefined, NaN, Infinity, '0']) {
+    variant[0].entries[0].vehicle = {
+      speedKmh: 0,
+      position: { x: 1, y: 2, z: value },
+    }
+    assert.throws(() => validateFixture(variant, types))
+  }
+}
+assert.ok(!('entries' in turboEvents.at(-1)))
+assert.equal(nextEvents.at(-1).entries[0].playerIndex, 1)
+for (const indices of [[], [0, 0], [1, 0], [2], [-1], [0.5]]) {
+  const variant = structuredClone(nextEvents)
+  const { vehicle } = variant.at(-1).entries[0]
+  variant.at(-1).entries = indices.map(playerIndex => ({
+    playerIndex,
+    attemptId: variant[0].entries[playerIndex]?.attemptId,
+    player: { playerId: variant[0].entries[playerIndex]?.player.playerId },
+    vehicle,
+  }))
+  assert.throws(() =>
+    validateFixture(
+      variant,
+      nextEvents.map(event => event.type)
+    )
+  )
+}
+const wrongDriver = structuredClone(nextEvents)
+wrongDriver.at(-1).entries[0].attemptId = driver.attemptId
+assert.throws(() =>
+  validateFixture(
+    wrongDriver,
+    nextEvents.map(event => event.type)
+  )
+)

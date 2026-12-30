@@ -8,14 +8,14 @@ Every event includes the [common fields](#common-fields). The table lists
 the additional fields. A verified Turbo Arcade turn also has a top-level
 `turnId` on every race event and its score.
 
-| Event                                                                          | Scope         | Additional fields                                            |
-| ------------------------------------------------------------------------------ | ------------- | ------------------------------------------------------------ |
-| [`round_start`](#round_start)                                                  | Round         | `roundId`, `entries`, `map`, `mode`                          |
-| [`first_throttle`](#first_throttle)                                            | Attempt       | `roundId`, `attemptId`, `player`, `durationMs`               |
-| [`checkpoint`, `lap`, `respawn`, `finish`](#checkpoint-lap-respawn-and-finish) | Attempt       | `roundId`, `attemptId`, `player`, `durationMs`, `checkpoint` |
-| [`round_end`](#round_end)                                                      | Round         | `roundId`, `durationMs`, `endReason`                         |
-| [`player_name`](#player_name-standard-turbo-hot-seat)                          | Hot Seat slot | `player`                                                     |
-| [`score`](#score)                                                              | Player        | `player`, `attemptIds`, plus `durationMs` only in Hot Seat   |
+| Event                                                                          | Scope         | Additional fields                                                                 |
+| ------------------------------------------------------------------------------ | ------------- | --------------------------------------------------------------------------------- |
+| [`round_start`](#round_start)                                                  | Round         | `roundId`, `entries`, `map`, `mode`                                               |
+| [`first_throttle`](#first_throttle)                                            | Attempt       | `roundId`, `attemptId`, `player`, `durationMs`, optional `vehicle`                |
+| [`checkpoint`, `lap`, `respawn`, `finish`](#checkpoint-lap-respawn-and-finish) | Attempt       | `roundId`, `attemptId`, `player`, `durationMs`, `checkpoint`, optional `vehicle`  |
+| [`round_end`](#round_end)                                                      | Round         | `roundId`, `durationMs`, `endReason`, optional `entries`                          |
+| [`player_name`](#player_name-standard-turbo-hot-seat)                          | Hot Seat slot | `player`                                                                          |
+| [`score`](#score)                                                              | Player        | `player`, `attemptIds`, plus `durationMs` and optional `vehicle` only in Hot Seat |
 
 ## Transport
 
@@ -109,10 +109,32 @@ timer continues preserves both IDs.
 player carry the same `attemptId` and only `player.playerId`, even if another
 player leaves.
 
-| Field       | Type              | Rules                                           |
-| ----------- | ----------------- | ----------------------------------------------- |
-| `player`    | [Player](#player) | Required snapshot at round start                |
-| `attemptId` | UUID string       | Required UUID v4, fresh per [attempt](#attempt) |
+| Field         | Type                 | Rules                                            |
+| ------------- | -------------------- | ------------------------------------------------ |
+| `player`      | [Player](#player)    | Full snapshot at start, only `playerId` at end   |
+| `attemptId`   | UUID string          | Required UUID v4, fresh per [attempt](#attempt)  |
+| `playerIndex` | non-negative integer | Zero-based position in the starting roster       |
+| `vehicle`     | [Vehicle](#vehicle)  | Optional at start, required on each ending entry |
+
+### Vehicle
+
+Round events keep samples with each driver's identity in `entries[].vehicle`.
+Individual race events carry `vehicle` alongside `player` and `attemptId`.
+A Hot Seat score can include a fresh sample for its single verified attempt.
+Name events and Arcade scores have no single observable attempt.
+
+| Field      | Type                 | Description             | Rules                                                             |
+| ---------- | -------------------- | ----------------------- | ----------------------------------------------------------------- |
+| `speedKmh` | non-negative integer | Displayed speed in km/h | Required, including zero                                          |
+| `position` | Position             | World coordinates       | Required, with finite numeric `x`, `y` and `z` in game axis order |
+
+The plugin copies `DisplaySpeed` and `Position` from the spawned
+`CTrackManiaPlayer` in Turbo or the driver's spawned `CSmScriptPlayer` in
+Next with entity state available. The sample describes the observation that
+triggered the event. A checkpoint or finish time can refer to an earlier
+crossing. A missing car, invalid position or different attempt leaves the
+sample absent. In particular, `round_end` never reuses the finish sample or
+reports a replacement car.
 
 ### Player
 
@@ -279,8 +301,8 @@ sequence to order them, even when a name arrives before the first race.
 | `source`        | Source               | Metadata describing the event producer | Required producer metadata                                   |
 
 Every race event carries `roundId`. All except `round_start` include
-`durationMs`, the elapsed race time in milliseconds. On `round_end` it is
-the last observed race time. A score can span rounds, so scores and name
+`durationMs`, the elapsed race time in milliseconds.
+A score can span rounds, so scores and name
 events omit `roundId`.
 
 For verified Turbo Arcade turns, `turnId` (UUID v4) stays the same from
@@ -327,6 +349,8 @@ until you can match its `attemptId` to a starting entry.
           "login": "player-one"
         }
       },
+      "playerIndex": 0,
+      "vehicle": { "speedKmh": 0, "position": { "x": 32, "y": 8, "z": 64 } },
       "attemptId": "657ac0da-d1d5-4071-94f8-99dc0917636b"
     }
   ],
@@ -356,12 +380,14 @@ until you can match its `attemptId` to a starting entry.
 
 Emitted once per player on the first positive throttle reading of the race
 unless the last valid countdown sample or first valid race sample was
-positive. A restart re-arms it. Laps and respawns do not.
+positive. A restart re-arms it. Laps and respawns do not. If Next confirms
+a replacement spawn later, the sample still comes from the press.
 
-| Additional field | Type              | Description        | Rules                                        |
-| ---------------- | ----------------- | ------------------ | -------------------------------------------- |
-| `player`         | [Player](#player) | Player reference   | Only `playerId`, matching the starting entry |
-| `attemptId`      | UUID string       | Run by this player | Required, matches the same starting entry    |
+| Additional field | Type                | Description                | Rules                                        |
+| ---------------- | ------------------- | -------------------------- | -------------------------------------------- |
+| `vehicle`        | [Vehicle](#vehicle) | Spawned car at observation | Optional                                     |
+| `player`         | [Player](#player)   | Player reference           | Only `playerId`, matching the starting entry |
+| `attemptId`      | UUID string         | Run by this player         | Required, matches the same starting entry    |
 
 ```json
 {
@@ -381,6 +407,7 @@ positive. A restart re-arms it. Laps and respawns do not.
   "player": {
     "playerId": "6799a01b-238b-44a4-9cb3-f9df73d5f5c7"
   },
+  "vehicle": { "speedKmh": 0, "position": { "x": 32, "y": 8, "z": 64 } },
   "attemptId": "657ac0da-d1d5-4071-94f8-99dc0917636b"
 }
 ```
@@ -394,11 +421,19 @@ positive. A restart re-arms it. Laps and respawns do not.
 | `respawn`    | A respawn action is detected for a player                | Indices identify the destination and are both `0` at start   |
 | `finish`     | A player finishes the round                              | Once per finisher, with the final `durationMs`               |
 
-| Additional field | Type              | Description                    | Rules                                        |
-| ---------------- | ----------------- | ------------------------------ | -------------------------------------------- |
-| `player`         | [Player](#player) | Player reference               | Only `playerId`, matching the starting entry |
-| `attemptId`      | UUID string       | Run by this player             | Required, matches the same starting entry    |
-| `checkpoint`     | Checkpoint        | Checkpoint state for the event | Required                                     |
+| Additional field | Type                | Description                    | Rules                                        |
+| ---------------- | ------------------- | ------------------------------ | -------------------------------------------- |
+| `vehicle`        | [Vehicle](#vehicle) | Spawned car at observation     | Optional                                     |
+| `player`         | [Player](#player)   | Player reference               | Only `playerId`, matching the starting entry |
+| `attemptId`      | UUID string         | Run by this player             | Required, matches the same starting entry    |
+| `checkpoint`     | Checkpoint          | Checkpoint state for the event | Required                                     |
+
+For `respawn`, `vehicle.position` is the observed destination. Turbo uses
+`NbRespawns` and Next uses the spawned script player's `CurrentRaceRespawns`.
+An MLFeed request alone does not establish a respawn. The first available
+counter reading establishes a baseline. If the count advances by several,
+only the last event can include the observed vehicle. The observation can
+follow the actual reset, so the coordinates can differ from the map landmark.
 
 #### Example
 
@@ -425,24 +460,39 @@ positive. A restart re-arms it. Laps and respawns do not.
     "checkpointLapIndex": 1,
     "lapNumber": 1
   },
+  "vehicle": { "speedKmh": 180, "position": { "x": 32, "y": 8, "z": 256 } },
   "attemptId": "657ac0da-d1d5-4071-94f8-99dc0917636b"
 }
 ```
 
 ### `round_end`
 
-Emitted when capture of the round ends. It adds `endReason` and contains no
-player fields.
+Emitted when capture of the round ends. Each ending entry contains the
+original `playerIndex`, `player.playerId`, `attemptId` and a fresh `vehicle`.
+Only observable cars are included, in starting order. Use `playerIndex` to
+look up the driver in `round_start.entries`. If no cars remain, the event
+omits `entries`.
+Next can still read a spawned car from the original driver's script after
+MLFeed removes the race record. A replacement attempt cannot supply a sample.
 
-| Additional field | Type | Description                     | Rules                                             |
-| ---------------- | ---- | ------------------------------- | ------------------------------------------------- |
-| `endReason`      | enum | Reason the captured round ended | `completed`, `restarted`, `aborted`, or `unknown` |
+`durationMs` is the greatest race time observed for the original roster,
+including the ending frame. Turbo uses the playground clock minus the
+driver's start time. Next uses the matching spawned script's nonnegative
+`CurrentRaceTime` at the end. If the clock is unavailable or has reset,
+the last observed time is retained. Vehicle samples always come from the
+ending frame.
+
+| Additional field | Type              | Description                     | Rules                                             |
+| ---------------- | ----------------- | ------------------------------- | ------------------------------------------------- |
+| `entries`        | [Entry](#entry)[] | Fresh vehicle samples           | Optional                                          |
+| `endReason`      | enum              | Reason the captured round ended | `completed`, `restarted`, `aborted`, or `unknown` |
 
 - **Turbo** reports elimination and an unfinished Arcade attempt that consumes
   a credit as `aborted`. The end-turn button also closes the entire turn.
   Phase and credit updates can lag a reset, so the plugin waits up to 250 ms
-  to distinguish an abort from a restart. It retains the last race time and
-  reports `unknown` if the evidence remains inconclusive.
+  to distinguish an abort from a restart. The wait does not advance the
+  race clock. Any vehicle sample comes from the frame that confirms the end.
+  The plugin reports `unknown` if the evidence remains inconclusive.
 - **Next** reports a captured finish as `completed`, a stable replacement
   spawn as `restarted` and other exits as `aborted`.
 
@@ -461,6 +511,14 @@ player fields.
     "pluginVersion": "<version>",
     "game": "turbo"
   },
+  "entries": [
+    {
+      "player": { "playerId": "6799a01b-238b-44a4-9cb3-f9df73d5f5c7" },
+      "attemptId": "657ac0da-d1d5-4071-94f8-99dc0917636b",
+      "playerIndex": 0,
+      "vehicle": { "speedKmh": 92, "position": { "x": 37, "y": 8, "z": 96 } }
+    }
+  ],
   "endReason": "completed"
 }
 ```
@@ -476,6 +534,7 @@ Read the map and mode from `round_start.map` and `round_start.mode`.
 | `player.playerId` | UUID string          | Score owner                     | Required, even before name confirmation |
 | `player.name`     | string               | Confirmed name                  | Omitted until confirmed in Hot Seat     |
 | `attemptIds`      | UUID[]               | This player's captured attempts | Required, unique, in capture order      |
+| `vehicle`         | [Vehicle](#vehicle)  | Fresh sample at score capture   | Optional for Hot Seat only              |
 | `turnId`          | UUID string          | Arcade turn                     | Required only in Arcade                 |
 | `durationMs`      | non-negative integer | Finish time in milliseconds     | Required only in Hot Seat               |
 
@@ -541,6 +600,7 @@ name. The same slot keeps its ID through handovers and renames.
     "name": "7777"
   },
   "attemptIds": ["657ac0da-d1d5-4071-94f8-99dc0917636b"],
+  "vehicle": { "speedKmh": 95, "position": { "x": 36, "y": 8, "z": 95 } },
   "durationMs": 28000
 }
 ```

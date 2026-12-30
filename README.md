@@ -37,6 +37,10 @@ Starting entries separate the confirmed `player.name` from the game's
 `player.profile.name`. Later player race events send only `player.playerId`
 and `attemptId` to identify the run.
 
+A spawned car's [speed and position](docs/webhook-contract.md#vehicle) appear in
+`entries[].vehicle` on round events and in `vehicle` on individual race events.
+Use the entry's `playerIndex` to find its starting slot even if other cars have left.
+
 Events can arrive out of order or more than once. Deduplicate by `eventId` and
 sort by `sequence` within each `sessionId`. Rounds, names and scores share
 one sequence until the local game, map, mode or Hot Seat roster changes. Delivery retries

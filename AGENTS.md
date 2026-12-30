@@ -1,3 +1,4 @@
 - Always keep the @openapi.yaml and @docs/webhook-contract.md files up to date with the webhook payload contract.
 - All changes must apply to both Trackmania Turbo and Trackmania Next.
-- Allways run `npx prettier -w .` after making changes to keep formatting consistent.
+- Never bump any version, including the plugin, webhook schema, or OpenAPI version, unless the user explicitly requests it.
+- Always run `npx prettier -w .` after making changes to keep formatting consistent.

@@ -58,16 +58,54 @@ LocalSession@ ObserveSession(LocalSession@ current, CGamePlayground@ playground,
     return current;
 }
 
-// Countdown observations precede the round roster. Match them by game player ID.
-LaunchThrottle@ ThrottleFor(array<LaunchThrottle@>@ players, uint id)
+// Only adapters know how to identify an attempt. Slots can move and IDs can
+// be reused, so compare the original player object as well as the two values.
+class DriverAttempt
 {
-    for (uint i = 0; i < players.Length; i++) {
-        if (players[i].enginePlayerId == id) return players[i];
+    private CGamePlayer@ driver;
+    private uint id;
+    private uint start;
+
+    DriverAttempt(CGamePlayer@ player, uint playerId, uint startTime)
+    {
+        @driver = player;
+        id = playerId;
+        start = startTime;
     }
-    LaunchThrottle@ input = LaunchThrottle();
-    input.enginePlayerId = id;
-    players.InsertLast(input);
+
+    bool Matches(const DriverAttempt@ other) const
+    {
+        return other !is null && driver is other.driver && id == other.id && start == other.start;
+    }
+}
+
+// A delayed press can precede the roster. Discard it if the ID gets reused.
+class DriverThrottle : LaunchThrottle
+{
+    CGamePlayer@ driver;
+    uint playerId;
+}
+
+LaunchThrottle@ ThrottleFor(array<DriverThrottle@>@ players, CGamePlayer@ driver, uint id)
+{
+    uint slot = 0;
+    while (slot < players.Length && players[slot].playerId != id) slot++;
+    if (slot < players.Length && players[slot].driver is driver) return players[slot];
+    DriverThrottle@ input = DriverThrottle();
+    @input.driver = driver;
+    input.playerId = id;
+    if (slot == players.Length) players.InsertLast(input);
+    else @players[slot] = input;
     return input;
+}
+
+VehicleSnapshot@ CaptureVehicle(uint displaySpeed, const vec3 &in position)
+{
+    if (!IsFinitePosition(position)) return null;
+    VehicleSnapshot@ vehicle = VehicleSnapshot();
+    vehicle.speedKmh = displaySpeed;
+    vehicle.position = position;
+    return vehicle;
 }
 
 GameAdapter@ CreateGameAdapter()
