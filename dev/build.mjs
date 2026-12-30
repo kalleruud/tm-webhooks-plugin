@@ -1,11 +1,9 @@
 import { execFileSync } from 'node:child_process'
 import {
   cpSync,
-  existsSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
-  renameSync,
   writeFileSync,
   rmSync,
   copyFileSync,
@@ -50,13 +48,6 @@ try {
     cwd: stage,
   })
   copyFileSync(archive, join(out, plugin + '.op'))
-  const legacy = join(out, 'tm-webhooks-dev.op')
-  if (existsSync(legacy)) {
-    const backup = existsSync(legacy + '.disabled')
-      ? legacy + '.' + Date.now() + '.disabled'
-      : legacy + '.disabled'
-    renameSync(legacy, backup)
-  }
   // Only replace our generated staging directory. Never zip the user's dist tree.
   const staged = join(out, plugin)
   rmSync(staged, { recursive: true, force: true })

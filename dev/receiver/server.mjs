@@ -47,11 +47,6 @@ export async function listen({
     }
     const input = new Framer()
     let codes, selection
-    function configure(name) {
-      selection = readCapture(api, captureFile)(name)
-      if (!selection.config.count)
-        throw new Error('No fields selected for ' + name)
-    }
     function finish(error) {
       if (peer?.socket !== socket) return
       peer = undefined
@@ -87,29 +82,24 @@ export async function listen({
               packet.readUInt32LE(8) !== api.schema
             )
               throw new Error('Invalid selection request or inventory mismatch')
-            configure(name)
+            selection = readCapture(api, captureFile)(name)
+            if (!selection.config.count)
+              throw new Error('No fields selected for ' + name)
             socket.write(selection.reply)
             return
           }
+          if (!selection) throw new Error('Expected field selection request')
           const result = decode(
             packet,
             api,
             codes,
             false,
-            selection?.full ? undefined : selection?.allowed
+            selection.full ? undefined : selection.allowed
           )
-          if (selection && result.summary.game !== selection.game)
+          if (result.summary.game !== selection.game)
             throw new Error('Game changed during capture')
           if (result.codes) {
             if (codes) throw new Error('Unexpected second dictionary')
-            // Older senders can only satisfy an unrestricted capture.
-            if (!selection) {
-              configure(result.summary.game)
-              if (!selection.full)
-                throw new Error(
-                  'Rebuild the diagnostics plugin to select fields'
-                )
-            }
             const id = recorder.start(packet, result.summary, selection.config)
             codes = result.codes
             log(

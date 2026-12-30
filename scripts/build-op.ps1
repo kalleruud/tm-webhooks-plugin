@@ -49,16 +49,6 @@ try {
     }
     Compress-Archive -LiteralPath $inputs -DestinationPath $temporaryZip -CompressionLevel Optimal
     Copy-Item -LiteralPath $temporaryZip -Destination $artifactPath -Force
-    # Keep the previous development archive without loading two plugins.
-    $legacy = Join-Path $outputDirectoryPath "tm-webhooks-dev.op"
-    if (Test-Path -LiteralPath $legacy -PathType Leaf) {
-        $backup = "$legacy.disabled"
-        if (Test-Path -LiteralPath $backup) {
-            $backup = "$legacy.$([guid]::NewGuid()).disabled"
-        }
-        Move-Item -LiteralPath $legacy -Destination $backup -ErrorAction Stop
-        Write-Output "Disabled previous development plugin at $backup"
-    }
     Write-Output "Created $artifactPath"
 } finally {
     Remove-Item -LiteralPath $temporaryDirectory -Recurse -Force -ErrorAction SilentlyContinue

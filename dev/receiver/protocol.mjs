@@ -14,8 +14,7 @@ export const signals = {
   'Author ghost': 64,
   'Race event': 128,
 }
-// A reserved field tag switches clocks for the following sections. Old
-// recordings have no switches and use the packet's Render clocks throughout.
+// A reserved field tag switches between callback and Render clocks.
 const phases = [
   'Render',
   'BeforeScripts',

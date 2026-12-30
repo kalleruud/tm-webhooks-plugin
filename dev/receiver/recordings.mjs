@@ -1,5 +1,4 @@
-// The recorder writes .tmw packets verbatim. These helpers read sessions
-// directly from disk, including captures made before the recorder stored schemas.
+// Decode each session with the catalog saved by its recorder.
 import {
   closeSync,
   createReadStream,
@@ -11,12 +10,11 @@ import {
 } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { Framer, HEADER, MAX_FRAME, decode, signals } from './protocol.mjs'
-import { recordingCatalog } from '../catalog.mjs'
 import { entryBytes, indexEntry, optionalFile, readCatalog } from './format.mjs'
 
 const pageEntries = 1024
 const pageBytes = entryBytes * pageEntries
-const namePattern = /^(turbo|next)-(\d{13})-([a-f0-9]{8}|clip)\.tmw$/
+const namePattern = /^(turbo|next)-(\d{13})-[a-f0-9]{8}\.tmw$/
 
 function readAt(fd, offset, n) {
   const bytes = Buffer.allocUnsafe(n)
@@ -83,41 +81,22 @@ class Index {
   }
 }
 
-function dictionary(path, current) {
+function dictionary(path) {
   const packet = packetAt(path, 0)
   const schema = packet.readUInt32LE(8)
-  const api =
-    readCatalog(dirname(path), schema) ??
-    (current && recordingCatalog(current, schema))
+  const api = readCatalog(dirname(path), schema)
   if (!api) throw new Error('Missing field catalog for schema ' + schema)
   const { codes, summary } = decode(packet, api)
   if (!codes) throw new Error('Missing recording dictionary')
   return { game: summary.game, codes, api, offset: packet.length }
 }
 
-function legacyMarkers(path) {
-  const markers = []
-  const lines = optionalFile(path + '.marks')?.toString('utf8') ?? ''
-  for (const line of lines.split('\n')) {
-    if (!line) continue
-    try {
-      const marker = JSON.parse(line)
-      if (typeof marker.name === 'string' && Number.isSafeInteger(marker.id))
-        markers.push(marker)
-    } catch {
-      /* Interrupted final marker. */
-    }
-  }
-  return markers
-}
-
 export class Recordings {
   files = new Map()
-  constructor({ directory, api, replayFile }) {
-    this.api = api
+  constructor({ directory, replayFile }) {
     if (replayFile) {
       const path = realpathSync(replayFile)
-      const { game } = dictionary(path, api)
+      const { game } = dictionary(path)
       this.files.set('replay', {
         id: 'replay',
         path,
@@ -135,7 +114,6 @@ export class Recordings {
         path: join(directory, file.name),
         game: match[1],
         started: Number(match[2]),
-        clip: match[3] === 'clip',
       })
     }
   }
@@ -148,7 +126,7 @@ export class Recordings {
   async open(id, { rebuildIndex = false } = {}) {
     const item = this.files.get(id)
     if (!item) return null
-    const { game, codes, api, offset } = dictionary(item.path, this.api)
+    const { game, codes, api, offset } = dictionary(item.path)
     if (game !== item.game) throw new Error('Recording game mismatch')
     const metadata = JSON.parse(optionalFile(item.path + '.json') ?? 'null')
     const index = new Index(offset)
@@ -192,7 +170,6 @@ export class Recordings {
       codes,
       api,
       metadata,
-      markers: legacyMarkers(item.path),
       partial: index.size !== bytes || !!metadata?.error,
     }
   }

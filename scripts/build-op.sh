@@ -34,13 +34,4 @@ rm -f -- "$artifact"
   cd -- "$repository_root"
   zip -rq "$artifact" info.toml src
 )
-legacy="$output_directory/tm-webhooks-dev.op"
-if [[ -f "$legacy" ]]; then
-  backup="$legacy.disabled"
-  if [[ -e "$backup" ]]; then
-    backup="$(mktemp "$legacy.XXXXXXXX.disabled")"
-  fi
-  mv -- "$legacy" "$backup"
-  printf 'Disabled previous development plugin at %s\n' "$backup"
-fi
 printf 'Created %s\n' "$artifact"

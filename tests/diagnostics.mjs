@@ -13,13 +13,12 @@ import {
   mkdtempSync,
   rmSync,
   statSync,
-  symlinkSync,
 } from 'node:fs'
 import { execFileSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
-import { catalog, inventory, recordingCatalog } from '../dev/catalog.mjs'
+import { catalog, inventory } from '../dev/catalog.mjs'
 import { layout, readCapture } from '../dev/selection.mjs'
 import { generate } from '../dev/generate.mjs'
 import { Framer, decode, MAX_FRAME } from '../dev/receiver/protocol.mjs'
@@ -310,7 +309,7 @@ for (const game of ['turbo', 'next']) {
       const { directory, open } = await receiver(t)
       const socket = open()
       t.after(() => socket.destroy())
-      await once(socket, 'connect')
+      await negotiate(socket, game)
       await transmit(socket, [header, packet])
       const archive = new Recordings({ directory })
       const session = await archive.open(archive.list()[0].id)
@@ -449,31 +448,6 @@ for (const game of ['turbo', 'next']) {
   )
   test(
     game +
-      ' replays the original inventory while keeping the live protocol strict',
-    async () => {
-      const previous = 0x3b5c29e8
-      assert.equal(recordingCatalog(api, previous).schema, previous)
-      const { header, packet, nativeName } = fixture(game)
-      for (const p of [header, packet]) p.writeUInt32LE(previous, 8)
-      assert.throws(() => decode(header, api), /mismatch/)
-      const directory = mkdtempSync(join(tmpdir(), 'tmw-old-'))
-      const replayFile = join(directory, 'old.tmw')
-      try {
-        appendFileSync(replayFile, Buffer.concat([header, packet]))
-        const archived = new Recordings({ api, replayFile })
-        const saved = await archived.open('replay')
-        assert.equal(
-          decode(archived.read(saved, 1), saved.api, saved.codes, true).rows[0]
-            .value,
-          JSON.stringify(nativeName)
-        )
-      } finally {
-        rmSync(directory, { recursive: true, force: true })
-      }
-    }
-  )
-  test(
-    game +
       ' preserves typed data, order, duplicate events and unknown enum numbers',
     () => {
       const { header, packet, nativeName, position, label } = fixture(game)
@@ -568,16 +542,11 @@ test('build checks both generated readers and excludes diagnostics from producti
       /siteid/
     )
     assert.throws(() => run('python3', ['scripts/check-release.py', dev]))
-    writeFileSync(join(tmp, 'tm-webhooks-dev.op'), 'previous build')
     writeFileSync(join(tmp, 'tm-webhooks.op'), readFileSync(dev))
     run('bash', ['scripts/build-op.sh', 'all', tmp])
     assert.deepEqual(
       readdirSync(tmp).filter(n => n.endsWith('.op')),
       ['tm-webhooks.op']
-    )
-    assert.equal(
-      readFileSync(join(tmp, 'tm-webhooks-dev.op.disabled'), 'utf8'),
-      'previous build'
     )
     run('python3', ['scripts/check-release.py', join(tmp, 'tm-webhooks.op')])
   } finally {
@@ -775,16 +744,6 @@ test('new numeric bindings retain their widths in live and offline decoding', ()
   }
 })
 
-test('adding reviewed fields preserves both early recording dictionaries', () => {
-  const rows = inventory()
-  rows[0].fields.ExampleValue = 'Opaque'
-  rows[0].blocked = ['ExampleValue'] // first opaque field on this class
-  rows[44].fields.ExampleValue = 'float' // class with an existing method
-  const extended = catalog(rows)
-  for (const hash of [0x3b5c29e8, 0x0f053d2a])
-    assert.equal(recordingCatalog(extended, hash).schema, hash)
-})
-
 test('capture config validates both games and exclusions win', async t => {
   const { captureFile, configure } = await receiver(t)
   const readSelection = () => readCapture(api, captureFile)
@@ -900,7 +859,7 @@ for (const game of ['turbo', 'next']) {
   )
 }
 
-test('the receiver refuses unselected values, legacy filtered streams and stale or invalid requests', async t => {
+test('the receiver requires negotiation and refuses unselected values or invalid requests', async t => {
   const { open, configure, errors, send } = await receiver(t)
   const game = 'turbo'
   const { header, packet } = fixture(game)
@@ -918,7 +877,9 @@ test('the receiver refuses unselected values, legacy filtered streams and stale 
   const filtered = open()
   await negotiate(filtered, game)
   await refuse(filtered, header, /Unselected/)
-  await refuse(open(), header, /Rebuild/)
+  await refuse(open(), header, /Expected field selection/)
+  configure({ include: ['*'] })
+  await refuse(open(), header, /Expected field selection/)
   const stale = frame(game, 5)
   stale.writeUInt32LE(api.schema + 1, 8)
   await refuse(open(), stale, /inventory mismatch/)
@@ -936,7 +897,7 @@ test('receiver allows only submissions from the LAN and the extra sender', async
   const { open, send, receipts, directory } = await receiver(t, { sender })
   await once(open(other), 'close')
   const socket = open(sender)
-  await once(socket, 'connect')
+  await negotiate(socket, 'turbo')
   const { header, packet } = fixture('turbo')
   await transmit(socket, [header, packet])
   await once(open(sender), 'close')
@@ -998,7 +959,7 @@ for (const game of ['turbo', 'next']) {
         return p
       }
       const socket = open()
-      await once(socket, 'connect')
+      await negotiate(socket, game)
       socket.write(header.subarray(0, 7))
       socket.write(header.subarray(7))
       assert.deepEqual(await readReply(socket, 4), header.subarray(0, 4))
@@ -1021,7 +982,7 @@ for (const game of ['turbo', 'next']) {
       await closed
 
       const other = open()
-      await once(other, 'connect')
+      await negotiate(other, game)
       await transmit(other, [header, packet])
       service.close()
       const offline = new Recordings({ directory })
@@ -1047,16 +1008,16 @@ for (const game of ['turbo', 'next']) {
       assert.equal(next.partial, false)
       assert.equal(next.metadata.error, null)
       assert.equal(next.metadata.samples, 1)
-      // A legacy index omitted the event seen only at Render.
+      // Rebuild a corrupted bookmark from the raw sample in memory.
       const marks = [{ name: 'Race event', id: 1 }]
       assert.deepEqual(next.index.bookmarks(), marks)
       const indexPath = next.item.path + '.idx'
-      const legacy = readFileSync(indexPath)
-      legacy[30] = 0
-      writeFileSync(indexPath, legacy)
+      const damaged = readFileSync(indexPath)
+      damaged[30] = 0
+      writeFileSync(indexPath, damaged)
       const rebuilt = await offline.open(next.item.id, { rebuildIndex: true })
       assert.deepEqual(rebuilt.index.bookmarks(), marks)
-      assert.deepEqual(readFileSync(indexPath), legacy)
+      assert.deepEqual(readFileSync(indexPath), damaged)
       assert.deepEqual(offline.read(rebuilt, 1), packet)
       for (const path of [
         file,
@@ -1091,6 +1052,8 @@ for (const game of ['turbo', 'next']) {
       stored.classes[0].members[0].name = 'unexpected'
       writeFileSync(catalogPath, JSON.stringify(stored))
       await assert.rejects(offline.open(id), /catalog mismatch/)
+      rmSync(catalogPath)
+      await assert.rejects(offline.open(id), /Missing field catalog/)
     }
   )
 
@@ -1116,7 +1079,7 @@ for (const game of ['turbo', 'next']) {
       assert.equal(await post(bytes), 204)
       const { header, packet } = fixture(game)
       const socket = open()
-      await once(socket, 'connect')
+      await negotiate(socket, game)
       await transmit(socket, [header])
       assert.equal(await post(bytes), 204)
       await transmit(socket, [packet, packet])
@@ -1168,7 +1131,7 @@ test('failed storage refuses acknowledgements and returns retryable webhook erro
     reserveBytes: Infinity,
   })
   const socket = open()
-  await once(socket, 'connect')
+  await negotiate(socket, 'turbo')
   const bytes = []
   socket.on('data', buf => bytes.push(buf))
   const closed = once(socket, 'close')
@@ -1184,7 +1147,7 @@ test('failed storage refuses acknowledgements and returns retryable webhook erro
 test('failed receipt writes do not acknowledge the body or end the game stream', async t => {
   const { open, send, errors, directory } = await receiver(t)
   const socket = open()
-  await once(socket, 'connect')
+  await negotiate(socket, 'next')
   const { header, packet } = fixture('next')
   await transmit(socket, [header])
   mkdirSync(join(directory, 'receipts.jsonl'))
@@ -1193,28 +1156,4 @@ test('failed receipt writes do not acknowledge the body or end the game stream',
   assert.deepEqual(readdirSync(join(directory, 'hooks')), [])
   await transmit(socket, [packet])
   socket.destroy()
-})
-
-test('standalone old captures recover exact packets and legacy markers without a schema snapshot', async t => {
-  const directory = mkdtempSync(join(tmpdir(), 'tmw-legacy-'))
-  t.after(() => rmSync(directory, { recursive: true, force: true }))
-  const id = 'turbo-1798485795800-clip'
-  const file = join(directory, id + '.tmw')
-  const { header, packet } = fixture('turbo')
-  writeFileSync(file, Buffer.concat([header, packet, packet.subarray(0, 19)]))
-  writeFileSync(file + '.marks', '{"name":"finish","id":1}\n{"name"')
-  const reader = new Recordings({ directory, api })
-  const session = await reader.open(id)
-  assert.equal(session.metadata, null)
-  assert.equal(session.partial, true)
-  assert.deepEqual(session.markers, [{ name: 'finish', id: 1 }])
-  assert.deepEqual(reader.read(session, 1), packet)
-
-  const replayFile = join(directory, 'turbo-1798485795801-clip.tmw')
-  symlinkSync(file, replayFile)
-  assert.equal(new Recordings({ directory, api }).list().length, 1)
-  const linked = new Recordings({ replayFile, api })
-  const replay = await linked.open('replay')
-  assert.deepEqual(replay.markers, session.markers)
-  assert.deepEqual(linked.read(replay, 1), packet)
 })
