@@ -41,22 +41,6 @@ class NextGameAdapter : GameAdapter
             EndInterruptedRound(observation);
             return observation;
         }
-        auto playground = app.CurrentPlayground;
-        // Retain only engine racers still present; replacement objects get new IDs.
-        for (int i = int(identityPlayers.Length) - 1; i >= 0; i--) {
-            bool present;
-            for (uint p = 0; p < playground.Players.Length; p++) {
-                if (identityPlayers[i] is cast<CSmPlayer>(playground.Players[p])) { present = true; break; }
-            }
-            if (!present) { identityPlayers.RemoveAt(i); participantIds.RemoveAt(i); }
-        }
-        observation.local = app.Network !is null && app.Network.PlaygroundClientScriptAPI !is null &&
-            app.Network.PlaygroundClientScriptAPI.IsServerOrSolo;
-        if (!observation.local) {
-            identityPlayers.Resize(0);
-            participantIds.Resize(0);
-        }
-        @observation.map = ReadNextMap(app);
         if (lastMap != app.RootMap.IdName) {
             bool mapChangedDuringRound = lastMap.Length > 0 && roundActive;
             identityPlayers.Resize(0);
@@ -69,6 +53,30 @@ class NextGameAdapter : GameAdapter
                 observation.endReason = "aborted";
                 return observation;
             }
+        }
+        // A missing client API is inconclusive. Pause observation without
+        // discarding the racer identities held by the active round.
+        if (app.Network is null || app.Network.PlaygroundClientScriptAPI is null) {
+            observation.active = roundActive;
+            return observation;
+        }
+        if (!app.Network.PlaygroundClientScriptAPI.IsServerOrSolo) {
+            identityPlayers.Resize(0);
+            participantIds.Resize(0);
+            throttles.Resize(0);
+            EndInterruptedRound(observation);
+            return observation;
+        }
+        observation.local = true;
+        @observation.map = ReadNextMap(app);
+        auto playground = app.CurrentPlayground;
+        // Retain only engine racers still present; replacement objects get new IDs.
+        for (int i = int(identityPlayers.Length) - 1; i >= 0; i--) {
+            bool present;
+            for (uint p = 0; p < playground.Players.Length; p++) {
+                if (identityPlayers[i] is cast<CSmPlayer>(playground.Players[p])) { present = true; break; }
+            }
+            if (!present) { identityPlayers.RemoveAt(i); participantIds.RemoveAt(i); }
         }
         bool playerDriving;
         for (uint i = 0; i < playground.GameTerminals.Length; i++) {
@@ -90,7 +98,7 @@ class NextGameAdapter : GameAdapter
             int raceTime = feedPlayer.CurrentRaceTime;
             bool readyToStart = feedPlayer.SpawnStatus == MLFeed::SpawnStatus::Spawned && raceTime >= 0;
             LaunchThrottle@ throttle;
-            if (observation.local && (raceTime < 0 || readyToStart)) {
+            if (raceTime < 0 || readyToStart) {
                 @throttle = ThrottleFor(throttles, smPlayer.User.Id.Value);
                 throttle.Observe(feedPlayer.StartTime, raceTime, ReadNextPlayerThrottle(app, smPlayer));
             }
@@ -120,6 +128,7 @@ class NextGameAdapter : GameAdapter
             attempt.participantId = ParticipantId(smPlayer, NextServerModeName(app) + ":" + playground.GameTerminals.Length);
             observation.attempts.InsertLast(attempt);
             PlayerObservation@ state = PlayerObservation();
+            state.racerId = attempt.participantId;
             @state.player = player;
             state.durationMs = uint(raceTime);
             if (readyToStart && throttle !is null) state.firstThrottleMs = throttle.TakeFirstPressMs();
@@ -144,14 +153,13 @@ class NextGameAdapter : GameAdapter
         }
         bool splitScreen = playground.GameTerminals.Length > 1 || observation.players.Length > 1;
         @observation.mode = ReadNextMode(app, splitScreen);
-        observation.active = observation.local && !observation.playerStates.IsEmpty();
+        observation.active = !observation.playerStates.IsEmpty();
         if (observation.active) {
             observation.sessionKey = app.RootMap.IdName + ":" + activeSpawnIndex;
         } else if (roundActive && !roundCompleted && !replacementSpawnReady) {
             observation.active = true;
             observation.sessionKey = app.RootMap.IdName + ":" + activeSpawnIndex;
         } else {
-            if (roundActive) observation.local = true;
             observation.endReason = roundCompleted
                 ? "completed"
                 : (replacementSpawnReady ? "restarted" : "aborted");

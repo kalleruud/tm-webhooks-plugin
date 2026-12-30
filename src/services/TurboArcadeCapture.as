@@ -24,6 +24,7 @@ class TurboArcadeCapture
     array<string> attempts;
     array<string> participantIds;
     array<string> participantSources;
+    array<string> capturedParticipantIds;
 
     TurboArcadeCapture(WebhookDelivery@ sender) { @delivery = sender; }
 
@@ -33,6 +34,7 @@ class TurboArcadeCapture
         attempts.Resize(0);
         participantIds.Resize(0);
         participantSources.Resize(0);
+        capturedParticipantIds.Resize(0);
         submittedName = "";
         pendingIndex = -1;
         complete = false;
@@ -183,6 +185,9 @@ class TurboArcadeCapture
                 continue;
             }
             attempts.InsertLast(player.attemptId);
+            if (capturedParticipantIds.Find(player.participantId) < 0) {
+                capturedParticipantIds.InsertLast(player.participantId);
+            }
         }
     }
 
@@ -198,7 +203,7 @@ class TurboArcadeCapture
         event.turnId = turnId;
         event.mapUid = mapUid;
         event.attemptIds = attempts;
-        event.participantIds = participantIds;
+        event.participantIds = capturedParticipantIds;
         event.captureComplete = complete;
         @event.player = PlayerSnapshot();
         event.player.name = submittedName;

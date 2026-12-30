@@ -1,5 +1,6 @@
 class TrackedPlayer
 {
+    string racerId;
     bool throttled;
     bool finished;
     uint checkpointIndex;
@@ -16,7 +17,6 @@ class RoundTracker
     uint lastDurationMs;
     array<PlayerSnapshot@> roster;
     array<AttemptSnapshot@> attempts;
-    array<string> sourceParticipants;
     array<TrackedPlayer@> tracked;
     MapSnapshot@ roundMap;
 
@@ -53,7 +53,7 @@ class RoundTracker
         // Allocate before start so every event for this attempt shares its UUID.
         roster.Resize(0);
         attempts.Resize(0);
-        sourceParticipants.Resize(0);
+        tracked.Resize(observation.players.Length);
         for (uint i = 0; i < observation.players.Length; i++) {
             PlayerSnapshot@ source = observation.players[i];
             PlayerSnapshot@ player = PlayerSnapshot();
@@ -63,7 +63,8 @@ class RoundTracker
             attempt.attemptId = CreateUuidV4();
             auto context = observation.attempts[i];
             attempt.participantId = context.participantId;
-            sourceParticipants.InsertLast(context.participantId);
+            @tracked[i] = TrackedPlayer();
+            tracked[i].racerId = observation.playerStates[i].racerId;
             // A shared engine racer cannot identify unverified human handovers.
             if (context.sessionId.Length == 0 && observation.sharedRacer) {
                 attempt.participantId = CreateUuidV4();
@@ -79,8 +80,6 @@ class RoundTracker
         }
         @roundMap = observation.map;
         if (roundMap !is null) @roundMap.landmarks = ReadMapLandmarks();
-        tracked.Resize(roster.Length);
-        for (uint i = 0; i < tracked.Length; i++) @tracked[i] = TrackedPlayer();
         CapturedEvent@ event = NewEvent("start", 0);
         event.players = roster;
         event.attempts = attempts;
@@ -89,17 +88,21 @@ class RoundTracker
         Enqueue(event);
     }
 
+    int RacerIndex(PlayerObservation@ state)
+    {
+        if (state is null || state.player is null || state.racerId.Length == 0) return -1;
+        for (uint i = 0; i < tracked.Length; i++) {
+            if (tracked[i].racerId == state.racerId) return int(i);
+        }
+        return -1;
+    }
+
     void CapturePlayers(GameObservation@ observation)
     {
         auto states = observation.playerStates;
         for (uint i = 0; i < states.Length; i++) {
             PlayerObservation@ state = states[i];
-            if (state is null || state.player is null || state.player.playerIndex >= observation.attempts.Length) continue;
-            string participant = observation.attempts[state.player.playerIndex].participantId;
-            int matched = -1;
-            for (uint p = 0; p < sourceParticipants.Length; p++) {
-                if (sourceParticipants[p] == participant) { matched = int(p); break; }
-            }
+            int matched = RacerIndex(state);
             // A compacted roster index is not evidence of the same participant.
             // New/unmatched racers wait for the next captured round.
             if (matched < 0) continue;
@@ -157,7 +160,6 @@ class RoundTracker
         running = false;
         roster.Resize(0);
         attempts.Resize(0);
-        sourceParticipants.Resize(0);
         tracked.Resize(0);
         @roundMap = null;
     }

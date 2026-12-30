@@ -141,6 +141,7 @@ class TurboGameAdapter : GameAdapter
             attempt.participantId = ParticipantId(tmPlayer, app.PlaygroundScript.ServerModeName + ":" + playground.GameTerminals.Length);
             observation.attempts.InsertLast(attempt);
             PlayerObservation@ state = PlayerObservation();
+            state.racerId = attempt.participantId;
             @state.player = player;
             state.durationMs = app.PlaygroundScript.Now > tmPlayer.RaceStartTime
                 ? app.PlaygroundScript.Now - tmPlayer.RaceStartTime

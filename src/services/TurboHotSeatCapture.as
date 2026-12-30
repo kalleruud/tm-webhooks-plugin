@@ -129,10 +129,11 @@ class TurboHotSeatCapture
         if (!valid || slot < 0 || !round.running || observation is null || !observation.active || round.sessionKey != observation.sessionKey) return;
         for (uint i = 0; i < observation.playerStates.Length; i++) {
             auto state = observation.playerStates[i];
-            if (state is null || state.player is null || !state.finished || state.finishDurationMs < 0 || state.player.playerIndex >= round.roster.Length) continue;
-            auto snapshot = round.attempts[state.player.playerIndex];
+            int index = round.RacerIndex(state);
+            if (index < 0 || !state.finished || state.finishDurationMs < 0) continue;
+            auto snapshot = round.attempts[index];
             if (snapshot.sessionId != sessionId || snapshot.attemptId == scoredAttempt ||
-                !round.tracked[state.player.playerIndex].finished) continue;
+                !round.tracked[index].finished) continue;
             HotSeatParticipant@ owner;
             for (uint p = 0; p < participants.Length; p++) {
                 if (participants[p].id == snapshot.participantId) { @owner = participants[p]; break; }

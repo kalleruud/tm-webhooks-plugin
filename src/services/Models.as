@@ -55,6 +55,8 @@ class ModeSnapshot
 class PlayerObservation
 {
     PlayerSnapshot@ player;
+    // Internal engine identity survives gaps in the local name/score UI.
+    string racerId;
     uint durationMs;
     int checkpointDurationMs = -1;
     int finishDurationMs = -1;
