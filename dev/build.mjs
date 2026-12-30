@@ -13,35 +13,15 @@ import {
 import { tmpdir } from 'node:os'
 import { resolve, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { catalog, inventory } from './catalog.mjs'
+import { catalog } from './catalog.mjs'
 import { generate } from './generate.mjs'
 
 const root = fileURLToPath(new URL('../', import.meta.url))
 const dev = join(root, 'dev')
 const out = resolve(root, 'dist/dev')
 const plugin = 'tm-webhooks'
-const rows = inventory()
-const api = catalog(rows)
+const api = catalog()
 const update = process.argv.includes('--update-readers')
-const docs = join(root, 'docs/race-diagnostics-apis.html')
-const html = readFileSync(docs, 'utf8')
-const tag = '<script id="inventory" type="application/json">'
-const raw = html.split(tag)[1]?.split('</script>')[0]
-if (!raw) throw new Error('Missing inventory in ' + docs)
-if (JSON.stringify(JSON.parse(raw)) !== JSON.stringify(rows)) {
-  if (!update)
-    throw new Error(
-      'Outdated API documentation. Run node dev/build.mjs --update-readers'
-    )
-  const json = JSON.stringify(rows, null, 2).replaceAll('<', '\\u003c')
-  writeFileSync(
-    docs,
-    html.replace(
-      raw,
-      () => '\n      ' + json.replaceAll('\n', '\n      ') + '\n    '
-    )
-  )
-}
 
 // Check in the readers so a fresh PowerShell checkout needs no JS runtime.
 for (const game of ['turbo', 'next']) {

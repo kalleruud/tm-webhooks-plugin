@@ -73,39 +73,6 @@ missing.
 
 Trackmania Turbo does not require those helper plugins.
 
-## Local race diagnostics
-
-Use the separate [development plugin and receiver](docs/diagnostics.md) to
-inspect raw readings from both games. The [API inventory](docs/race-diagnostics-apis.html)
-lists the fields, event types and source paths. The [test plan](docs/race-diagnostics-research.md)
-explains what to check in each mode.
-
-From PowerShell on the gaming PC, build straight into Turbo's Plugins folder.
-
-```powershell
-.\scripts\build-op.ps1 diagnostics "$env:USERPROFILE\OpenplanetTurbo\Plugins"
-```
-
-For Next use `OpenplanetNext` in the path. Both targets write `tm-webhooks.op`.
-The latest build replaces the previous one. Close the game before switching.
-
-Run `bun dev/inspect.ts` on the [receiver machine](docs/diagnostics.md#start-the-receiver).
-It prints two URLs. In **TM Webhooks (Development)** settings, paste the
-`tcp://` URL into **Local diagnostics → Receiver URL**. To record normal events
-too, clear any authentication token and paste the `http://` URL into
-**Webhook → Endpoint URL**. Select **TM Webhooks diagnostics → Start capture**,
-play through name registration, then choose **Stop capture** and wait for **Off**.
-
-To [choose fields](docs/diagnostics.md#choose-what-to-record), edit
-[dev/capture.json](dev/capture.json) on the receiver and restart capture in
-the plugin. Run `bun dev/inspect.ts --list` to preview the selection. The
-default includes every eligible field.
-
-Agents can [read the recordings directly](docs/diagnostics.md#read-a-recording-directly)
-after the receiver stops. See [recording and storage](docs/diagnostics.md#record-and-review-a-full-race)
-for file formats, retention and disk usage. The production package and normal
-webhook contract are unchanged.
-
 ## Build
 
 Build the shared package on Windows:

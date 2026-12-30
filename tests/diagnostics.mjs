@@ -553,7 +553,7 @@ test('reject malformed messages, incompatible inventories and partial data', () 
   )
 })
 
-test('build checks the inventory and excludes diagnostics from production', () => {
+test('build checks both generated readers and excludes diagnostics from production', () => {
   const tmp = mkdtempSync(join(tmpdir(), 'tm-webhooks-release-'))
   try {
     const run = (cmd, args) =>

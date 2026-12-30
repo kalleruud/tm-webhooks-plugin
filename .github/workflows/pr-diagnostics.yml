@@ -4,7 +4,6 @@ on:
   pull_request:
     paths:
       - 'dev/**'
-      - 'docs/race-diagnostics-apis.html'
       - 'tests/diagnostics.mjs'
       - 'scripts/check-release.py'
       - 'scripts/build-op.*'
