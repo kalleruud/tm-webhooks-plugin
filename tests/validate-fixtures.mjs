@@ -37,6 +37,12 @@ function assertPlayer(player, index) {
   }
 }
 
+function assertPosition(position) {
+  for (const axis of ['x', 'y', 'z']) {
+    assert.ok(Number.isFinite(position?.[axis]))
+  }
+}
+
 async function readFixture(name) {
   return JSON.parse(
     await readFile(new URL(`fixtures/${name}`, import.meta.url))
@@ -101,6 +107,14 @@ function validateFixture(events, expectedEventTypes) {
         }
         assert.ok(Number.isInteger(event.map.checkpointsPerLap))
         assert.ok(event.map.checkpointsPerLap >= 0)
+        if ('startPosition' in event.map)
+          assertPosition(event.map.startPosition)
+        for (const field of ['checkpointPositions', 'finishPositions']) {
+          if (!(field in event.map)) continue
+          const positions = event.map[field]
+          assert.ok(Array.isArray(positions) && positions.length > 0)
+          positions.forEach(assertPosition)
+        }
       }
       assert.ok(
         [
@@ -171,6 +185,46 @@ assert.ok(!('accountId' in nextEvents[2].player))
 console.log(
   `Validated ${turboEvents.length + nextEvents.length} webhook event fixtures.`
 )
+
+// The original fixtures cover unavailable geometry. Landmark lists are
+// independent of an unambiguous spawn, checkpoint counts and lap counts.
+for (const events of [turboEvents, nextEvents]) {
+  const types = events.map(event => event.type)
+  const variant = structuredClone(events)
+  const map = variant[0].map
+  const a = { x: 0, y: 0.5, z: -12 }
+  const b = { x: 32, y: -1, z: 0 }
+  map.finishPositions = [b, a]
+  validateFixture(variant, types)
+  map.checkpointPositions = [b, a, a, b]
+  validateFixture(variant, types)
+  map.startPosition = a
+  validateFixture(variant, types)
+  for (const invalid of [
+    null,
+    {},
+    [0, 0, 0],
+    { ...a, y: '0' },
+    { ...b, z: NaN },
+  ]) {
+    map.startPosition = invalid
+    assert.throws(() => validateFixture(variant, types))
+  }
+  delete map.startPosition
+  for (const field of ['checkpointPositions', 'finishPositions']) {
+    for (const invalid of [
+      null,
+      a,
+      [],
+      [a, { x: 1, y: 2 }],
+      [{ ...b, x: Infinity }],
+    ]) {
+      map[field] = invalid
+      assert.throws(() => validateFixture(variant, types))
+    }
+    delete map[field]
+  }
+}
 
 // Validate every recognized level and omission, using complete event fixtures
 // from each game. Invalid strings and null must fail rather than imply a level.

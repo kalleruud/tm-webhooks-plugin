@@ -173,6 +173,30 @@ MapSnapshot@ ReadNextMap(CTrackMania@ app)
     return map;
 }
 
+MapLandmarks@ ReadNextLandmarks(CSmArenaClient@ playground)
+{
+    if (playground is null || playground.Arena is null) return null;
+    auto arena = playground.Arena;
+    MapLandmarks@ landmarks = MapLandmarks();
+    uint spawns = 0;
+    for (uint i = 0; i < arena.MapLandmarks.Length; i++) {
+        auto landmark = arena.MapLandmarks[i];
+        if (landmark is null) return null;
+        if (landmark.PlayerSpawn !is null) {
+            spawns++;
+            landmarks.start = landmark.Position;
+        }
+        // Spawn and waypoint roles can overlap. A lap gate alone doesn't
+        // establish a finish, and isn't an intermediate checkpoint.
+        auto waypoint = landmark.Waypoint;
+        if (waypoint is null) continue;
+        if (waypoint.IsFinish) landmarks.finishes.InsertLast(landmark.Position);
+        else if (!waypoint.IsMultiLap) landmarks.checkpoints.InsertLast(landmark.Position);
+    }
+    landmarks.hasStart = spawns == 1;
+    return landmarks;
+}
+
 ModeSnapshot@ ReadNextMode(CTrackMania@ app, bool splitScreen)
 {
     ModeSnapshot@ mode = ModeSnapshot();
