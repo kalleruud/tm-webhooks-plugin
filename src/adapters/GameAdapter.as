@@ -26,6 +26,22 @@ GameAdapter@ CreateGameAdapter()
 #endif
 }
 
+// Only read geometry when the tracker is about to emit a start. A failed
+// read must not publish a partial list or interrupt the round.
+MapLandmarks@ ReadMapLandmarks()
+{
+    try {
+#if TMNEXT
+        return ReadNextLandmarks(cast<CSmArenaClient>(GetApp().CurrentPlayground));
+#elif TURBO
+        return ReadTurboLandmarks(cast<CTrackManiaNetwork>(GetApp().Network));
+#endif
+    } catch {
+        warn("[detect] Could not read map landmarks for this start.");
+    }
+    return null;
+}
+
 string AdapterGameName()
 {
 #if TMNEXT

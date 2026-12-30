@@ -46,6 +46,7 @@ class RoundTracker
         lastDurationMs = 0;
         roster = observation.players;
         @roundMap = observation.map;
+        if (roundMap !is null) @roundMap.landmarks = ReadMapLandmarks();
         tracked.Resize(roster.Length);
         for (uint i = 0; i < tracked.Length; i++) @tracked[i] = TrackedPlayer();
         CapturedEvent@ event = NewEvent("start", 0);

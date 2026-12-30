@@ -306,6 +306,17 @@ components:
           type: integer
           format: int64
           minimum: 0
+    Position:
+      type: object
+      description: World coordinates in the game's coordinate system.
+      required: [x, y, z]
+      properties:
+        x:
+          type: number
+        y:
+          type: number
+        z:
+          type: number
     Map:
       type: object
       additionalProperties: true
@@ -355,6 +366,26 @@ components:
           type: integer
           minimum: 0
           description: Intermediate checkpoints only; excludes start and finish.
+        startPosition:
+          $ref: '#/components/schemas/Position'
+          description: Turbo start line or sole Next player spawn. Omitted if unavailable or ambiguous.
+        checkpointPositions:
+          type: array
+          minItems: 1
+          items:
+            $ref: '#/components/schemas/Position'
+          description: >-
+            Intermediate checkpoint landmarks in game array order, excluding lap gates and finishes.
+            Linked alternatives can make the count differ from checkpointsPerLap.
+            Array indices do not identify the order of traversal.
+        finishPositions:
+          type: array
+          minItems: 1
+          items:
+            $ref: '#/components/schemas/Position'
+          description: >-
+            Finish landmarks in game array order. Next requires IsFinish even on a multilap gate.
+            Neither list is repeated per lap. Empty or unavailable lists are omitted.
     Mode:
       type: object
       additionalProperties: true
@@ -428,8 +459,7 @@ components:
                 - type: 'null'
               description: >-
                 Map played during the round. Emitted as null only if start is
-                emitted before the game exposes a map object. When non-null, all
-                Map properties are required.
+                emitted before the game exposes a map object.
             mode:
               oneOf:
                 - $ref: '#/components/schemas/Mode'

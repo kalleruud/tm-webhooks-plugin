@@ -171,6 +171,22 @@ MapSnapshot@ ReadTurboMap(CGameManiaPlanet@ app)
     return map;
 }
 
+MapLandmarks@ ReadTurboLandmarks(CTrackManiaNetwork@ network)
+{
+    if (network is null || network.TmRaceRules is null) return null;
+    auto rules = network.TmRaceRules;
+    MapLandmarks@ landmarks = MapLandmarks();
+    landmarks.start = rules.MapStartLinePos;
+    landmarks.hasStart = true;
+    for (uint i = 0; i < rules.MapCheckpointPos.Length; i++) {
+        landmarks.checkpoints.InsertLast(rules.MapCheckpointPos[i]);
+    }
+    for (uint i = 0; i < rules.MapFinishLinePos.Length; i++) {
+        landmarks.finishes.InsertLast(rules.MapFinishLinePos[i]);
+    }
+    return landmarks;
+}
+
 ModeSnapshot@ ReadTurboMode(
     CGameManiaPlanet@ app,
     bool splitScreen,

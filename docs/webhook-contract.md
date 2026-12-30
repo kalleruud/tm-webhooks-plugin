@@ -97,20 +97,43 @@ when non-empty.
 
 ### Map
 
-| Field               | Type                 | Description                                | Rules                                            |
-| ------------------- | -------------------- | ------------------------------------------ | ------------------------------------------------ |
-| `name`              | string               | Display name of the map                    | Required                                         |
-| `uid`               | string               | Unique identifier of the map               | Required                                         |
-| `author`            | string               | Creator of the map                         | Required                                         |
-| `environment`       | string               | Environment or setting used by the map     | Required                                         |
-| `type`              | string               | Map type reported by the game              | Required                                         |
-| `level`             | string               | Game-reported map difficulty               | Optional; white, green, blue, red, black, custom |
-| `medalTimesMs`      | MedalTimes           | Target medal times in milliseconds         | Required; zero values mean unknown/not exposed   |
-| `isLaps`            | boolean              | Whether the map uses multiple laps         | Required                                         |
-| `totalLaps`         | positive integer     | Number of laps required to finish          | Optional; emitted only for lap maps when `> 0`   |
-| `checkpointsPerLap` | non-negative integer | Number of intermediate checkpoints per lap | Required; excludes start and finish              |
+| Field                 | Type                 | Description                                | Rules                                            |
+| --------------------- | -------------------- | ------------------------------------------ | ------------------------------------------------ |
+| `name`                | string               | Display name of the map                    | Required                                         |
+| `uid`                 | string               | Unique identifier of the map               | Required                                         |
+| `author`              | string               | Creator of the map                         | Required                                         |
+| `environment`         | string               | Environment or setting used by the map     | Required                                         |
+| `type`                | string               | Map type reported by the game              | Required                                         |
+| `level`               | string               | Game-reported map difficulty               | Optional; white, green, blue, red, black, custom |
+| `medalTimesMs`        | MedalTimes           | Target medal times in milliseconds         | Required; zero values mean unknown/not exposed   |
+| `isLaps`              | boolean              | Whether the map uses multiple laps         | Required                                         |
+| `totalLaps`           | positive integer     | Number of laps required to finish          | Optional; emitted only for lap maps when `> 0`   |
+| `checkpointsPerLap`   | non-negative integer | Number of intermediate checkpoints per lap | Required; excludes start and finish              |
+| `startPosition`       | Position             | Start line or sole player spawn            | Optional when unambiguous                        |
+| `checkpointPositions` | Position[]           | Intermediate checkpoint landmarks          | Optional, non-empty                              |
+| `finishPositions`     | Position[]           | Finish landmarks                           | Optional, non-empty                              |
 
 Trackmania Next sources the map from `app.RootMap`; Trackmania Turbo sources it from `app.Challenge`. `start.map` is always emitted. It is `null` only if a start event is emitted before the game exposes a map object; Map string fields are serialized from scalar game API values and are never emitted as empty strings. `environment` preserves the map's raw `CollectionName`, and `type` preserves its raw `MapType` in both games. Optional `level` reads `CGameCtnChallenge.Difficulty` and emits only `white`, `green`, `blue`, `red`, `black`, or `custom`. Unknown or unavailable difficulty is omitted; names and medal times are never used to infer it. This property describes the map, not guaranteed campaign membership. Both [Turbo](https://turbo.openplanet.dev/lookup/CGameCtnChallenge) and [Next](https://next.openplanet.dev/lookup/CGameCtnChallenge) expose the unnamed enum in that order (values 0–5).
+
+#### Map landmarks
+
+Each position contains three finite numbers in game world coordinates, for
+example `{"x": 32, "y": 0.5, "z": -12}`. The plugin reads these landmarks
+once at round start. It omits unavailable positions and empty lists. A missing field
+does not establish that the map has no such landmark.
+
+- [Turbo race rules](https://turbo.openplanet.dev/TrackMania/CTrackManiaRaceRules)
+  supply `MapStartLinePos`, `MapCheckpointPos` and `MapFinishLinePos`.
+- [Next arena landmarks](https://next.openplanet.dev/Game/CGameScriptMapLandmark)
+  supply `Position`. Exactly one landmark with `PlayerSpawn` supplies the
+  start. The same landmark can also have a [waypoint](https://next.openplanet.dev/Game/CGameScriptMapWaypoint).
+  `IsFinish` marks a finish, even on a lap gate. Only waypoints with both
+  `IsFinish` and `IsMultiLap` false supply intermediate checkpoints.
+
+Lists preserve game array order and appear once per map snapshot, even on
+multilap maps. Linked alternatives can make the checkpoint list longer than
+`checkpointsPerLap`. **Do not use a checkpoint index to look up a position.**
+The game can list landmarks in a different order from the route a player drives.
 
 ### MedalTimes
 

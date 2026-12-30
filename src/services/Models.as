@@ -11,6 +11,14 @@ class PlayerSnapshot
     string accountId;
 }
 
+class MapLandmarks
+{
+    bool hasStart;
+    vec3 start;
+    array<vec3> checkpoints;
+    array<vec3> finishes;
+}
+
 class MapSnapshot
 {
     string name;
@@ -22,6 +30,7 @@ class MapSnapshot
     bool isLaps;
     uint totalLaps;
     uint checkpointsPerLap;
+    MapLandmarks@ landmarks;
     uint authorTime;
     uint goldTime;
     uint silverTime;

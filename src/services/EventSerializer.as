@@ -14,6 +14,33 @@ Json::Value@ SerializePlayer(PlayerSnapshot@ player)
     return json;
 }
 
+bool IsFinitePosition(const vec3 &in position)
+{
+    return !Math::IsNaN(position.x) && !Math::IsInf(position.x) &&
+        !Math::IsNaN(position.y) && !Math::IsInf(position.y) &&
+        !Math::IsNaN(position.z) && !Math::IsInf(position.z);
+}
+
+Json::Value@ SerializePosition(const vec3 &in position)
+{
+    Json::Value@ json = Json::Object();
+    json["x"] = position.x;
+    json["y"] = position.y;
+    json["z"] = position.z;
+    return json;
+}
+
+void PutPositions(Json::Value@ json, const string &in key, const array<vec3> &in positions)
+{
+    if (positions.Length == 0) return;
+    Json::Value@ list = Json::Array();
+    for (uint i = 0; i < positions.Length; i++) {
+        if (!IsFinitePosition(positions[i])) return;
+        list.Add(SerializePosition(positions[i]));
+    }
+    json[key] = list;
+}
+
 Json::Value@ SerializeMap(MapSnapshot@ map)
 {
     if (map is null) return Json::Value();
@@ -28,6 +55,13 @@ Json::Value@ SerializeMap(MapSnapshot@ map)
     json["isLaps"] = map.isLaps;
     if (map.isLaps && map.totalLaps > 0) json["totalLaps"] = map.totalLaps;
     json["checkpointsPerLap"] = map.checkpointsPerLap;
+    if (map.landmarks !is null) {
+        if (map.landmarks.hasStart && IsFinitePosition(map.landmarks.start)) {
+            json["startPosition"] = SerializePosition(map.landmarks.start);
+        }
+        PutPositions(json, "checkpointPositions", map.landmarks.checkpoints);
+        PutPositions(json, "finishPositions", map.landmarks.finishes);
+    }
     Json::Value@ medals = Json::Object();
     medals["author"] = map.authorTime;
     medals["gold"] = map.goldTime;
