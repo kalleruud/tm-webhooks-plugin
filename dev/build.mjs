@@ -13,27 +13,47 @@ import {
 import { tmpdir } from 'node:os'
 import { resolve, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { catalog } from './catalog.mjs'
+import { catalog, inventory } from './catalog.mjs'
 import { generate } from './generate.mjs'
 
 const root = fileURLToPath(new URL('../', import.meta.url))
 const dev = join(root, 'dev')
 const out = resolve(root, 'dist/dev')
 const plugin = 'tm-webhooks'
-const api = catalog(
-  readFileSync(join(root, 'docs/race-diagnostics-apis.html'), 'utf8')
-)
+const rows = inventory()
+const api = catalog(rows)
+const update = process.argv.includes('--update-readers')
+const docs = join(root, 'docs/race-diagnostics-apis.html')
+const html = readFileSync(docs, 'utf8')
+const tag = '<script id="inventory" type="application/json">'
+const raw = html.split(tag)[1]?.split('</script>')[0]
+if (!raw) throw new Error('Missing inventory in ' + docs)
+if (JSON.stringify(JSON.parse(raw)) !== JSON.stringify(rows)) {
+  if (!update)
+    throw new Error(
+      'Outdated API documentation. Run node dev/build.mjs --update-readers'
+    )
+  const json = JSON.stringify(rows, null, 2).replaceAll('<', '\\u003c')
+  writeFileSync(
+    docs,
+    html.replace(
+      raw,
+      () => '\n      ' + json.replaceAll('\n', '\n      ') + '\n    '
+    )
+  )
+}
 
 // Check in the readers so a fresh PowerShell checkout needs no JS runtime.
 for (const game of ['turbo', 'next']) {
   const path = join(dev, 'probe', game + '.as')
   const source = generate(api, game)
-  if (process.argv.includes('--update-readers')) writeFileSync(path, source)
+  if (update) writeFileSync(path, source)
   else if (readFileSync(path, 'utf8').replaceAll('\r\n', '\n') !== source)
     throw new Error(
       'Outdated ' + game + ' reader. Run node dev/build.mjs --update-readers'
     )
 }
+if (process.argv.includes('--readers-only')) process.exit(0)
 const temp = mkdtempSync(join(tmpdir(), 'tm-webhooks-'))
 try {
   mkdirSync(out, { recursive: true })

@@ -45,6 +45,46 @@ Webhook → Endpoint URL             http://192.168.1.20:8766/webhook
 
 For a Turbo Arcade test, cross a checkpoint, respawn, finish all attempts and submit a disposable name. Stay on the results screen for a few seconds. To repeat the map scan, select **Read map again**.
 
+## Choose what to record
+
+Edit [dev/capture.json](../dev/capture.json) **on the receiver**. Each connection reads the file once. In the plugin, choose **Stop capture**, wait for **Off**, then **Start capture**. You can keep the game and recorder running. An automatic reconnect also starts a new recording with the latest settings.
+
+The default records all eligible fields. Restore it at any time.
+
+```json
+{ "include": ["*"], "exclude": [] }
+```
+
+To keep only car positions and speed for the main player classes, use the exact class and field names from the [searchable inventory](race-diagnostics-apis.html).
+
+```json
+{
+  "include": [
+    "CTrackManiaPlayer.Position",
+    "CTrackManiaPlayer.Speed",
+    "CSmScriptPlayer.Position",
+    "CSmScriptPlayer.Speed"
+  ]
+}
+```
+
+For a broader crash investigation, use wildcards. This example also picks up matching fields on event and map objects.
+
+```json
+{
+  "include": ["*.Position", "*.Velocity", "*.Speed", "*.Damage*", "*.Wheels*"],
+  "exclude": ["CSmScriptMapLandmark.*"]
+}
+```
+
+To remove fields from the default capture, use just `{"exclude":["CGameCtnBlock.*","*.EngineRpm"]}`.
+
+- Patterns are case-sensitive. `*` matches any part of a class or field name. Exclusions win. Use the method name without parentheses for queries. Object links are routes to other classes. Excluding a class omits its own fields while selected children remain reachable.
+- Validate before driving with `bun dev/inspect.ts --check`. Run `bun dev/inspect.ts --list` to print matching fields and types. Both commands exit without starting a listener. To use a separate file, append `--capture=/path/to/test.json` to either command or the recorder command.
+- Every pattern must match at least one field in either game. A game with zero selected fields cannot start a recording. Invalid files and unknown patterns reject the new connection and log the problem. Webhook delivery is independent.
+- Selection only narrows the reviewed inventory. Availability, privacy checks, verified control IDs and event permissions still apply. The plugin can read dependencies such as visibility or race state for checks without transmitting their values. Clocks, section paths and status information accompany the selected data. Opaque fields only report a status.
+- Rebuild older development plugins once to use filtering. An old sender can still record with a full selection. Update the receiver before using a new sender.
+
 ## Record and review a full race
 
 The recorder uses `~/.local/share/tm-webhooks/recordings/` on the receiver machine. Recordings stay outside Git. Treat them as private. They may contain player names, offline initials, local map data and full webhook bodies. Recorded webhooks can include player logins and Next account IDs even when the authentication token is blank. The receiver creates private files and directories. It has no automatic deletion policy.
@@ -53,7 +93,7 @@ The recorder uses `~/.local/share/tm-webhooks/recordings/` on the receiver machi
 | -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
 | `<id>.tmw`                 | Exact TCP dictionary and complete game packets in order, including clocks, repeated observations, status codes and unchanged values. |
 | `<id>.tmw.idx`             | One 32-byte entry per sample. The reader can rebuild missing entries in memory.                                                      |
-| `<id>.tmw.json`            | Game, schema, start and stop times, samples, bytes, initial and latest sender drop counters and any recording error.                 |
+| `<id>.tmw.json`            | Game, schema, capture patterns and selected count, start and stop times, samples, bytes, drop counters and any recording error.      |
 | `catalogs/<schema>.json`   | Matching field definitions shared by recordings. Keep this file with the session when moving it.                                     |
 | `hooks/<time>-<uuid>.json` | Original request body for one delivery, including whitespace. A retry gets its own file. HTTP headers are excluded.                  |
 | `receipts.jsonl`           | One line per saved delivery with its relative file path, receipt time and optional recording ID and sample.                          |
@@ -75,7 +115,7 @@ import { Recordings } from './dev/receiver/recordings.mjs'
 import { decode } from './dev/receiver/protocol.mjs'
 
 const directory = join(homedir(), '.local/share/tm-webhooks/recordings')
-const api = catalog(await Bun.file('docs/race-diagnostics-apis.html').text())
+const api = catalog()
 const archive = new Recordings({ directory, api })
 const game = process.env.TMW_GAME || 'turbo'
 const id = process.env.TMW_ID || archive.list().find(r => r.game === game && !r.clip)?.id
@@ -99,7 +139,7 @@ JS
 - `session.index.bookmarks()` locates the first sample of each continuous observation such as local results, entry text, race events or ghost sources. `session.markers` contains only legacy `.tmw.marks` entries. Those files contain webhook type and arrival sample. They cannot recover old request bodies.
 - Older indexes may lack bookmarks for events seen only at `Render`. Use `await archive.open(id, { rebuildIndex: true })` to rescan the raw packets in memory without modifying any files.
 - For a full scan, iterate from 1 through `session.index.count` and decode one packet at a time. Preserve the indexed path, callback, clocks, field type and sample number. Compare byte slices for exact equality. The decoder formats `row.value` for display. A failed or unavailable read carries a status instead of bytes.
-- Check `session.partial`, `session.metadata?.error` and increases in `summary.dropped`. A clean file may still have missed samples. The drop counter resets at capture start and can span reconnects. Only a later packet can report a loss. Check the plugin log for unsent samples and unconfirmed bytes on disconnect.
+- Check `session.metadata?.capture` for the exact include and exclude lists and selected count. Older files may lack this property. Check `session.partial`, `session.metadata?.error` and increases in `summary.dropped`. A clean file may still have missed samples. The drop counter resets at capture start and can span reconnects. Only a later packet can report a loss. Check the plugin log for unsent samples and unconfirmed bytes on disconnect.
 
 The plugin allows up to 4 MiB in flight. During brief stalls it holds up to 32 MiB or 1,024 more complete samples in memory, whichever limit comes first. It sends them in order with their original clocks, catching up by at most eight queued packets per render. If the queue fills it drops new samples. A disconnect clears the queue. Each new connection starts a separate recording.
 
@@ -147,6 +187,13 @@ JS
 
 ## Updating the readers
 
-After editing the [API inventory](race-diagnostics-apis.html) or generator, run `node dev/build.mjs --update-readers` and commit both generated AngelScript readers with the change. Run `node dev/build.mjs` to check for drift and package the development plugin under `dist/dev/`. These commands need the `zip` utility.
+For fields already listed, [change capture settings](#choose-what-to-record). For a **new binding**, find the class in [turbo.json](../dev/api/turbo.json) or [next.json](../dev/api/next.json). Append the reviewed member and exact Openplanet type to `fields`. Keep existing IDs and member order stable for early recordings. New classes use the next free ID across both files and need a route from the application. Add any required access checks to [the generator](../dev/generate.mjs).
+
+```bash
+node dev/build.mjs --update-readers --readers-only
+npx prettier -w .
+```
+
+Commit the JSON, generated inventory and both generated readers together. Restart the receiver and rebuild the development plugin on the gaming PC. The receiver refuses an incompatible live catalog. Keep the saved catalog alongside archived recordings. To check for drift and package the plugin under `dist/dev/`, run `node dev/build.mjs` with the `zip` utility available.
 
 Run `node --test tests/diagnostics.mjs` with Node 22 or newer, Python 3, Bash, zip and unzip available. The release workflow checks the production archive against the release manifest and source files before uploading it.

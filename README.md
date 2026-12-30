@@ -94,7 +94,12 @@ It prints two URLs. In **TM Webhooks (Development)** settings, paste the
 `tcp://` URL into **Local diagnostics → Receiver URL**. To record normal events
 too, clear any authentication token and paste the `http://` URL into
 **Webhook → Endpoint URL**. Select **TM Webhooks diagnostics → Start capture**,
-play through name registration, then choose **Stop capture**.
+play through name registration, then choose **Stop capture** and wait for **Off**.
+
+To [choose fields](docs/diagnostics.md#choose-what-to-record), edit
+[dev/capture.json](dev/capture.json) on the receiver and restart capture in
+the plugin. Run `bun dev/inspect.ts --list` to preview the selection. The
+default includes every eligible field.
 
 Agents can [read the recordings directly](docs/diagnostics.md#read-a-recording-directly)
 after the receiver stops. See [recording and storage](docs/diagnostics.md#record-and-review-a-full-race)

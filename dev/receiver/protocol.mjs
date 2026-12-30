@@ -44,6 +44,11 @@ const components = {
 }
 const widths = {
   bool: 1,
+  int8: 1,
+  int16: 2,
+  int64: 8,
+  uint64: 8,
+  double: 8,
   uint8: 1,
   uint16: 2,
   uint: 4,
@@ -145,6 +150,16 @@ class Reader {
     switch (type) {
       case 'bool':
         return this.byte() !== 0
+      case 'int8':
+        return this.buf.readInt8(this.take(1))
+      case 'int16':
+        return this.buf.readInt16LE(this.take(2))
+      case 'int64':
+        return this.buf.readBigInt64LE(this.take(8))
+      case 'uint64':
+        return this.buf.readBigUInt64LE(this.take(8))
+      case 'double':
+        return this.buf.readDoubleLE(this.take(8))
       case 'uint8':
         return this.byte()
       case 'uint16':
@@ -168,7 +183,13 @@ function display(v) {
   return Object.is(v, -0) ? '-0' : String(v)
 }
 
-export function decode(buffer, api, labels = {}, includeValues = false) {
+export function decode(
+  buffer,
+  api,
+  labels = {},
+  includeValues = false,
+  allowed
+) {
   const b = new Reader(buffer)
   check(
     b.uint() === buffer.length && b.uint() === 0x31574d54,
@@ -199,6 +220,7 @@ export function decode(buffer, api, labels = {}, includeValues = false) {
   const source = id => {
     const row = api.classes[id - 1]
     check(row?.g === game, 'Invalid source class')
+    if (allowed) check(allowed[row.id]?.length, 'Unselected diagnostic class')
     return row
   }
   if (mode === 3) {
@@ -207,6 +229,8 @@ export function decode(buffer, api, labels = {}, includeValues = false) {
         field = cls.members[b.short() - 1],
         label = field?.labels?.[b.short()]
       check(label, 'Invalid enum dictionary')
+      if (allowed)
+        check(allowed[cls.id][field.id], 'Unselected diagnostic enum')
       codes[[cls.id, field.id, b.int()]] = label
     }
     return { summary, codes }
@@ -271,6 +295,7 @@ export function decode(buffer, api, labels = {}, includeValues = false) {
     }
     const field = cls?.members[(id & 0x7fff) - 1]
     check(active && field, 'Unexpected field')
+    if (allowed) check(allowed[cls.id][field.id], 'Unselected diagnostic field')
     if (id & 0x8000) {
       const code = b.byte()
       check(code && states[code], 'Unknown field status')

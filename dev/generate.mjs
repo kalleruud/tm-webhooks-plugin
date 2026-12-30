@@ -1,3 +1,4 @@
+import { layout } from './selection.mjs'
 // Generate direct AngelScript reads. No runtime reflection, offsets, setters
 // or reads through the webhook adapters. Every read has its own failure scope.
 const hiddenEvents = {
@@ -159,6 +160,7 @@ function edge(row, field, link, game) {
   const path = array ? `${basePath} + "[" + i + "]"` : basePath
   const targets = names.map(c => game.get(c))
   const cls = targets[0].id
+  const routes = targets.map(t => `selected[${t.visit}]`)
   // All Turbo root reads except MatchSettings exist on CGameManiaPlanet.
   const needsTrackMania =
     row.g === 'turbo' && row.c === 'CTrackMania' && field === 'MatchSettings'
@@ -168,14 +170,16 @@ function edge(row, field, link, game) {
     .join('\n')
   if (row.c === 'CSmArenaRulesMode' && field === 'Players') {
     const query = row.members.find(m => m.name.startsWith('CanRespawnPlayer('))
-    if (query)
+    if (query) {
+      routes.push(`selected[${query.slot}]`)
       visit += `
-      if (x.Players[i] !is null) {
+      if (selected[${query.slot}] && x.Players[i] !is null) {
         Section(${row.id}, ${path});
         uint64 prev = body.GetPosition();
         try { body.Write(uint16(${query.id})); body.Write(uint8(x.CanRespawnPlayer(x.Players[i]) ? 1 : 0)); }
         catch { Failure(prev, ${query.id}); }
       }`
+    }
   }
   const conditions = []
   const mediaTrack = row.c === 'CGameCtnMediaTrack'
@@ -283,9 +287,12 @@ function edge(row, field, link, game) {
     visit = `if (${conditions.join(' && ')}) {
       ${visit}
     }`
-  return `try {
+  const guarded = `try {
       ${visit}
     } catch { Section(${cls}, ${basePath}, Unreadable); }`
+  return field === 'PendingEvents'
+    ? guarded
+    : `if (${routes.join(' || ')}) { ${guarded} }`
 }
 const MaxArrayLength = 512
 
@@ -373,17 +380,17 @@ function reader(row, game, copy = false) {
   const vehicle =
     c === 'CSmPlayer' && vis
       ? `
-    try {
+    if (selected[${vis.visit}]) { try {
       auto app = GetApp();
       if (app.GameScene !is null)
         Read_CSceneVehicleVis(VehicleState::GetVis(app.GameScene, x), path + ".VehicleState::GetVis()", depth+1);
       else Section(${vis.id}, path + ".VehicleState::GetVis()", Missing);
-    } catch { Section(${vis.id}, path + ".VehicleState::GetVis()", Unreadable); }`
+    } catch { Section(${vis.id}, path + ".VehicleState::GetVis()", Unreadable); } }`
       : ''
   const visibility =
     c === 'CGameManialinkScriptEvent' ? ', bool pageVisible' : ''
   return `void ${fn}(${arg} x, const string &in path, uint depth${visibility}) {
-    if (Full()) return;
+    if (!selected[${row.visit}] || Full()) return;
     if (depth > 16 || objects >= MaxObjects) { Section(${id}, path, Limit); return; }
     objects++;
     ${gates.join('\n    ')}
@@ -391,7 +398,7 @@ function reader(row, game, copy = false) {
       values.length
         ? `Section(${id}, path);
     uint64 mark;
-    ${values.map(m => memberCode(row, m)).join('\n    ')}`
+    ${values.map(m => `if (selected[${m.slot}]) { ${memberCode(row, m)} }`).join('\n    ')}`
         : ''
     }
     ${vehicle}
@@ -409,6 +416,7 @@ function queueReader(row, game) {
       ? pageVisibility('if (setup || results) pageVisible = x.PageIsVisible;')
       : ''
   return `void Queue_${row.c}(${row.c}@ x, const string &in path, uint depth = 0) {
+    if (!selected[${event.visit}]) return;
     if (x is null) { Section(${event.id}, path + ".PendingEvents", Missing); return; }
     ${visibility}
     ${edge(row, 'PendingEvents', link, game)}
@@ -423,7 +431,7 @@ function layerQueues(row, game) {
       ? 'page.ScriptHandler'
       : 'cast<CGameManialinkScriptHandler>(page.ScriptHandler)'
   return `void QueueLayers(${row.c}@ x, const string &in path) {
-    if (x is null) return;
+    if (!selected[${game.get('CGameManialinkScriptEvent').visit}] || x is null) return;
     try {
       ${layerApps.has(row.c) ? 'if (!x.IsVisible) return;' : ''}
       uint n = x.UILayers.Length;
@@ -457,9 +465,7 @@ function priority(field) {
 }
 
 export function generate(catalog, g) {
-  const game = new Map(
-    catalog.classes.filter(r => r.g === g).map(r => [r.c, r])
-  )
+  const { rows: game, words } = layout(catalog, g)
   const raceEvent = game.get(
     g === 'turbo' ? 'CTmRaceRulesEvent' : 'CSmArenaRulesEvent'
   )
@@ -476,6 +482,7 @@ namespace RaceProbe {
   const uint16 NetworkClass = ${game.get('CTrackManiaNetwork').id};
   const uint16 ClientAppClass = ${game.get('CGameManiaAppPlayground').id};
   const uint16 InterfaceClass = ${game.get('CGamePlaygroundInterface').id};
+  const uint SelectionWords = ${words};
   const uint Schema = 0x${catalog.schema.toString(16)};`,
   ]
   // Read real enum constants once per connection. Never guess a code from
@@ -500,7 +507,7 @@ namespace RaceProbe {
         if (!/^\w+::\w+$/.test(field.type) || !/^[A-Za-z]\w+$/.test(label))
           return
         output.push(
-          `  EnumCode(${row.id}, ${field.id}, ${i}, int(${field.type}::${label}));`
+          `  if (selected[${field.slot}]) EnumCode(${row.id}, ${field.id}, ${i}, int(${field.type}::${label}));`
         )
       })
     }

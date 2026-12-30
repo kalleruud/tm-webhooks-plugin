@@ -1,0 +1,4008 @@
+[
+  {
+    "id": 2,
+    "c": "CSmScriptPlayer",
+    "area": "Drivers and vehicles",
+    "via": [
+      "CSmPlayer.ScriptAPI",
+      "CSmArenaRulesMode.Players[]",
+      "CSmArenaRulesMode.AllPlayers[]",
+      "CSmArenaRulesEvent.Player"
+    ],
+    "read": "Frame",
+    "doc": "https://next.openplanet.dev/ShootMania/CSmScriptPlayer",
+    "fields": {
+      "Position": "vec3",
+      "Velocity": "vec3",
+      "Speed": "float",
+      "DisplaySpeed": "uint",
+      "InputSteer": "float",
+      "InputGasPedal": "float",
+      "InputIsBraking": "bool",
+      "WheelsContactCount": "uint",
+      "WheelsSkiddingCount": "uint",
+      "SpawnStatus": "CSmScriptPlayer::ESpawnStatus",
+      "StartTime": "int",
+      "EndTime": "int",
+      "RaceWaypointTimes": "MwFastBuffer<uint>",
+      "LapWaypointTimes": "MwFastBuffer<uint>",
+      "CurrentLapWaypointTimes": "MwFastBuffer<uint>",
+      "PreviousLapWaypointTimes": "MwFastBuffer<uint>",
+      "CurrentLapNumber": "uint",
+      "CurrentRaceTime": "int",
+      "CurrentLapTime": "int",
+      "LapStartTime": "int",
+      "CurrentRaceRespawns": "uint",
+      "CurrentLapRespawns": "uint",
+      "Post": "CSmScriptPlayer::EPost",
+      "ActionWheelSelectedSlotIndex": "uint",
+      "Armor": "uint",
+      "ArmorMax": "uint",
+      "ArmorGain": "uint",
+      "ArmorReplenishGain": "uint",
+      "ArmorPower": "float",
+      "Stamina": "uint",
+      "StaminaMaxValue": "uint",
+      "StaminaMax": "float",
+      "StaminaGain": "float",
+      "StaminaPower": "float",
+      "Energy": "float",
+      "SpeedPower": "float",
+      "JumpPower": "float",
+      "AllowWallJump": "bool",
+      "AllowProgressiveJump": "bool",
+      "ForceModelId": "MwId",
+      "IsHighlighted": "bool",
+      "EnergyLevel": "float",
+      "ForceColor": "vec3",
+      "Dossard": "string",
+      "Dossard_Number": "string",
+      "Dossard_Trigram": "string",
+      "Dossard_Color": "vec3",
+      "GetLinearHue": "float",
+      "ForceLinearHue": "float",
+      "ForceLightTrail": "bool",
+      "HasShield": "bool",
+      "IsInVehicle": "bool",
+      "IsStuck": "bool",
+      "ThrowSpeed": "float",
+      "CurrentClan": "int",
+      "IdleDuration": "uint",
+      "IsEntityStateAvailable": "bool",
+      "AimYaw": "float",
+      "AimPitch": "float",
+      "AimRoll": "float",
+      "AimDirection": "vec3",
+      "UpDirection": "vec3",
+      "LeftDirection": "vec3",
+      "IsUnderground": "bool",
+      "IsTouchingGround": "bool",
+      "IsInAir": "bool",
+      "IsInWater": "bool",
+      "IsInOffZone": "bool",
+      "IsOnTech": "bool",
+      "IsOnTechGround": "bool",
+      "IsOnTechLaser": "bool",
+      "IsOnTechArrow": "bool",
+      "IsOnTechNucleus": "bool",
+      "IsOnTechArmor": "bool",
+      "IsOnTechSafeZone": "bool",
+      "IsOnTechTeleport": "bool",
+      "IsOnTechNoWeapon": "bool",
+      "IsPowerJumpActivable": "bool",
+      "IsTeleportActivable": "bool",
+      "IsAttractorActivable": "bool",
+      "NbActiveAttractors": "uint",
+      "IsRunning": "bool",
+      "IsCapturing": "bool",
+      "IsFakePlayer": "bool",
+      "IsBot": "bool",
+      "UseDelayedVisuals": "bool",
+      "UseCrudeExtrapolation": "bool",
+      "TrustClientSimu": "bool",
+      "AccelCoef": "float",
+      "ControlCoef": "float",
+      "GravityCoef": "float",
+      "AdherenceCoef": "float",
+      "Upwardness": "float",
+      "Distance": "float",
+      "EngineRpm": "float",
+      "EngineCurGear": "int",
+      "EngineTurboRatio": "float",
+      "FlyingDuration": "uint",
+      "SkiddingDuration": "uint",
+      "SkiddingDistance": "float",
+      "FlyingDistance": "float",
+      "HandicapNoGasDuration": "uint",
+      "HandicapForceGasDuration": "uint",
+      "HandicapNoBrakesDuration": "uint",
+      "HandicapNoSteeringDuration": "uint",
+      "HandicapNoGripDuration": "uint",
+      "Name": "wstring",
+      "RequestedClan": "int",
+      "RequestsSpectate": "bool",
+      "LandmarkOrderSelector_Race": "int",
+      "MarkerId": "MwId",
+      "Id": "MwId"
+    },
+    "note": "Read vehicle state only when the game exposes the entity. Keep script and visual readings separate.",
+    "enums": {
+      "SpawnStatus": ["NotSpawned", "Spawning", "Spawned"],
+      "Post": [
+        "Char",
+        "None",
+        "CarDriver",
+        "Reserved1",
+        "Reserved2",
+        "Reserved3",
+        "Reserved4",
+        "Reserved5",
+        "Reserved6",
+        "Reserved7",
+        "Reserved8",
+        "Reserverd9",
+        "Reserved10",
+        "Reserved11",
+        "Reserved12",
+        "Reserved13"
+      ]
+    },
+    "links": {
+      "Vehicle": ["CGameScriptVehicle@", "CGameScriptVehicle"],
+      "Stunt": [
+        "NSceneVehiclePhy_SStuntStatus@",
+        "NSceneVehiclePhy_SStuntStatus"
+      ],
+      "User": ["CGamePlayerInfo@", "CGamePlayerInfo"],
+      "Score": ["CSmArenaScore@", "CSmArenaScore"],
+      "CapturedLandmark": ["CSmScriptMapLandmark@", "CSmScriptMapLandmark"]
+    }
+  },
+  {
+    "id": 3,
+    "c": "CSceneVehicleVisState",
+    "area": "Drivers and vehicles",
+    "via": ["CSceneVehicleVis.AsyncState"],
+    "read": "Frame",
+    "doc": "https://next.openplanet.dev/Scene/CSceneVehicleVisState",
+    "fields": {
+      "Position": "vec3",
+      "WorldVel": "vec3",
+      "FrontSpeed": "float",
+      "InputSteer": "float",
+      "InputIsBraking": "bool",
+      "InputGasPedal": "float",
+      "InputBrakePedal": "float",
+      "InputVertical": "float",
+      "ReactorBoostLvl": "ESceneVehicleVisReactorBoostLvl",
+      "ReactorBoostType": "ESceneVehicleVisReactorBoostType",
+      "ReactorAirControl": "vec3",
+      "ReactorInputsX": "bool",
+      "WorldCarUp": "vec3",
+      "IsGroundContact": "bool",
+      "IsReactorGroundMode": "bool",
+      "IsWheelsBurning": "bool",
+      "GroundDist": "float",
+      "FLGroundContactMaterial": "EPlugSurfaceMaterialId",
+      "FLSteerAngle": "float",
+      "FLWheelRot": "float",
+      "FLWheelRotSpeed": "float",
+      "FLDamperLen": "float",
+      "FLSlipCoef": "float",
+      "FLIcing01": "float",
+      "FLTireWear01": "float",
+      "FLBreakNormedCoef": "float",
+      "FRGroundContactMaterial": "EPlugSurfaceMaterialId",
+      "FRSteerAngle": "float",
+      "FRWheelRot": "float",
+      "FRWheelRotSpeed": "float",
+      "FRDamperLen": "float",
+      "FRSlipCoef": "float",
+      "FRIcing01": "float",
+      "FRTireWear01": "float",
+      "FRBreakNormedCoef": "float",
+      "RRGroundContactMaterial": "EPlugSurfaceMaterialId",
+      "RRSteerAngle": "float",
+      "RRWheelRot": "float",
+      "RRWheelRotSpeed": "float",
+      "RRDamperLen": "float",
+      "RRSlipCoef": "float",
+      "RRIcing01": "float",
+      "RRTireWear01": "float",
+      "RRBreakNormedCoef": "float",
+      "RLGroundContactMaterial": "EPlugSurfaceMaterialId",
+      "RLSteerAngle": "float",
+      "RLWheelRot": "float",
+      "RLWheelRotSpeed": "float",
+      "RLDamperLen": "float",
+      "RLSlipCoef": "float",
+      "RLIcing01": "float",
+      "RLTireWear01": "float",
+      "RLBreakNormedCoef": "float",
+      "CurGear": "uint",
+      "EngineOn": "bool",
+      "IsTurbo": "bool",
+      "TurboTime": "float",
+      "RaceStartTime": "uint",
+      "Left": "vec3",
+      "Up": "vec3",
+      "Dir": "vec3",
+      "BulletTimeNormed": "float",
+      "SimulationTimeCoef": "float",
+      "AirBrakeNormed": "float",
+      "SpoilerOpenNormed": "float",
+      "WingsOpenNormed": "float",
+      "IsTopContact": "bool",
+      "WetnessValue01": "float",
+      "WaterImmersionCoef": "float",
+      "WaterOverDistNormed": "float",
+      "WaterOverSurfacePos": "vec3",
+      "DiscontinuityCount": "uint8"
+    },
+    "note": "Per-car visual state. CamGrpStates has no documented value type.",
+    "enums": {
+      "ReactorBoostLvl": ["None", "Lvl1", "Lvl2"],
+      "ReactorBoostType": ["None", "Up", "Down", "UpAndDown"],
+      "FLGroundContactMaterial": [
+        "Concrete",
+        "Pavement",
+        "Grass",
+        "Ice",
+        "Metal",
+        "Sand",
+        "Dirt",
+        "Turbo_Deprecated",
+        "DirtRoad",
+        "Rubber",
+        "SlidingRubber",
+        "Test",
+        "Rock",
+        "Water",
+        "Wood",
+        "Danger",
+        "Asphalt",
+        "WetDirtRoad",
+        "WetAsphalt",
+        "WetPavement",
+        "WetGrass",
+        "Snow",
+        "ResonantMetal",
+        "GolfBall",
+        "GolfWall",
+        "GolfGround",
+        "Turbo2_Deprecated",
+        "Bumper_Deprecated",
+        "NotCollidable",
+        "FreeWheeling_Deprecated",
+        "TurboRoulette_Deprecated",
+        "WallJump",
+        "MetalTrans",
+        "Stone",
+        "Player",
+        "Trunk",
+        "TechLaser",
+        "SlidingWood",
+        "PlayerOnly",
+        "Tech",
+        "TechArmor",
+        "TechSafe",
+        "OffZone",
+        "Bullet",
+        "TechHook",
+        "TechGround",
+        "TechWall",
+        "TechArrow",
+        "TechHook2",
+        "Forest",
+        "Wheat",
+        "TechTarget",
+        "PavementStair",
+        "TechTeleport",
+        "Energy",
+        "TechMagnetic",
+        "TurboTechMagnetic_Deprecated",
+        "Turbo2TechMagnetic_Deprecated",
+        "TurboWood_Deprecated",
+        "Turbo2Wood_Deprecated",
+        "FreeWheelingTechMagnetic_Deprecated",
+        "FreeWheelingWood_Deprecated",
+        "TechSuperMagnetic",
+        "TechNucleus",
+        "TechMagneticAccel",
+        "MetalFence",
+        "TechGravityChange",
+        "TechGravityReset",
+        "RubberBand",
+        "Gravel",
+        "Hack_NoGrip_Deprecated",
+        "Bumper2_Deprecated",
+        "NoSteering_Deprecated",
+        "NoBrakes_Deprecated",
+        "RoadIce",
+        "RoadSynthetic",
+        "Green",
+        "Plastic",
+        "DevDebug",
+        "Free3",
+        "XXX_Null"
+      ],
+      "FRGroundContactMaterial": [
+        "Concrete",
+        "Pavement",
+        "Grass",
+        "Ice",
+        "Metal",
+        "Sand",
+        "Dirt",
+        "Turbo_Deprecated",
+        "DirtRoad",
+        "Rubber",
+        "SlidingRubber",
+        "Test",
+        "Rock",
+        "Water",
+        "Wood",
+        "Danger",
+        "Asphalt",
+        "WetDirtRoad",
+        "WetAsphalt",
+        "WetPavement",
+        "WetGrass",
+        "Snow",
+        "ResonantMetal",
+        "GolfBall",
+        "GolfWall",
+        "GolfGround",
+        "Turbo2_Deprecated",
+        "Bumper_Deprecated",
+        "NotCollidable",
+        "FreeWheeling_Deprecated",
+        "TurboRoulette_Deprecated",
+        "WallJump",
+        "MetalTrans",
+        "Stone",
+        "Player",
+        "Trunk",
+        "TechLaser",
+        "SlidingWood",
+        "PlayerOnly",
+        "Tech",
+        "TechArmor",
+        "TechSafe",
+        "OffZone",
+        "Bullet",
+        "TechHook",
+        "TechGround",
+        "TechWall",
+        "TechArrow",
+        "TechHook2",
+        "Forest",
+        "Wheat",
+        "TechTarget",
+        "PavementStair",
+        "TechTeleport",
+        "Energy",
+        "TechMagnetic",
+        "TurboTechMagnetic_Deprecated",
+        "Turbo2TechMagnetic_Deprecated",
+        "TurboWood_Deprecated",
+        "Turbo2Wood_Deprecated",
+        "FreeWheelingTechMagnetic_Deprecated",
+        "FreeWheelingWood_Deprecated",
+        "TechSuperMagnetic",
+        "TechNucleus",
+        "TechMagneticAccel",
+        "MetalFence",
+        "TechGravityChange",
+        "TechGravityReset",
+        "RubberBand",
+        "Gravel",
+        "Hack_NoGrip_Deprecated",
+        "Bumper2_Deprecated",
+        "NoSteering_Deprecated",
+        "NoBrakes_Deprecated",
+        "RoadIce",
+        "RoadSynthetic",
+        "Green",
+        "Plastic",
+        "DevDebug",
+        "Free3",
+        "XXX_Null"
+      ],
+      "RRGroundContactMaterial": [
+        "Concrete",
+        "Pavement",
+        "Grass",
+        "Ice",
+        "Metal",
+        "Sand",
+        "Dirt",
+        "Turbo_Deprecated",
+        "DirtRoad",
+        "Rubber",
+        "SlidingRubber",
+        "Test",
+        "Rock",
+        "Water",
+        "Wood",
+        "Danger",
+        "Asphalt",
+        "WetDirtRoad",
+        "WetAsphalt",
+        "WetPavement",
+        "WetGrass",
+        "Snow",
+        "ResonantMetal",
+        "GolfBall",
+        "GolfWall",
+        "GolfGround",
+        "Turbo2_Deprecated",
+        "Bumper_Deprecated",
+        "NotCollidable",
+        "FreeWheeling_Deprecated",
+        "TurboRoulette_Deprecated",
+        "WallJump",
+        "MetalTrans",
+        "Stone",
+        "Player",
+        "Trunk",
+        "TechLaser",
+        "SlidingWood",
+        "PlayerOnly",
+        "Tech",
+        "TechArmor",
+        "TechSafe",
+        "OffZone",
+        "Bullet",
+        "TechHook",
+        "TechGround",
+        "TechWall",
+        "TechArrow",
+        "TechHook2",
+        "Forest",
+        "Wheat",
+        "TechTarget",
+        "PavementStair",
+        "TechTeleport",
+        "Energy",
+        "TechMagnetic",
+        "TurboTechMagnetic_Deprecated",
+        "Turbo2TechMagnetic_Deprecated",
+        "TurboWood_Deprecated",
+        "Turbo2Wood_Deprecated",
+        "FreeWheelingTechMagnetic_Deprecated",
+        "FreeWheelingWood_Deprecated",
+        "TechSuperMagnetic",
+        "TechNucleus",
+        "TechMagneticAccel",
+        "MetalFence",
+        "TechGravityChange",
+        "TechGravityReset",
+        "RubberBand",
+        "Gravel",
+        "Hack_NoGrip_Deprecated",
+        "Bumper2_Deprecated",
+        "NoSteering_Deprecated",
+        "NoBrakes_Deprecated",
+        "RoadIce",
+        "RoadSynthetic",
+        "Green",
+        "Plastic",
+        "DevDebug",
+        "Free3",
+        "XXX_Null"
+      ],
+      "RLGroundContactMaterial": [
+        "Concrete",
+        "Pavement",
+        "Grass",
+        "Ice",
+        "Metal",
+        "Sand",
+        "Dirt",
+        "Turbo_Deprecated",
+        "DirtRoad",
+        "Rubber",
+        "SlidingRubber",
+        "Test",
+        "Rock",
+        "Water",
+        "Wood",
+        "Danger",
+        "Asphalt",
+        "WetDirtRoad",
+        "WetAsphalt",
+        "WetPavement",
+        "WetGrass",
+        "Snow",
+        "ResonantMetal",
+        "GolfBall",
+        "GolfWall",
+        "GolfGround",
+        "Turbo2_Deprecated",
+        "Bumper_Deprecated",
+        "NotCollidable",
+        "FreeWheeling_Deprecated",
+        "TurboRoulette_Deprecated",
+        "WallJump",
+        "MetalTrans",
+        "Stone",
+        "Player",
+        "Trunk",
+        "TechLaser",
+        "SlidingWood",
+        "PlayerOnly",
+        "Tech",
+        "TechArmor",
+        "TechSafe",
+        "OffZone",
+        "Bullet",
+        "TechHook",
+        "TechGround",
+        "TechWall",
+        "TechArrow",
+        "TechHook2",
+        "Forest",
+        "Wheat",
+        "TechTarget",
+        "PavementStair",
+        "TechTeleport",
+        "Energy",
+        "TechMagnetic",
+        "TurboTechMagnetic_Deprecated",
+        "Turbo2TechMagnetic_Deprecated",
+        "TurboWood_Deprecated",
+        "Turbo2Wood_Deprecated",
+        "FreeWheelingTechMagnetic_Deprecated",
+        "FreeWheelingWood_Deprecated",
+        "TechSuperMagnetic",
+        "TechNucleus",
+        "TechMagneticAccel",
+        "MetalFence",
+        "TechGravityChange",
+        "TechGravityReset",
+        "RubberBand",
+        "Gravel",
+        "Hack_NoGrip_Deprecated",
+        "Bumper2_Deprecated",
+        "NoSteering_Deprecated",
+        "NoBrakes_Deprecated",
+        "RoadIce",
+        "RoadSynthetic",
+        "Green",
+        "Plastic",
+        "DevDebug",
+        "Free3",
+        "XXX_Null"
+      ]
+    }
+  },
+  {
+    "id": 4,
+    "c": "CSceneVehicleVis",
+    "area": "Drivers and vehicles",
+    "via": ["VehicleState::GetVis()"],
+    "read": "Frame",
+    "doc": "https://next.openplanet.dev/Scene/CSceneVehicleVis",
+    "fields": {
+      "Turbo": "float"
+    },
+    "note": "Use GetApp().GameScene and the specific CSmPlayer. This helper locates the native object.",
+    "links": {
+      "AsyncState": ["CSceneVehicleVisState@", "CSceneVehicleVisState"]
+    }
+  },
+  {
+    "id": 5,
+    "c": "CSmPlayer",
+    "area": "Drivers and vehicles",
+    "via": [
+      "CGamePlayground.Players[]",
+      "CSmArena.Players[]",
+      "CGameTerminal.ControlledPlayer",
+      "CGameTerminal.GUIPlayer"
+    ],
+    "read": "Frame",
+    "doc": "https://next.openplanet.dev/ShootMania/CSmPlayer",
+    "fields": {
+      "UseDelayedVisuals": "bool",
+      "TrustClientSimu": "bool",
+      "EdClan": "uint",
+      "SkippedInputs": "bool",
+      "LinearHue": "float",
+      "LinearHueSrgb": "vec3",
+      "SpawnIndex": "int",
+      "FocusableEntitySceneUId": "TSceneUId",
+      "StartTime": "int",
+      "EndTime": "int",
+      "SpawnableObjectModelIndex": "uint",
+      "TrustClientSimu_Client_IsTrustedState": "bool",
+      "TrustClientSimu_ServerOverrideCount": "uint",
+      "CurrentLaunchedRespawnLandmarkIndex": "uint",
+      "CurrentStoppedRespawnLandmarkIndex": "uint",
+      "Flags": "uint8",
+      "Id": "MwId"
+    },
+    "blocked": ["FocusableEntitySceneUId"],
+    "links": {
+      "ScriptAPI": ["CGameScriptPlayer@", "CSmScriptPlayer"],
+      "Score": ["CSmArenaScore@", "CSmArenaScore"]
+    }
+  },
+  {
+    "id": 7,
+    "c": "CGameScriptVehicle",
+    "area": "Drivers and vehicles",
+    "via": ["CSmScriptPlayer.Vehicle"],
+    "read": "Frame",
+    "doc": "https://next.openplanet.dev/Game/CGameScriptVehicle",
+    "fields": {
+      "Armor": "uint",
+      "ArmorMax": "uint",
+      "Position": "vec3",
+      "Pitch": "float",
+      "Roll": "float",
+      "Left": "vec3",
+      "Up": "vec3",
+      "Dir": "vec3",
+      "Velocity": "vec3",
+      "Clan": "uint",
+      "AccelCoef": "float",
+      "AccelInput": "float",
+      "MarkerId": "MwId",
+      "Id": "MwId"
+    },
+    "note": "Check whether a race car has a script vehicle in this mode."
+  },
+  {
+    "id": 10,
+    "c": "NSceneVehiclePhy_SStuntStatus",
+    "area": "Drivers and vehicles",
+    "via": ["CSmScriptPlayer.Stunt"],
+    "read": "Frame",
+    "doc": "https://next.openplanet.dev/MetaNotPersistent/NSceneVehiclePhy_SStuntStatus",
+    "fields": {
+      "LatestFigureTime": "uint",
+      "IsInFigure": "bool",
+      "IsNoAirControl": "bool",
+      "IsEpicAirControl": "bool",
+      "IsMasterAirControl": "bool",
+      "ChainCounter": "uint8",
+      "ChainDelay": "uint16",
+      "TimeLeftForStuntCombo": "uint",
+      "TimeElapsedSinceLastStunt": "uint"
+    },
+    "links": {
+      "LatestFigure": ["NSceneVehiclePhy_SStuntFigure"]
+    }
+  },
+  {
+    "id": 11,
+    "c": "NSceneVehiclePhy_SStuntFigure",
+    "area": "Drivers and vehicles",
+    "via": [
+      "NSceneVehiclePhy_SStuntStatus.LatestFigure",
+      "CSmArenaRulesEvent.StuntFigure"
+    ],
+    "read": "Frame",
+    "doc": "https://next.openplanet.dev/MetaNotPersistent/NSceneVehiclePhy_SStuntFigure",
+    "fields": {
+      "Name": "NSceneVehiclePhy_SStuntFigure::EStuntName",
+      "Combo": "uint8",
+      "Angle": "uint16",
+      "Points": "uint16",
+      "Factor": "float",
+      "StraightLanding": "bool",
+      "ReverseLanding": "bool",
+      "PerfectLanding": "bool",
+      "MasterJump": "bool",
+      "MasterLanding": "bool",
+      "EpicLanding": "bool",
+      "Wreck": "bool"
+    },
+    "note": "Preserve the source path of each figure. Wreck applies to the figure.",
+    "enums": {
+      "Name": [
+        "None",
+        "BasicJump",
+        "Flip",
+        "Backflip",
+        "Spin",
+        "Aerial",
+        "AlleyOop",
+        "Roll",
+        "Corkscrew",
+        "SpinOff",
+        "Rodeo",
+        "FlipFlap",
+        "Twister",
+        "FreeStyle",
+        "SpinningChaos",
+        "FlippingMix",
+        "RollingMadness"
+      ]
+    }
+  },
+  {
+    "id": 13,
+    "c": "CSmArenaRulesEvent",
+    "area": "Pending events",
+    "via": ["CSmArenaRulesMode.PendingEvents[]"],
+    "read": "Queue",
+    "doc": "https://next.openplanet.dev/ShootMania/CSmArenaRulesEvent",
+    "fields": {
+      "Type": "CSmArenaRulesEvent::EType",
+      "Damage": "int",
+      "VictimShield": "uint",
+      "ShooterPoints": "int",
+      "ShooterClan": "uint",
+      "Height": "float",
+      "UserData": "uint",
+      "ItemPosition": "vec3",
+      "MissDist": "float",
+      "WeaponNum": "uint",
+      "ShooterUsedAction": "bool",
+      "ShooterWeaponNum": "uint",
+      "ShooterActionSlot": "CSmArenaRulesEvent::EActionSlot",
+      "VictimUsedAction": "bool",
+      "VictimWeaponNum": "uint",
+      "VictimActionSlot": "CSmArenaRulesEvent::EActionSlot",
+      "ActionSlot": "CSmArenaRulesEvent::EActionSlot",
+      "ActionInput": "CSmArenaRulesEvent::EActionInput",
+      "WaypointTime": "uint",
+      "WaypointLapTime": "uint",
+      "IsFinish": "bool",
+      "IsNewLap": "bool",
+      "PlayerWasSpawned": "bool",
+      "PlayerWasDisconnected": "bool",
+      "PlayerWasInLadderMatch": "bool",
+      "PlayerLastPosition": "vec3",
+      "PlayerLastAimDirection": "vec3",
+      "GiveUp": "bool",
+      "RegressRespawn": "bool",
+      "ActionChange": "int",
+      "HasBeenPassed": "bool",
+      "HasBeenDiscarded": "bool",
+      "HasBeenProcessed": "bool",
+      "CommandName": "string",
+      "CommandValueBoolean": "bool",
+      "CommandValueInteger": "int",
+      "CommandValueReal": "float",
+      "CommandValueText": "wstring",
+      "CommandValueVec2": "vec2",
+      "CommandValueVec3": "vec3",
+      "CommandValueInt2": "int2",
+      "CommandValueInt3": "int3",
+      "ActionId": "wstring",
+      "ShooterActionId": "wstring",
+      "VictimActionId": "wstring",
+      "Param1": "wstring",
+      "Param2": "MwFastBuffer<wstring>"
+    },
+    "note": "Check whether local modes deliver either vehicle collision type. Never infer a collision.",
+    "enums": {
+      "Type": [
+        "Unknown",
+        "OnShoot",
+        "OnHit",
+        "OnNearMiss",
+        "OnArmorEmpty",
+        "OnCapture",
+        "OnShotDeny",
+        "OnFallDamage",
+        "OnCommand",
+        "OnPlayerAdded",
+        "OnPlayerRemoved",
+        "OnPlayerRequestRespawn",
+        "OnActionCustomEvent",
+        "OnActionEvent",
+        "OnPlayerTouchesObject",
+        "OnPlayerThrowsObject",
+        "OnPlayerTriggersSector",
+        "OnPlayerTriggersWaypoint",
+        "OnPlayerRequestActionChange",
+        "OnVehicleArmorEmpty",
+        "OnVehicleCollision",
+        "OnVehicleVsVehicleCollision",
+        "OnPlayerRequestItemInteraction",
+        "OnStuntFigure"
+      ],
+      "ShooterActionSlot": [
+        "Slot_A",
+        "Slot_B",
+        "Slot_C",
+        "Slot_D",
+        "Slot_E",
+        "Slot_F",
+        "Slot_G",
+        "Slot_H"
+      ],
+      "VictimActionSlot": [
+        "Slot_A",
+        "Slot_B",
+        "Slot_C",
+        "Slot_D",
+        "Slot_E",
+        "Slot_F",
+        "Slot_G",
+        "Slot_H"
+      ],
+      "ActionSlot": [
+        "Slot_A",
+        "Slot_B",
+        "Slot_C",
+        "Slot_D",
+        "Slot_E",
+        "Slot_F",
+        "Slot_G",
+        "Slot_H"
+      ],
+      "ActionInput": [
+        "Weapon",
+        "Secondary",
+        "Movement",
+        "QuickAccess1",
+        "QuickAccess2",
+        "QuickAccess3",
+        "QuickAccess4",
+        "QuickAccess5",
+        "QuickAccess6",
+        "QuickAccess7",
+        "QuickAccess8",
+        "QuickAccess9",
+        "QuickAccess0",
+        "Consumable1",
+        "Consumable2",
+        "None"
+      ]
+    },
+    "links": {
+      "Player": ["CSmScriptPlayer@", "CSmScriptPlayer"],
+      "StuntFigure": [
+        "NSceneVehiclePhy_SStuntFigure@",
+        "NSceneVehiclePhy_SStuntFigure"
+      ],
+      "VictimEntity": ["CGameScriptEntity@", "CGameScriptEntity"],
+      "ShooterEntity": ["CGameScriptEntity@", "CGameScriptEntity"],
+      "User": ["CGamePlayerInfo@", "CGamePlayerInfo"],
+      "Landmark": ["CSmScriptMapLandmark@", "CSmScriptMapLandmark"],
+      "Object": ["CSmObject@", "CSmObject"]
+    },
+    "when": {
+      "CommandName": "Only verified game-generated race commands.",
+      "CommandValueBoolean": "Only verified game-generated race commands.",
+      "CommandValueInteger": "Only verified game-generated race commands.",
+      "CommandValueReal": "Only verified game-generated race commands.",
+      "CommandValueText": "Only verified game-generated race commands.",
+      "CommandValueVec2": "Only verified game-generated race commands.",
+      "CommandValueVec3": "Only verified game-generated race commands.",
+      "CommandValueInt2": "Only verified game-generated race commands.",
+      "CommandValueInt3": "Only verified game-generated race commands.",
+      "ActionId": "Only verified race actions.",
+      "ShooterActionId": "Only verified race actions.",
+      "VictimActionId": "Only verified race actions.",
+      "Param1": "Only verified race actions.",
+      "Param2": "Only verified race actions."
+    }
+  },
+  {
+    "id": 15,
+    "c": "CGameManiaAppPlaygroundScriptEvent",
+    "area": "Pending events",
+    "via": ["CGameManiaAppPlayground.PendingEvents[]"],
+    "read": "Queue",
+    "doc": "https://next.openplanet.dev/Game/CGameManiaAppPlaygroundScriptEvent",
+    "fields": {
+      "Type": "CGameManiaAppScriptEvent::EType",
+      "PlaygroundScriptEventType": "wstring",
+      "CustomEventType": "wstring",
+      "MenuNavAction": "CGameManiaAppScriptEvent::EMenuNavAction",
+      "IsActionAutoRepeat": "bool",
+      "PlaygroundType": "CGameManiaAppPlaygroundScriptEvent::EType",
+      "GameplaySpecialType": "CGameManiaAppPlaygroundScriptEvent::EGameplaySpecialType",
+      "GameplayTurboRoulette": "CGameManiaAppPlaygroundScriptEvent::EGameplayTurboRoulette",
+      "IsBoostUpElseDown": "bool",
+      "WaypointLandmarkIndex": "uint",
+      "RaceWaypointTime": "uint",
+      "DiffWithBestRace": "int",
+      "DiffWithBestRace_IsValid": "bool",
+      "LapWaypointTime": "uint",
+      "DiffWithBestLap": "int",
+      "DiffWithBestLap_IsValid": "bool",
+      "IsFinish": "bool",
+      "IsNewLap": "bool",
+      "RaceWaypointCount": "uint",
+      "LapWaypointCount": "uint",
+      "RaceWaypointIndex": "uint",
+      "LapWaypointIndex": "uint",
+      "HasBeenProcessed": "bool",
+      "PlaygroundScriptEventData": "MwFastBuffer<wstring>",
+      "CustomEventData": "MwFastBuffer<wstring>"
+    },
+    "note": "Local race and menu events only. Skip keyboard entries and unverified payloads.",
+    "enums": {
+      "PlaygroundType": [
+        "LayerCustomEvent",
+        "KeyPress",
+        "_02",
+        "MenuNavigation",
+        "PlaygroundScriptEvent",
+        "GhostAdded",
+        "RecordUpdated",
+        "RecordsUpdated",
+        "OnPlayerTriggerSpecial",
+        "OnPlayerTriggerWaypoint"
+      ],
+      "GameplaySpecialType": [
+        "None",
+        "Turbo",
+        "Turbo2",
+        "TurboRoulette",
+        "FreeWheeling",
+        "NoGrip",
+        "NoSteering",
+        "ForceAcceleration",
+        "Reset",
+        "SlowMotion",
+        "Bumper",
+        "Bumper2",
+        "ReactorBoost_Legacy",
+        "Fragile",
+        "ReactorBoost2_Legacy",
+        "Bouncy",
+        "NoBrakes",
+        "Cruise",
+        "ReactorBoost_Oriented",
+        "ReactorBoost2_Oriented",
+        "VehicleTransform_Reset",
+        "VehicleTransform_CarSnow",
+        "VehicleTransform_CarRally",
+        "VehicleTransform_CarDesert",
+        "XXX_Null"
+      ],
+      "GameplayTurboRoulette": [
+        "TurboRoulette_None",
+        "TurboRoulette_1",
+        "TurboRoulette_2",
+        "TurboRoulette_3"
+      ],
+      "Type": [
+        "LayerCustomEvent",
+        "KeyPress",
+        "ExternalCustomEvent",
+        "MenuNavigation"
+      ],
+      "MenuNavAction": [
+        "Up",
+        "Right",
+        "Left",
+        "Down",
+        "Select",
+        "Cancel",
+        "PageUp",
+        "PageDown",
+        "AppMenu",
+        "Action1",
+        "Action2",
+        "Action3",
+        "Action4",
+        "ScrollUp",
+        "ScrollDown"
+      ]
+    },
+    "links": {
+      "Ghost": ["CGameGhostScript@", "CGameGhostScript"]
+    },
+    "when": {
+      "PlaygroundScriptEventData": "Only a verified game-owned local race event. Keep the full payload unchanged.",
+      "CustomEventData": "Only a verified game-owned local race event. Keep the full payload unchanged."
+    }
+  },
+  {
+    "id": 17,
+    "c": "CGameManialinkScriptEvent",
+    "area": "Pending events",
+    "via": [
+      "CGameManialinkScriptHandler.PendingEvents[]",
+      "CGameScriptHandlerPlaygroundInterface.PendingEvents[]"
+    ],
+    "read": "Queue",
+    "doc": "https://next.openplanet.dev/Game/CGameManialinkScriptEvent",
+    "fields": {
+      "Type": "CGameManialinkScriptEvent::EType",
+      "ControlId": "string",
+      "MenuNavAction": "CGameManialinkScriptEvent::EMenuNavAction",
+      "IsActionAutoRepeat": "bool",
+      "CustomEventType": "wstring",
+      "PluginCustomEventType": "wstring",
+      "HasBeenProcessed": "bool",
+      "CustomEventData": "MwFastBuffer<wstring>",
+      "PluginCustomEventData": "MwFastBuffer<wstring>"
+    },
+    "note": "Verified local setup and race controls only. Skip key events. EntrySubmit may be unavailable.",
+    "enums": {
+      "Type": [
+        "KeyPress",
+        "MouseClick",
+        "MouseRightClick",
+        "MouseOver",
+        "MouseOut",
+        "EntrySubmit",
+        "MenuNavigation",
+        "PluginCustomEvent"
+      ],
+      "MenuNavAction": [
+        "Up",
+        "Right",
+        "Left",
+        "Down",
+        "Select",
+        "Cancel",
+        "PageUp",
+        "PageDown",
+        "AppMenu",
+        "Action1",
+        "Action2",
+        "Action3",
+        "Action4",
+        "ScrollUp",
+        "ScrollDown"
+      ]
+    },
+    "links": {
+      "Control": ["CGameManialinkControl@", "CGameManialinkEntry"]
+    },
+    "when": {
+      "CustomEventData": "Only a verified game-owned local race event. Keep the full payload unchanged.",
+      "PluginCustomEventData": "Only a verified game-owned local race event. Keep the full payload unchanged."
+    }
+  },
+  {
+    "id": 19,
+    "c": "CGameManiaAppScriptEvent",
+    "area": "Pending events",
+    "via": ["CGameManiaAppTitle.PendingEvents[]"],
+    "read": "Queue",
+    "doc": "https://next.openplanet.dev/Game/CGameManiaAppScriptEvent",
+    "fields": {
+      "Type": "CGameManiaAppScriptEvent::EType",
+      "CustomEventType": "wstring",
+      "MenuNavAction": "CGameManiaAppScriptEvent::EMenuNavAction",
+      "IsActionAutoRepeat": "bool",
+      "HasBeenProcessed": "bool",
+      "CustomEventData": "MwFastBuffer<wstring>"
+    },
+    "note": "Only on an approved offline setup screen or during local results. Skip key events and external messages.",
+    "enums": {
+      "Type": [
+        "LayerCustomEvent",
+        "KeyPress",
+        "ExternalCustomEvent",
+        "MenuNavigation"
+      ],
+      "MenuNavAction": [
+        "Up",
+        "Right",
+        "Left",
+        "Down",
+        "Select",
+        "Cancel",
+        "PageUp",
+        "PageDown",
+        "AppMenu",
+        "Action1",
+        "Action2",
+        "Action3",
+        "Action4",
+        "ScrollUp",
+        "ScrollDown"
+      ]
+    },
+    "when": {
+      "CustomEventData": "Only a verified game-owned local race event. Keep the full payload unchanged."
+    }
+  },
+  {
+    "id": 20,
+    "c": "CGamePlaygroundUIConfigEvent",
+    "area": "Pending events",
+    "via": ["CGamePlaygroundUIConfigMgrScript.PendingEvents[]"],
+    "read": "Queue",
+    "doc": "https://next.openplanet.dev/Game/CGamePlaygroundUIConfigEvent",
+    "fields": {
+      "Type": "CGamePlaygroundUIConfigEvent::EType",
+      "ModuleType": "CGamePlaygroundUIConfigEvent::EModuleType",
+      "CustomEventType": "wstring",
+      "HasBeenPassed": "bool",
+      "HasBeenDiscarded": "bool",
+      "HasBeenProcessed": "bool",
+      "CustomEventData": "MwFastBuffer<wstring>",
+      "Param1": "wstring",
+      "Param2": "MwFastBuffer<wstring>"
+    },
+    "note": "Read race HUD, scores, chrono, speed, player and team modules, plus layer custom events without a module. Exclude store, inventory, equipment and menu modules.",
+    "enums": {
+      "Type": [
+        "Unknown",
+        "OnModuleCustomEvent",
+        "OnModuleShowRequest",
+        "OnModuleHideRequest",
+        "OnModuleStorePurchase",
+        "OnModuleInventoryDrop",
+        "OnModuleInventoryEquip",
+        "OnLayerCustomEvent"
+      ],
+      "ModuleType": [
+        "Undefined",
+        "Hud",
+        "Inventory",
+        "Store",
+        "ScoresTable",
+        "Equipment",
+        "MenuBase",
+        "MenuPage",
+        "Chrono",
+        "SpeedMeter",
+        "PlayerState",
+        "TeamState"
+      ]
+    },
+    "links": {
+      "UI": ["CGamePlaygroundUIConfig@", "CGamePlaygroundUIConfig"],
+      "UIConfig": ["CGamePlaygroundUIConfig@", "CGamePlaygroundUIConfig"]
+    },
+    "when": {
+      "CustomEventData": "Only a verified game-owned local race event. Keep the full payload unchanged.",
+      "Param1": "Only a verified game-owned local race event. Keep the full payload unchanged.",
+      "Param2": "Only a verified game-owned local race event. Keep the full payload unchanged."
+    }
+  },
+  {
+    "id": 21,
+    "c": "CGameServerPluginEvent",
+    "area": "Pending events",
+    "via": ["CGameServerPlugin.PendingEvents[]"],
+    "read": "Queue",
+    "doc": "https://next.openplanet.dev/Game/CGameServerPluginEvent",
+    "fields": {
+      "Type": "CGameServerPluginEvent::EType",
+      "ModeCallbackType": "wstring",
+      "EndMatchRanks": "MwFastBuffer<uint>",
+      "HasBeenProcessed": "bool",
+      "ModeCallbackData": "MwFastBuffer<wstring>"
+    },
+    "note": "Local mode callbacks and match lifecycle only. Exclude chat events.",
+    "enums": {
+      "Type": [
+        "Unknown",
+        "ClientConnected",
+        "ClientDisconnected",
+        "MapLoaded",
+        "BeginMatch",
+        "BeginRound",
+        "EndRound",
+        "EndMatch",
+        "MapUnloadRequested",
+        "MapUnloaded",
+        "ChatCommand",
+        "ChatMessage",
+        "ModeCallback"
+      ]
+    },
+    "links": {
+      "EndMatchScores": ["MwFastBuffer<CGamePlaygroundScore@>", "CSmArenaScore"]
+    },
+    "when": {
+      "ModeCallbackData": "Only a verified game-owned local race event. Keep the full payload unchanged."
+    }
+  },
+  {
+    "id": 22,
+    "c": "CGameScriptEntity",
+    "area": "Pending events",
+    "via": [
+      "CSmArenaRulesEvent.VictimEntity",
+      "CSmArenaRulesEvent.ShooterEntity"
+    ],
+    "read": "Queue",
+    "doc": "https://next.openplanet.dev/Game/CGameScriptEntity",
+    "fields": {
+      "MarkerId": "MwId"
+    }
+  },
+  {
+    "id": 24,
+    "c": "CGameManialinkFrame",
+    "area": "Offline setup and roster",
+    "via": ["CGameManialinkPage.MainFrame", "CGameManialinkFrame.Controls[]"],
+    "read": "Setup",
+    "doc": "https://next.openplanet.dev/Game/CGameManialinkFrame",
+    "fields": {
+      "ControlId": "string",
+      "Visible": "bool",
+      "IsFocused": "bool"
+    },
+    "note": "Bounded traversal of visible controls on approved offline setup and local result pages.",
+    "links": {
+      "Controls": [
+        "MwFastBuffer<CGameManialinkControl@>",
+        "CGameManialinkFrame",
+        "CGameManialinkEntry",
+        "CGameManialinkLabel"
+      ]
+    }
+  },
+  {
+    "id": 27,
+    "c": "CGamePlayerInfo",
+    "area": "Offline setup and roster",
+    "via": [
+      "CGamePlayer.User",
+      "CGamePlaygroundScript.Users[]",
+      "CGamePlaygroundClientScriptAPI.LocalUser",
+      "CGameManiaAppPlayground.LocalUser",
+      "CGameScriptHandlerPlaygroundInterface.LocalUser",
+      "CSmArenaRulesEvent.User",
+      "CSmScriptPlayer.User",
+      "CTrackMania.LocalPlayerInfo"
+    ],
+    "read": "Frame",
+    "doc": "https://next.openplanet.dev/Game/CGamePlayerInfo",
+    "fields": {
+      "Id": "MwId",
+      "Name": "wstring",
+      "Color": "vec3",
+      "IsFakeUser": "bool",
+      "RequestedClan": "uint",
+      "RequestsSpectate": "bool",
+      "PlaygroundTeamRequested": "uint",
+      "LightTrailLinearHue": "float",
+      "PlaygroundRoundNum": "uint",
+      "GameStateName": "string",
+      "PlayerType": "CGameNetPlayerInfo::EPlayerType",
+      "State": "uint",
+      "ChallengeSequenceNumber": "uint",
+      "SpectatorMode": "CGameNetPlayerInfo::ESpectatorMode",
+      "IsFirstPartyDisplayName": "bool",
+      "IsSpectator": "bool",
+      "Trigram": "string"
+    },
+    "note": "Only local roster entries. Keep duplicate names, spaces and game formatting.",
+    "enums": {
+      "PlayerType": ["Human", "Fake", "Net", "Replay"],
+      "SpectatorMode": ["Void", "Watcher", "LocalWatcher", "Target"]
+    }
+  },
+  {
+    "id": 30,
+    "c": "CGameCtnMenusManiaPlanet",
+    "area": "Offline setup and roster",
+    "via": ["CTrackMania.MenuManager"],
+    "read": "Setup",
+    "doc": "https://next.openplanet.dev/Game/CGameCtnMenusManiaPlanet",
+    "fields": {
+      "HotSeatTime": "uint",
+      "HotSeatTries": "uint",
+      "HotSeatGameMode": "UnnamedEnum",
+      "SplitScreen_2Players": "bool",
+      "SplitScreen_3Players": "bool",
+      "SplitScreen_4Players": "bool",
+      "SplitScreen_ScoreLeft": "bool",
+      "SplitScreen_ScoreMiddle": "bool",
+      "SplitScreen_ScoreRight": "bool",
+      "SplitScreen_SplitVertical": "bool",
+      "SplitScreen_SplitHorizontal": "bool",
+      "MenuSplitScreenMode_CompetitionPoints": "uint",
+      "ChallengeDifficulty": "UnnamedEnum",
+      "SelectedName": "string",
+      "MenuChooseChallenge_ChallengesCount": "uint",
+      "MenuChooseChallenge_Flatten": "bool",
+      "MenuChooseChallenge_SortByName": "bool",
+      "MenuChooseChallenge_SortOrderAsc": "bool",
+      "SelectedNickname": "wstring"
+    },
+    "enums": {
+      "HotSeatGameMode": ["_HotSeat_Time", "_HotSeat_Tries"],
+      "ChallengeDifficulty": [
+        "White",
+        "Green",
+        "Blue",
+        "Red",
+        "Black",
+        "Custom"
+      ]
+    },
+    "links": {
+      "Menus": ["CGameMenu@", "CGameMenu"],
+      "InGameDialogs": ["CGameMenu@", "CGameMenu"],
+      "MenuCustom_CurrentManiaApp": [
+        "CGameManiaAppTitle@",
+        "CGameManiaAppTitle"
+      ],
+      "ManialinkScriptHandlerMenus": [
+        "CGameManialinkScriptHandler@",
+        "CGameManialinkScriptHandler"
+      ],
+      "CurGameChallenge": ["CGameCtnChallenge@", "CGameCtnChallenge"],
+      "SelectedChallengeInfo": [
+        "CGameCtnChallengeInfo@",
+        "CGameCtnChallengeInfo"
+      ]
+    },
+    "when": {
+      "SelectedName": "Approved setup with verified focus or local results. A selection alone does not prove submission.",
+      "SelectedNickname": "Local results only. Compare with submitted initials and the recorded ghost."
+    }
+  },
+  {
+    "id": 33,
+    "c": "CGameMenu",
+    "area": "Offline setup and roster",
+    "via": [
+      "CTrackMania.ActiveMenus[]",
+      "CGameCtnMenusManiaPlanet.Menus",
+      "CGameCtnMenusManiaPlanet.InGameDialogs"
+    ],
+    "read": "Setup",
+    "doc": "https://next.openplanet.dev/Game/CGameMenu",
+    "fields": {
+      "IdName": "string",
+      "MenuOrder": "CGameMenu::EMenuOrder",
+      "EnableFrameStack": "bool"
+    },
+    "enums": {
+      "MenuOrder": [
+        "_00",
+        "_01",
+        "Menu",
+        "InGameMenu",
+        "_04",
+        "GameDialog",
+        "_06",
+        "_07",
+        "SystemDialog",
+        "_09",
+        "_0a",
+        "BasicDialog"
+      ]
+    },
+    "links": {
+      "CurrentFrame": ["CGameMenuFrame@", "CGameMenuFrame"],
+      "CurrentFocusedControl": ["CControlBase@", "CControlEntry"]
+    }
+  },
+  {
+    "id": 35,
+    "c": "CGameMenuFrame",
+    "area": "Offline setup and roster",
+    "via": ["CGameMenu.CurrentFrame"],
+    "read": "Setup",
+    "doc": "https://next.openplanet.dev/Game/CGameMenuFrame",
+    "fields": {
+      "IdName": "string",
+      "IsVisible": "bool",
+      "IsFocused": "bool",
+      "IsSelected": "bool"
+    },
+    "links": {
+      "Childs": [
+        "MwFastArray<CControlBase@>",
+        "CControlEntry",
+        "CControlLabel",
+        "CControlContainer"
+      ]
+    }
+  },
+  {
+    "id": 37,
+    "c": "CGameManiaAppTitle",
+    "area": "Offline setup and roster",
+    "via": ["CGameCtnMenusManiaPlanet.MenuCustom_CurrentManiaApp"],
+    "read": "Setup",
+    "doc": "https://next.openplanet.dev/Game/CGameManiaAppTitle",
+    "fields": {
+      "Now": "int",
+      "IsVisible": "bool",
+      "LoadingScreenRequireKeyPressed": "bool",
+      "EnableMenuNavigationInputs": "bool"
+    },
+    "links": {
+      "PendingEvents": [
+        "MwNodPool<CGameManiaAppScriptEvent@>",
+        "CGameManiaAppScriptEvent"
+      ],
+      "UILayers": ["MwFastBuffer<CGameUILayer@>", "CGameUILayer"]
+    }
+  },
+  {
+    "id": 39,
+    "c": "CGameUILayer",
+    "area": "Offline setup and roster",
+    "via": [
+      "CGameManiaAppTitle.UILayers[]",
+      "CGameManiaAppPlayground.UILayers[]",
+      "CGamePlaygroundUIConfig.UILayers[]",
+      "CGamePlaygroundUIConfigMgrScript.UILayers[]",
+      "CGamePlaygroundUIConfigMgrScript.UIReplayLayers[]"
+    ],
+    "read": "Setup",
+    "doc": "https://next.openplanet.dev/Game/CGameUILayer",
+    "fields": {
+      "IsVisible": "bool",
+      "AnimInProgress": "bool",
+      "Type": "CGameUILayer::EUILayerType",
+      "InAnimation": "CGameUILayer::EUILayerAnimation",
+      "OutAnimation": "CGameUILayer::EUILayerAnimation",
+      "InOutAnimation": "CGameUILayer::EUILayerAnimation",
+      "AttachId": "string",
+      "IsLocalPageScriptRunning": "bool"
+    },
+    "enums": {
+      "Type": [
+        "Normal",
+        "ScoresTable",
+        "ScreenIn3d",
+        "AltMenu",
+        "Markers",
+        "CutScene",
+        "InGameMenu",
+        "EditorPlugin",
+        "ManiaplanetPlugin",
+        "ManiaplanetMenu",
+        "LoadingScreen"
+      ],
+      "InAnimation": [
+        "None",
+        "DownFast",
+        "DownSlow",
+        "LeftFast",
+        "LeftSlow",
+        "RightFast",
+        "RightSlow",
+        "ScaleFast",
+        "ScaleSlow",
+        "UpFast",
+        "UpSlow"
+      ],
+      "OutAnimation": [
+        "None",
+        "DownFast",
+        "DownSlow",
+        "LeftFast",
+        "LeftSlow",
+        "RightFast",
+        "RightSlow",
+        "ScaleFast",
+        "ScaleSlow",
+        "UpFast",
+        "UpSlow"
+      ],
+      "InOutAnimation": [
+        "None",
+        "DownFast",
+        "DownSlow",
+        "LeftFast",
+        "LeftSlow",
+        "RightFast",
+        "RightSlow",
+        "ScaleFast",
+        "ScaleSlow",
+        "UpFast",
+        "UpSlow"
+      ]
+    },
+    "links": {
+      "LocalPage": ["CGameManialinkPage@", "CGameManialinkPage"]
+    }
+  },
+  {
+    "id": 41,
+    "c": "CGameManialinkPage",
+    "area": "Offline setup and roster",
+    "via": [
+      "CGameUILayer.LocalPage",
+      "CGameManialinkScriptHandler.Page",
+      "CGameScriptHandlerPlaygroundInterface.Page"
+    ],
+    "read": "Setup",
+    "doc": "https://next.openplanet.dev/Game/CGameManialinkPage",
+    "fields": {
+      "IdName": "string",
+      "LinksInhibited": "bool"
+    },
+    "links": {
+      "MainFrame": ["CGameManialinkFrame@", "CGameManialinkFrame"],
+      "ScriptHandler": ["CMwNod@", "CGameManialinkScriptHandler"],
+      "FocusedControl": ["CGameManialinkControl@", "CGameManialinkEntry"]
+    }
+  },
+  {
+    "id": 43,
+    "c": "CGameManialinkScriptHandler",
+    "area": "Offline setup and roster",
+    "via": [
+      "CGameCtnMenusManiaPlanet.ManialinkScriptHandlerMenus",
+      "CGameManialinkPage.ScriptHandler",
+      "CGamePlaygroundInterface.ManialinkScriptHandlerBasic"
+    ],
+    "read": "Setup",
+    "doc": "https://next.openplanet.dev/Game/CGameManialinkScriptHandler",
+    "fields": {
+      "PageIsVisible": "bool",
+      "Now": "uint",
+      "Period": "uint",
+      "CurrentTime": "uint",
+      "EnableMenuNavigationInputs": "bool",
+      "IsMenuNavigationForeground": "bool",
+      "Dbg_WarnOnDroppedEvents": "bool"
+    },
+    "note": "A page may expose no accessible script handler.",
+    "links": {
+      "PendingEvents": [
+        "MwFastBuffer<CGameManialinkScriptEvent@>",
+        "CGameManialinkScriptEvent"
+      ],
+      "Page": ["CGameManialinkPage@", "CGameManialinkPage"]
+    }
+  },
+  {
+    "id": 45,
+    "c": "CGameManialinkEntry",
+    "area": "Offline setup and roster",
+    "via": [
+      "CGameManialinkScriptEvent.Control",
+      "CGameManialinkFrame.Controls[]",
+      "CGameManialinkPage.FocusedControl"
+    ],
+    "read": "Setup",
+    "doc": "https://next.openplanet.dev/Game/CGameManialinkEntry",
+    "fields": {
+      "ControlId": "string",
+      "Value": "wstring",
+      "TextFormat": "CGameManialinkEntry::ETextFormat",
+      "Visible": "bool",
+      "IsFocused": "bool",
+      "MaxLine": "int",
+      "MaxLength": "int"
+    },
+    "note": "Visible plain text only. Keep a verified name field on approved setup or local results, or three uppercase initials on local results. Exclude passwords.",
+    "enums": {
+      "TextFormat": ["Basic", "Script", "Password", "Newpassword"],
+      "GetValueType()": [
+        "Ml_Unknown",
+        "Ml_Natural",
+        "Ml_Integer",
+        "Ml_Real",
+        "Ml_String",
+        "Ml_TimeMmSsCc",
+        "Ml_TimeHhMmSs",
+        "Ml_RealFormated",
+        "Ml_TimeMmSs",
+        "Ml_Ascii7bit",
+        "Ml_Real3Decimals",
+        "Ml_TimeHhMmSs_24",
+        "Ml_TimeHhMm",
+        "Ml_Percent",
+        "Ml_Hexa",
+        "Ml_TimeHhMmSsOrMmSs",
+        "Ml_TimeHhMmFromSeconds",
+        "Ml_TimeHhMmSsMil"
+      ]
+    },
+    "links": {
+      "Control": ["CControlBase@", "CControlEntry"]
+    },
+    "methods": {
+      "GetValueType()": "CGameManialinkEntry::EValueType"
+    }
+  },
+  {
+    "id": 47,
+    "c": "CControlEntry",
+    "area": "Offline setup and roster",
+    "via": [
+      "CGameMenu.CurrentFocusedControl",
+      "CGameManialinkEntry.Control",
+      "CControlContainer.Childs[]",
+      "CGameMenuFrame.Childs[]"
+    ],
+    "read": "Setup",
+    "doc": "https://next.openplanet.dev/Control/CControlEntry",
+    "fields": {
+      "IdName": "string",
+      "String": "wstring",
+      "Type": "UnnamedEnum",
+      "MaxLength": "uint",
+      "MaxLine": "int",
+      "TextMode": "UnnamedEnum",
+      "IsFocused": "bool",
+      "IsReadOnly": "bool",
+      "IsVisible": "bool",
+      "SetValueOnFocusLost": "bool"
+    },
+    "note": "Visible plain text only. Keep a verified name field on approved setup or local results, or three uppercase initials on local results. Exclude passwords.",
+    "enums": {
+      "Type": [
+        "Unknown",
+        "Natural",
+        "Integer",
+        "Real",
+        "String",
+        "TimeMmSsCc",
+        "TimeHhMmSs",
+        "RealFormated",
+        "TimeMmSs",
+        "Ascii7bit",
+        "Real3decimals",
+        "TimeHhMmSs_24",
+        "TimeHhMm",
+        "_",
+        "Hexa",
+        "TimeHhMmSsOrMmSs",
+        "TimeHhMmSsMil"
+      ],
+      "TextMode": ["Normal", "Editable", "GrayedOut", "Default"]
+    }
+  },
+  {
+    "id": 49,
+    "c": "CGameTeamProfile",
+    "area": "Offline setup and roster",
+    "via": [
+      "CGamePlaygroundScript.Teams[]",
+      "CGamePlaygroundClientScriptAPI.Teams[]"
+    ],
+    "read": "Frame",
+    "doc": "https://next.openplanet.dev/Game/CGameTeamProfile",
+    "fields": {
+      "Name": "wstring",
+      "ColorLinearHuePrimary": "float",
+      "ColorPrimaryAsColor": "vec3",
+      "ColorPrimary": "vec3",
+      "ColorLinearHueSecondary": "float",
+      "ColorSecondaryAsColor": "vec3",
+      "ColorSecondary": "vec3",
+      "ColorText": "wstring",
+      "ColorizedName": "wstring",
+      "ColorUI": "vec3"
+    }
+  },
+  {
+    "id": 51,
+    "c": "CTrackMania",
+    "area": "Sessions and rules",
+    "via": ["GetApp()"],
+    "read": "Frame",
+    "doc": "https://next.openplanet.dev/TrackMania/CTrackMania",
+    "fields": {
+      "Operation_InProgress": "bool",
+      "VehicleCollectionId": "UnnamedEnum",
+      "VehicleCollectionId_Text": "wstring",
+      "TimeSinceInitMs": "uint",
+      "DisableReplayRecording": "bool"
+    },
+    "links": {
+      "LocalPlayerInfo": ["CGamePlayerInfo@", "CGamePlayerInfo"],
+      "MenuManager": ["CGameCtnMenusManiaPlanet@", "CGameCtnMenusManiaPlanet"],
+      "ActiveMenus": ["MwFastBuffer<CGameMenu@>", "CGameMenu"],
+      "CurrentPlayground": [
+        "CGamePlayground@",
+        "CGamePlayground",
+        "CSmArenaClient",
+        "CGameCtnPlayground"
+      ],
+      "Network": ["CGameCtnNetwork@", "CTrackManiaNetwork"],
+      "PlaygroundScript": [
+        "CGamePlaygroundScript@",
+        "CGamePlaygroundScript",
+        "CSmArenaRulesMode"
+      ],
+      "MatchSettings": [
+        "MwFastBuffer<CTrackManiaMatchSettings@>",
+        "CTrackManiaMatchSettings"
+      ],
+      "LoadProgress": ["NGameLoadProgress_SMgr@", "NGameLoadProgress_SMgr"],
+      "GameScene": ["ISceneVis@", "ISceneVis"],
+      "RootMap": ["CGameCtnChallenge@", "CGameCtnChallenge"],
+      "CurrentCampaign": ["CGameCtnCampaign@", "CGameCtnCampaign"]
+    }
+  },
+  {
+    "id": 53,
+    "c": "CGamePlayground",
+    "area": "Sessions and rules",
+    "via": ["CTrackMania.CurrentPlayground"],
+    "read": "Frame",
+    "doc": "https://next.openplanet.dev/Game/CGamePlayground",
+    "fields": {
+      "Id": "MwId",
+      "IdName": "string",
+      "GameTerminals_IsBlackOut": "bool",
+      "GameTerminals_BlackOut_Auto2dVr": "bool"
+    },
+    "links": {
+      "Players": ["MwFastBuffer<CGamePlayer@>", "CSmPlayer", "CGamePlayer"],
+      "Analyzer": ["CGameAnalyzer@", "CGameAnalyzer"],
+      "GameTerminals": ["MwFastBuffer<CGameTerminal@>", "CGameTerminal"],
+      "UIConfigs": [
+        "MwFastBuffer<CGamePlaygroundUIConfig@>",
+        "CGamePlaygroundUIConfig"
+      ],
+      "ReplayRecord": ["CGameCtnReplayRecord@", "CGameCtnReplayRecord"],
+      "PrevReplayRecord": ["CGameCtnReplayRecord@", "CGameCtnReplayRecord"],
+      "Interface": ["CGamePlaygroundInterface@", "CGamePlaygroundInterface"]
+    }
+  },
+  {
+    "id": 55,
+    "c": "CTrackManiaNetwork",
+    "area": "Sessions and rules",
+    "via": ["CTrackMania.Network"],
+    "read": "Frame",
+    "doc": "https://next.openplanet.dev/TrackMania/CTrackManiaNetwork",
+    "fields": {
+      "NextChallengeIndex": "uint",
+      "Spectator": "bool",
+      "IsMultiInternet": "bool",
+      "IsEnabled": "bool",
+      "IsServer": "bool",
+      "LatestGamePing": "int",
+      "LatestHumanPing": "int",
+      "LatestEpsilon": "float",
+      "SmoothedEpsilon": "float",
+      "PacketLossRate": "float",
+      "SpectatorTimeshift": "uint"
+    },
+    "links": {
+      "PlaygroundClientScriptAPI": [
+        "CGamePlaygroundClientScriptAPI@",
+        "CGamePlaygroundClientScriptAPI"
+      ],
+      "ServerInfo": ["CGameNetServerInfo@", "CTrackManiaNetworkServerInfo"],
+      "ServerPlugin": ["CGameServerPlugin@", "CGameServerPlugin"],
+      "PlaygroundInterfaceScriptHandler": [
+        "CGameScriptHandlerPlaygroundInterface@",
+        "CGameScriptHandlerPlaygroundInterface"
+      ],
+      "ClientManiaAppPlayground": [
+        "CGameManiaAppPlayground@",
+        "CGameManiaAppPlayground"
+      ],
+      "UIConfigMgr_Rules": [
+        "CGamePlaygroundUIConfigMgrScript@",
+        "CGamePlaygroundUIConfigMgrScript"
+      ],
+      "UIConfigMgr_ServerPlugin": [
+        "CGamePlaygroundUIConfigMgrScript@",
+        "CGamePlaygroundUIConfigMgrScript"
+      ]
+    }
+  },
+  {
+    "id": 57,
+    "c": "CGamePlaygroundScript",
+    "area": "Sessions and rules",
+    "via": ["CTrackMania.PlaygroundScript"],
+    "read": "Frame",
+    "doc": "https://next.openplanet.dev/Game/CGamePlaygroundScript",
+    "fields": {
+      "Id": "MwId",
+      "IdName": "string",
+      "ModeStatusMessage": "wstring",
+      "ServerModeName": "wstring",
+      "MapName": "wstring",
+      "MapPlayerModelName": "wstring",
+      "Now": "uint",
+      "Period": "uint",
+      "MatchEndRequested": "bool",
+      "ServerShutdownRequested": "bool",
+      "MapLoaded": "bool",
+      "NextMapIndex": "uint",
+      "Solo_NewRecordSequenceInProgress": "bool",
+      "Users_EdNbFakeUsers": "uint",
+      "UseMinimap": "bool",
+      "Replay_AutoStart": "bool",
+      "EnableGhostRecording": "bool",
+      "HasPodium": "bool",
+      "UiUpdatePeriod": "uint"
+    },
+    "links": {
+      "Users": ["MwFastBuffer<CGamePlayerInfo@>", "CGamePlayerInfo"],
+      "Teams": ["MwFastBuffer<CGameTeamProfile@>", "CGameTeamProfile"],
+      "Script": ["CPlugFileTextScript@", "CPlugFileTextScript"],
+      "UIManager": [
+        "CGamePlaygroundUIConfigMgrScript@",
+        "CGamePlaygroundUIConfigMgrScript"
+      ],
+      "Ghosts": ["MwFastBuffer<CGameGhostScript@>", "CGameGhostScript"],
+      "Map": ["CGameCtnChallenge@", "CGameCtnChallenge"],
+      "MapList": [
+        "MwFastBuffer<CGameCtnChallengeInfo@>",
+        "CGameCtnChallengeInfo"
+      ],
+      "DataFileMgr": [
+        "CGameDataFileManagerScript@",
+        "CGameDataFileManagerScript"
+      ]
+    }
+  },
+  {
+    "id": 59,
+    "c": "CPlugFileTextScript",
+    "area": "Sessions and rules",
+    "via": ["CGamePlaygroundScript.Script"],
+    "read": "Map",
+    "doc": "https://next.openplanet.dev/Plug/CPlugFileTextScript",
+    "fields": {
+      "Id": "MwId",
+      "IdName": "string"
+    },
+    "note": "Use the script identity only. Never read script source."
+  },
+  {
+    "id": 61,
+    "c": "CGamePlaygroundClientScriptAPI",
+    "area": "Sessions and rules",
+    "via": [
+      "CTrackManiaNetwork.PlaygroundClientScriptAPI",
+      "CGameManiaAppPlayground.Playground",
+      "CGameScriptHandlerPlaygroundInterface.Playground"
+    ],
+    "read": "Frame",
+    "doc": "https://next.openplanet.dev/Game/CGamePlaygroundClientScriptAPI",
+    "fields": {
+      "GameTime": "int",
+      "IsSpectator": "bool",
+      "IsSpectatorClient": "bool",
+      "UseClans": "bool",
+      "UseForcedClans": "bool",
+      "IsLoadingScreen": "bool",
+      "SettingsPlayerModelId": "MwId",
+      "HasPodium": "bool",
+      "IsServerOrSolo": "bool",
+      "IsInGameMenuDisplayed": "bool",
+      "MapList_IsInProgress": "bool",
+      "Request_IsInProgress": "bool",
+      "Request_Success": "bool",
+      "MapList_Names": "MwFastBuffer<wstring>",
+      "MapList_MapUids": "MwFastBuffer<string>"
+    },
+    "links": {
+      "LocalUser": ["CGamePlayerInfo@", "CGamePlayerInfo"],
+      "Teams": ["MwFastBuffer<CGameTeamProfile@>", "CGameTeamProfile"],
+      "UI": ["CGamePlaygroundUIConfig@", "CGamePlaygroundUIConfig"],
+      "Map": ["CGameCtnChallenge@", "CGameCtnChallenge"]
+    },
+    "methods": {
+      "GetSpectatorCameraType()": "CGamePlaygroundClientScriptAPI::ESpectatorCameraType",
+      "GetSpectatorTargetType()": "CGamePlaygroundClientScriptAPI::ESpectatorTargetType"
+    },
+    "enums": {
+      "GetSpectatorCameraType()": [
+        "Replay",
+        "Follow",
+        "Free",
+        "StandardCount",
+        "NotUsed0",
+        "NotUsed1",
+        "NotUsed2",
+        "NotUsed3",
+        "NotUsed4",
+        "NotUsed5",
+        "NotUsed6",
+        "NotUsed7",
+        "NotUsed8",
+        "NotUsed9",
+        "FollowForced",
+        "DontChange"
+      ],
+      "GetSpectatorTargetType()": ["None", "Single", "AllPlayers", "AllMap"]
+    },
+    "when": {
+      "MapList_Names": "Only a loaded local playlist. Never request a refresh.",
+      "MapList_MapUids": "Only a loaded local playlist. Never request a refresh."
+    }
+  },
+  {
+    "id": 63,
+    "c": "CTrackManiaMatchSettings",
+    "area": "Sessions and rules",
+    "via": ["CTrackMania.MatchSettings[]"],
+    "read": "Setup",
+    "doc": "https://next.openplanet.dev/TrackMania/CTrackManiaMatchSettings",
+    "fields": {
+      "IsSolo": "bool",
+      "IsHotSeat": "bool",
+      "IsLan": "bool",
+      "IsInternet": "bool",
+      "Selected": "bool",
+      "SortIndex": "uint",
+      "RandomMapOrder": "bool",
+      "NbChallenges": "uint",
+      "Network_GameMode": "UnnamedEnum",
+      "HotSeat_GameMode": "UnnamedEnum",
+      "HotSeat_TimeLimit": "uint",
+      "HotSeat_Rounds": "uint"
+    },
+    "note": "Only selected local settings. The list can contain inactive presets.",
+    "enums": {
+      "Network_GameMode": [
+        "_GameMode_Script",
+        "_GameMode_Rounds",
+        "_GameMode_Time_Attack",
+        "_GameMode_Team",
+        "_GameMode_Laps",
+        "_GameMode_Cup",
+        "_GameMode_Stunts"
+      ],
+      "HotSeat_GameMode": ["_HotSeat_Time", "_HotSeat_Attempts"]
+    }
+  },
+  {
+    "id": 65,
+    "c": "CTrackManiaNetworkServerInfo",
+    "area": "Sessions and rules",
+    "via": ["CTrackManiaNetwork.ServerInfo"],
+    "read": "Frame",
+    "doc": "https://next.openplanet.dev/TrackMania/CTrackManiaNetworkServerInfo",
+    "fields": {
+      "CurGameMode": "CTrackManiaNetworkServerInfo::EGameMode",
+      "CurGameMode_Script": "CTrackManiaNetworkServerInfo::EGameMode_Script",
+      "CurGameModeStr": "wstring",
+      "CurRoundPointsLimit": "uint",
+      "CurRoundForcedLaps": "uint",
+      "CurRoundUseNewRules": "bool",
+      "CurRoundPointsLimitNewRules": "uint",
+      "CurTeamPointsLimit": "uint",
+      "CurTeamMaxPoints": "uint",
+      "CurTeamUseNewRules": "bool",
+      "CurTeamPointsLimitNewRules": "uint",
+      "CurTimeAttackLimit": "uint",
+      "CurTimeAttackSynchStartPeriod": "uint",
+      "CurLapsNbLaps": "uint",
+      "CurLapsTimeLimit": "uint",
+      "CurEswcCupPointsLimit": "uint",
+      "CurEswcCupRoundsPerChallenge": "uint",
+      "CurEswcCupNbWinners": "uint",
+      "CurEswcCupWarmUpDuration": "uint",
+      "CurFinishTimeout": "uint",
+      "CurAllWarmUpDuration": "uint",
+      "CurDisableRespawn": "bool",
+      "CurForceMaxOpponents": "uint",
+      "CurScriptRelName": "wstring",
+      "NextGameMode": "CTrackManiaNetworkServerInfo::EGameMode",
+      "NextGameMode_Script": "CTrackManiaNetworkServerInfo::EGameMode_Script",
+      "NextRoundPointsLimit": "uint",
+      "NextRoundForcedLaps": "uint",
+      "NextRoundUseNewRules": "bool",
+      "NextRoundPointsLimitNewRules": "uint",
+      "NextTeamPointsLimit": "uint",
+      "NextTeamMaxPoints": "uint",
+      "NextTeamUseNewRules": "bool",
+      "NextTeamPointsLimitNewRules": "uint",
+      "NextTimeAttackLimit": "uint",
+      "NextTimeAttackSynchStartPeriod": "uint",
+      "NextLapsNbLaps": "uint",
+      "NextLapsTimeLimit": "uint",
+      "NextEswcCupPointsLimit": "uint",
+      "NextEswcCupRoundsPerChallenge": "uint",
+      "NextEswcCupNbWinners": "uint",
+      "NextEswcCupWarmUpDuration": "uint",
+      "NextFinishTimeout": "uint",
+      "NextAllWarmUpDuration": "uint",
+      "NextDisableRespawn": "bool",
+      "NextForceMaxOpponents": "uint",
+      "NextScriptRelName": "wstring",
+      "PlayerCount": "uint",
+      "MaxPlayerCount": "uint",
+      "SpectatorCount": "uint",
+      "MaxSpectatorCount": "uint",
+      "ModeName": "wstring",
+      "NbChallenges": "uint",
+      "IsWarmUp": "bool",
+      "PlaygroundRoundNum": "uint",
+      "PlaygroundRoundNumToPlay": "uint",
+      "GameStateName": "string",
+      "IsOnline": "bool",
+      "IsServer": "bool",
+      "State": "uint",
+      "ChallengeSequenceNumber": "uint",
+      "IsTeamMode": "bool",
+      "IsDisableChangeTeams": "bool"
+    },
+    "note": "Read only during confirmed local play.",
+    "enums": {
+      "CurGameMode": [
+        "_GameMode_Script",
+        "_GameMode_Rounds",
+        "_GameMode_Time_Attack",
+        "_GameMode_Team",
+        "_GameMode_Laps",
+        "_GameMode_Cup",
+        "_GameMode_Stunts"
+      ],
+      "CurGameMode_Script": [
+        "Script",
+        "Rounds",
+        "TimeAttack",
+        "Team",
+        "Laps",
+        "Cup",
+        "Stunts"
+      ],
+      "NextGameMode": [
+        "_GameMode_Script",
+        "_GameMode_Rounds",
+        "_GameMode_Time_Attack",
+        "_GameMode_Team",
+        "_GameMode_Laps",
+        "_GameMode_Cup",
+        "_GameMode_Stunts"
+      ],
+      "NextGameMode_Script": [
+        "Script",
+        "Rounds",
+        "TimeAttack",
+        "Team",
+        "Laps",
+        "Cup",
+        "Stunts"
+      ]
+    }
+  },
+  {
+    "id": 68,
+    "c": "CSmArenaRulesMode",
+    "area": "Sessions and rules",
+    "via": ["CTrackMania.PlaygroundScript", "CSmArenaRules.RulesMode"],
+    "read": "Frame",
+    "doc": "https://next.openplanet.dev/ShootMania/CSmArenaRulesMode",
+    "fields": {
+      "StartTime": "uint",
+      "EndTime": "uint",
+      "SpawnInvulnerabilityDuration": "uint",
+      "UnspawnAnimDuration": "uint",
+      "SpawnDelayDuration": "uint",
+      "RespawnBehaviour": "CSmArenaRulesMode::ERespawnBehaviour",
+      "CheckpointBehaviour": "CSmArenaRulesMode::ECheckpointBehaviour",
+      "GiveUpBehaviour": "CSmArenaRulesMode::EGiveUpBehaviour",
+      "GiveUpBehaviour_RespawnAfter": "bool",
+      "GiveUpBehaviour_SkipAfterFinishLine": "bool",
+      "LapCountOverride": "uint",
+      "UseMultiClans": "bool",
+      "UseClans": "bool",
+      "UseForcedClans": "bool",
+      "UsePvECollisions": "bool",
+      "UsePvPCollisions": "bool",
+      "UseGuns": "bool",
+      "UsePvPWeapons": "bool",
+      "UseInterractiveScreensIn3d": "bool",
+      "UseLaserVsBullets": "bool",
+      "UseLaserSkewering": "bool",
+      "UsePlayerTagging": "bool",
+      "UseBeaconsWithRecipients": "bool",
+      "UseAmmoBonusOnHit": "bool",
+      "UseSameWallJump": "bool",
+      "UseDefaultActionEvents": "bool",
+      "UseLaunchedCheckpoints": "bool",
+      "ReadonlyLaunchedCheckpoints": "bool",
+      "CharCanFly": "bool",
+      "TrustClientSimu_FallbackToLatestReceivedState": "bool",
+      "UseProtectClanmates": "bool",
+      "UseAllies": "bool",
+      "UseStunts": "bool",
+      "CanReTriggerLatestWaypoint": "bool",
+      "DisableDefaultSkinPreload": "bool",
+      "GameplayVersion": "uint",
+      "Gameplay": "CSmArenaRulesMode::EGameplay",
+      "OffZoneRadius": "float",
+      "OffZoneRadiusSpeed": "float",
+      "OffZoneCenterLandmarkId": "MwId",
+      "PlayersNbTotal": "uint",
+      "PlayersNbAlive": "uint",
+      "PlayersNbDead": "uint",
+      "ClansNbTotal": "uint",
+      "ClansNbAlive": "uint",
+      "ClansNbDead": "uint",
+      "ClansNbPlayers": "MwFastBuffer<uint>",
+      "ClansNbPlayersAlive": "MwFastBuffer<uint>",
+      "UiScoresPointsLimit": "uint",
+      "Clan1Score": "int",
+      "Clan2Score": "int",
+      "ClanScores": "MwSArray<int>",
+      "Scores_SortCriteria": "CSmArenaRulesMode::ESmScoreSortOrder",
+      "Scores_AutoUpdateLadderRank": "bool",
+      "Scores_AutoUploadPersonalBests": "bool",
+      "Bots_AutoSpawn": "bool",
+      "Bots_AutoRespawn": "bool",
+      "Bots_AutoIgnoreBotEvents": "bool",
+      "ForceNavMapsComputation": "bool",
+      "DelayedVisuals_Enabled": "bool",
+      "CrudeExtrapolation_AllowDelay": "bool"
+    },
+    "enums": {
+      "RespawnBehaviour": [
+        "Custom",
+        "DoNothing",
+        "GiveUpBeforeFirstCheckpoint",
+        "AlwaysGiveUp",
+        "AlwaysRespawn"
+      ],
+      "CheckpointBehaviour": ["Custom", "Default", "InfiniteLaps"],
+      "GiveUpBehaviour": ["Custom", "DoNothing", "GiveUp"],
+      "Gameplay": ["Default", "Mp3Beta0"],
+      "Scores_SortCriteria": [
+        "TotalPoints",
+        "RoundPoints",
+        "EliminationsInflicted",
+        "EliminationsTaken",
+        "Respawns",
+        "DamageInflicted",
+        "DamageTaken",
+        "BestRace",
+        "BestLap",
+        "PrevRace",
+        "Name",
+        "LadderRank"
+      ]
+    },
+    "links": {
+      "Players": ["MwFastBuffer<CSmScriptPlayer@>", "CSmScriptPlayer"],
+      "AllPlayers": ["MwFastBuffer<CSmScriptPlayer@>", "CSmScriptPlayer"],
+      "PendingEvents": [
+        "MwFastBuffer<CSmArenaRulesEvent@>",
+        "CSmArenaRulesEvent"
+      ],
+      "Scores": ["MwFastBuffer<CSmArenaScore@>", "CSmArenaScore"],
+      "GhostRecorder_Ghosts": [
+        "MwFastBuffer<CGameGhostScript@>",
+        "CGameGhostScript"
+      ],
+      "MapLandmarks": [
+        "MwFastBuffer<CSmScriptMapLandmark@>",
+        "CSmScriptMapLandmark"
+      ],
+      "MapLandmarks_PlayerSpawn": [
+        "MwFastBuffer<CSmScriptMapLandmark@>",
+        "CSmScriptMapLandmark"
+      ],
+      "MapLandmarks_Gauge": [
+        "MwFastBuffer<CSmScriptMapLandmark@>",
+        "CSmScriptMapLandmark"
+      ],
+      "MapLandmarks_Sector": [
+        "MwFastBuffer<CSmScriptMapLandmark@>",
+        "CSmScriptMapLandmark"
+      ],
+      "MapLandmarks_ObjectAnchor": [
+        "MwFastBuffer<CSmScriptMapLandmark@>",
+        "CSmScriptMapLandmark"
+      ],
+      "MapLandmarks_Gate": [
+        "MwFastBuffer<CSmScriptMapLandmark@>",
+        "CSmScriptMapLandmark"
+      ],
+      "Objects": ["MwFastBuffer<CSmObject@>", "CSmObject"]
+    },
+    "methods": {
+      "CanRespawnPlayer(CSmScriptPlayer@ Player)": "bool"
+    }
+  },
+  {
+    "id": 69,
+    "c": "CSmArenaRules",
+    "area": "Sessions and rules",
+    "via": ["CSmArena.Rules"],
+    "read": "Frame",
+    "doc": "https://next.openplanet.dev/ShootMania/CSmArenaRules",
+    "fields": {
+      "RulesStateStartTime": "uint",
+      "RulesStateEndTime": "uint",
+      "RulesStateTeam1Score": "uint",
+      "RulesStateTeam2Score": "uint",
+      "RulesStateTeam3Score": "uint",
+      "RulesStateTeam4Score": "uint",
+      "FeatureArmorBar": "bool",
+      "FeatureUseTeamClans": "bool",
+      "FeatureForcedClans": "bool",
+      "FeatureUseMultiClans": "bool",
+      "FeatureStamina": "bool",
+      "FeatureWallJump": "bool",
+      "FeatureSameWallJump": "bool",
+      "FeatureRocketJump": "bool",
+      "FeatureFallDamage": "bool",
+      "FeatureGuns": "bool",
+      "FeaturePvECollisions": "bool",
+      "FeaturePvPCollisions": "bool",
+      "FeaturePvPWeapons": "bool",
+      "FeatureProtectClanmates": "bool",
+      "FeatureLaserVsBullets": "bool",
+      "FeatureLaserSkewering": "bool",
+      "FeaturePlayerTagging": "bool",
+      "FeatureBeaconsWithRecipients": "bool",
+      "FeatureInteractiveScreensIn3d": "bool",
+      "FeatureGunSpecial": "bool",
+      "FeatureAmmoBonusOnHit": "bool",
+      "FeatureAllies": "bool",
+      "Gameplay": "CSmArenaRules::EGameplay",
+      "FeatureCharCanFly": "bool",
+      "FeatureLaunchedCheckpoints": "bool",
+      "FeatureStunts": "bool",
+      "FeatureCanReTriggerLatestWaypoint": "bool"
+    },
+    "enums": {
+      "Gameplay": ["Default", "Mp3Beta0"]
+    },
+    "links": {
+      "RulesMode": ["CSmArenaRulesMode@", "CSmArenaRulesMode"],
+      "Scores": ["MwFastBuffer<CSmArenaScore@>", "CSmArenaScore"]
+    }
+  },
+  {
+    "id": 70,
+    "c": "CSmArenaClient",
+    "area": "Sessions and rules",
+    "via": ["CTrackMania.CurrentPlayground"],
+    "read": "Frame",
+    "doc": "https://next.openplanet.dev/ShootMania/CSmArenaClient",
+    "fields": {
+      "PredictionSmoothConvergenceSpeed": "float",
+      "PredictionSmoothFromExtrapolationDuration": "NPlugCurve_SSimpleCurveInPlace7",
+      "PredictionSimDurationMax": "uint",
+      "LocalSmoothMin": "float",
+      "LocalSmoothMinInputLag": "uint",
+      "LocalSmoothMax": "float",
+      "LocalSmoothMaxInputLag": "uint",
+      "LocalSmoothConvergenceSpeed": "float",
+      "LocalSmoothCoefConvergenceSpeed": "float",
+      "LocalSmoothCoefConvergenceDelay": "uint",
+      "LocalSmooth": "float",
+      "LocalSmoothCoef": "float",
+      "PredictionSmooth": "float"
+    },
+    "blocked": ["PredictionSmoothFromExtrapolationDuration"],
+    "links": {
+      "Map": ["CGameCtnChallenge@", "CGameCtnChallenge"],
+      "Arena": ["CSmArena@", "CSmArena"]
+    }
+  },
+  {
+    "id": 71,
+    "c": "CGameServerPlugin",
+    "area": "Sessions and rules",
+    "via": ["CTrackManiaNetwork.ServerPlugin"],
+    "read": "Frame",
+    "doc": "https://next.openplanet.dev/Game/CGameServerPlugin",
+    "fields": {
+      "ClansNbPlayers": "MwFastBuffer<uint>",
+      "ClanScores": "MwFastBuffer<uint>",
+      "Now": "uint",
+      "MapLoaded": "bool",
+      "MapUnloadRequested": "bool",
+      "CurMapIndex": "uint",
+      "NextMapIndex": "uint",
+      "HoldMapUnloadRequest": "bool"
+    },
+    "note": "Only if a local rules host exists.",
+    "links": {
+      "PendingEvents": [
+        "MwFastBuffer<CGameServerPluginEvent@>",
+        "CGameServerPluginEvent"
+      ]
+    }
+  },
+  {
+    "id": 73,
+    "c": "CGameAnalyzer",
+    "area": "Sessions and rules",
+    "via": ["CGamePlayground.Analyzer"],
+    "read": "Frame",
+    "doc": "https://next.openplanet.dev/Game/CGameAnalyzer",
+    "fields": {
+      "Mode": "int"
+    },
+    "links": {
+      "FrameRate": ["CMwStatsValue@", "CMwStatsValue"]
+    }
+  },
+  {
+    "id": 75,
+    "c": "CMwStatsValue",
+    "area": "Sessions and rules",
+    "via": ["CGameAnalyzer.FrameRate"],
+    "read": "Frame",
+    "doc": "https://next.openplanet.dev/MwFoundations/CMwStatsValue",
+    "fields": {
+      "NbSamples": "uint",
+      "Latest": "float",
+      "Mean": "float",
+      "MeanInv": "float",
+      "StdDev": "float",
+      "Min": "float",
+      "Max": "float",
+      "Median": "float",
+      "MedianStdDev": "float",
+      "DeviatedMean": "float"
+    },
+    "note": "These statistics come directly from the game."
+  },
+  {
+    "id": 76,
+    "c": "NGameLoadProgress_SMgr",
+    "area": "Sessions and rules",
+    "via": ["CTrackMania.LoadProgress"],
+    "read": "Setup",
+    "doc": "https://next.openplanet.dev/MetaNotPersistent/NGameLoadProgress_SMgr",
+    "fields": {
+      "State": "NGameLoadProgress::EState",
+      "HoldScreenGet_ChallengeData": "bool",
+      "HoldScreenGet_PreparePlayground": "bool",
+      "HoldScreenGet_WaitKeyPress": "bool",
+      "HoldScreenGet_RulesScript": "bool"
+    },
+    "enums": {
+      "State": ["Disabled", "Displayed"]
+    }
+  },
+  {
+    "id": 79,
+    "c": "CGameTerminal",
+    "area": "Clocks, screens and cameras",
+    "via": ["CGamePlayground.GameTerminals[]"],
+    "read": "Frame",
+    "doc": "https://next.openplanet.dev/Game/CGameTerminal",
+    "fields": {
+      "Id": "MwId",
+      "SpectatorWantedCameraType": "ESpectatorCameraType",
+      "SpectatorWantedCameraTarget": "ESpectatorTargetMode",
+      "UISequence_Current": "SGamePlaygroundUIConfig::EUISequence",
+      "UISequence_LatestChangeHumanTime": "uint",
+      "UISequence_Num": "uint8"
+    },
+    "enums": {
+      "SpectatorWantedCameraType": [
+        "_SpectatorCam_Replay",
+        "_SpectatorCam_Follow",
+        "_SpectatorCam_Free"
+      ],
+      "SpectatorWantedCameraTarget": [
+        "_SpectatorCam_Manual",
+        "_SpectatorCam_Auto"
+      ],
+      "UISequence_Current": [
+        "None",
+        "Playing",
+        "Intro",
+        "Outro",
+        "Podium",
+        "CustomMTClip",
+        "EndRound",
+        "PlayersPresentation",
+        "UIInteraction",
+        "RollingBackgroundIntro",
+        "CustomMTClip_WithUIInteraction",
+        "Finish"
+      ]
+    },
+    "links": {
+      "ControlledPlayer": ["CGamePlayer@", "CSmPlayer", "CGamePlayer"],
+      "GUIPlayer": ["CGamePlayer@", "CSmPlayer", "CGamePlayer"],
+      "MediaClipPlayer": [
+        "CGameCtnMediaClipPlayer@",
+        "CGameCtnMediaClipPlayer"
+      ],
+      "MediaAmbianceClipPlayer": [
+        "CGameCtnMediaClipPlayer@",
+        "CGameCtnMediaClipPlayer"
+      ]
+    }
+  },
+  {
+    "id": 82,
+    "c": "CGameScriptHandlerPlaygroundInterface",
+    "area": "Clocks, screens and cameras",
+    "via": [
+      "CTrackManiaNetwork.PlaygroundInterfaceScriptHandler",
+      "CGamePlaygroundInterface.ManialinkScriptHandler"
+    ],
+    "read": "Frame",
+    "doc": "https://next.openplanet.dev/Game/CGameScriptHandlerPlaygroundInterface",
+    "fields": {
+      "GameTime": "uint",
+      "IsSpectator": "bool",
+      "IsSpectatorClient": "bool",
+      "UseClans": "bool",
+      "UseForcedClans": "bool",
+      "IsInGameMenuDisplayed": "bool",
+      "CurrentServerModeName": "wstring",
+      "IsSpectatorMode": "bool",
+      "PageIsVisible": "bool",
+      "Now": "uint",
+      "Period": "uint",
+      "CurrentTime": "uint",
+      "SplitScreenNum": "uint",
+      "SplitScreenCount": "uint",
+      "SplitScreenIsHorizontal": "bool"
+    },
+    "links": {
+      "PendingEvents": [
+        "MwFastBuffer<CGameManialinkScriptEvent@>",
+        "CGameManialinkScriptEvent"
+      ],
+      "LocalUser": ["CGamePlayerInfo@", "CGamePlayerInfo"],
+      "Page": ["CGameManialinkPage@", "CGameManialinkPage"],
+      "Playground": [
+        "CGamePlaygroundClientScriptAPI@",
+        "CGamePlaygroundClientScriptAPI"
+      ],
+      "UI": ["CGamePlaygroundUIConfig@", "CGamePlaygroundUIConfig"],
+      "ClientUI": ["CGamePlaygroundUIConfig@", "CGamePlaygroundUIConfig"],
+      "Map": ["CGameCtnChallenge@", "CGameCtnChallenge"]
+    }
+  },
+  {
+    "id": 84,
+    "c": "CGameManiaAppPlayground",
+    "area": "Clocks, screens and cameras",
+    "via": ["CTrackManiaNetwork.ClientManiaAppPlayground"],
+    "read": "Frame",
+    "doc": "https://next.openplanet.dev/Game/CGameManiaAppPlayground",
+    "fields": {
+      "Now": "int",
+      "IsVisible": "bool",
+      "EnableMenuNavigationInputs": "bool",
+      "SplitScreenCount": "uint",
+      "HoldLoadingScreen": "bool"
+    },
+    "links": {
+      "PendingEvents": [
+        "MwNodPool<CGameManiaAppPlaygroundScriptEvent@>",
+        "CGameManiaAppPlaygroundScriptEvent"
+      ],
+      "LocalUser": ["CGamePlayerInfo@", "CGamePlayerInfo"],
+      "UILayers": ["MwFastBuffer<CGameUILayer@>", "CGameUILayer"],
+      "Playground": [
+        "CGamePlaygroundClientScriptAPI@",
+        "CGamePlaygroundClientScriptAPI"
+      ],
+      "UI": ["CGamePlaygroundUIConfig@", "CGamePlaygroundUIConfig"],
+      "ClientUI": ["CGamePlaygroundUIConfig@", "CGamePlaygroundUIConfig"],
+      "Map": ["CGameCtnChallenge@", "CGameCtnChallenge"]
+    }
+  },
+  {
+    "id": 86,
+    "c": "CGamePlaygroundUIConfigMgrScript",
+    "area": "Clocks, screens and cameras",
+    "via": [
+      "CGamePlaygroundScript.UIManager",
+      "CTrackManiaNetwork.UIConfigMgr_Rules",
+      "CTrackManiaNetwork.UIConfigMgr_ServerPlugin"
+    ],
+    "read": "Frame",
+    "doc": "https://next.openplanet.dev/Game/CGamePlaygroundUIConfigMgrScript",
+    "fields": {
+      "UISequenceMaxDuration": "uint",
+      "HoldLoadingScreen": "bool"
+    },
+    "links": {
+      "PendingEvents": [
+        "MwNodPool<CGamePlaygroundUIConfigEvent@>",
+        "CGamePlaygroundUIConfigEvent"
+      ],
+      "UIAll": ["CGamePlaygroundUIConfig@", "CGamePlaygroundUIConfig"],
+      "UI": ["MwNodPool<CGamePlaygroundUIConfig@>", "CGamePlaygroundUIConfig"],
+      "LocalPlayerConfig": [
+        "CGamePlaygroundUIConfig@",
+        "CGamePlaygroundUIConfig"
+      ],
+      "LocalPlayerConfig1": [
+        "CGamePlaygroundUIConfig@",
+        "CGamePlaygroundUIConfig"
+      ],
+      "LocalPlayerConfig2": [
+        "CGamePlaygroundUIConfig@",
+        "CGamePlaygroundUIConfig"
+      ],
+      "LocalPlayerConfig3": [
+        "CGamePlaygroundUIConfig@",
+        "CGamePlaygroundUIConfig"
+      ],
+      "UILayers": ["MwFastBuffer<CGameUILayer@>", "CGameUILayer"],
+      "UIReplayLayers": ["MwFastBuffer<CGameUILayer@>", "CGameUILayer"]
+    }
+  },
+  {
+    "id": 88,
+    "c": "CGamePlaygroundUIConfig",
+    "area": "Clocks, screens and cameras",
+    "via": [
+      "CGamePlayground.UIConfigs[]",
+      "CGamePlaygroundClientScriptAPI.UI",
+      "CGameManiaAppPlayground.UI",
+      "CGameManiaAppPlayground.ClientUI",
+      "CGameScriptHandlerPlaygroundInterface.UI",
+      "CGameScriptHandlerPlaygroundInterface.ClientUI",
+      "CGamePlaygroundUIConfigEvent.UI",
+      "CGamePlaygroundUIConfigEvent.UIConfig",
+      "CGamePlaygroundUIConfigMgrScript.UIAll",
+      "CGamePlaygroundUIConfigMgrScript.UI[]",
+      "CGamePlaygroundUIConfigMgrScript.LocalPlayerConfig",
+      "CGamePlaygroundUIConfigMgrScript.LocalPlayerConfig1",
+      "CGamePlaygroundUIConfigMgrScript.LocalPlayerConfig2",
+      "CGamePlaygroundUIConfigMgrScript.LocalPlayerConfig3"
+    ],
+    "read": "Frame",
+    "doc": "https://next.openplanet.dev/Game/CGamePlaygroundUIConfig",
+    "fields": {
+      "UISequence": "CGamePlaygroundUIConfig::EUISequence",
+      "UISequenceIsCompleted": "bool",
+      "UISequence_CustomMTRefTime": "uint",
+      "UISequence_CanSkipIntroMT": "bool",
+      "CountdownEndTime": "int",
+      "CountdownCoord": "vec2",
+      "UIStatus": "CGamePlaygroundUIConfig::EUIStatus",
+      "BigMessageSound": "CGamePlaygroundUIConfig::EUISound",
+      "BigMessageSoundVariant": "uint",
+      "GaugeRatio": "float",
+      "GaugeClan": "uint",
+      "OverlayHideAll": "bool",
+      "OverlayHideNotices": "bool",
+      "OverlayHideMapInfo": "bool",
+      "OverlayHideOpponentsInfo": "bool",
+      "OverlayHideCheckPointList": "bool",
+      "OverlayHideRoundScores": "bool",
+      "OverlayHideCountdown": "bool",
+      "OverlayHideGauges": "bool",
+      "OverlayHide321Go": "bool",
+      "OverlayHideBackground": "bool",
+      "OverlayHideChrono": "bool",
+      "OverlayHideSpeedAndDist": "bool",
+      "OverlayHidePersonnalBestAndRank": "bool",
+      "OverlayHidePosition": "bool",
+      "OverlayHideCheckPointTime": "bool",
+      "OverlayHideEndMapLadderRecap": "bool",
+      "OverlayHideMultilapInfos": "bool",
+      "OverlayHideSpectatorControllers": "bool",
+      "OverlayHideSpectatorInfos": "bool",
+      "ScoreTableVisibility": "CGamePlaygroundUIConfig::EVisibility",
+      "SmallScoreTableVisibility": "CGamePlaygroundUIConfig::EVisibility",
+      "ScoreTableOnlyManialink": "bool",
+      "AltMenuNoDefaultScores": "bool",
+      "AltMenuNoCustomScores": "bool",
+      "OverlayScoreSummary": "bool",
+      "ScoreSummary_Player1": "MwId",
+      "ScoreSummary_Points1": "int",
+      "ScoreSummary_RoundPoints1": "int",
+      "ScoreSummary_MatchPoints1": "int",
+      "ScoreSummary_Gauge1": "float",
+      "ScoreSummary_Player2": "MwId",
+      "ScoreSummary_Points2": "int",
+      "ScoreSummary_RoundPoints2": "int",
+      "ScoreSummary_MatchPoints2": "int",
+      "ScoreSummary_Gauge2": "float",
+      "ScreenIn3dHideScoreSummary": "bool",
+      "ScreenIn3dHideVersus": "bool",
+      "ForceSpectator": "bool",
+      "SpectatorForceCameraType": "uint",
+      "SpectatorCamAutoLatitude": "float",
+      "SpectatorCamAutoLongitude": "float",
+      "SpectatorCamAutoRadius": "float",
+      "SpectatorObserverMode": "CGamePlaygroundUIConfig::EObserverMode",
+      "SpectatorAutoTarget": "MwId",
+      "SpectatorForcedTarget": "MwId",
+      "SpectatorForcedClan": "int",
+      "MediaClipStyle": "CGamePlaygroundUIConfig::EMediaClipStyle",
+      "UISequence_CutSceneStyle": "CGamePlaygroundUIConfig::ECutSceneStyle",
+      "DisableZoomTransitions": "bool",
+      "OverlayMute321Go": "bool",
+      "CameraDisplay_IsActive": "bool",
+      "DisplayControl_UseLiveCamera": "bool",
+      "DisplayControl_UseEsportsProgrammation": "bool",
+      "LabelsVisibility": "CGamePlaygroundUIConfig::EHudVisibility",
+      "PlayerDisableFreeCam": "bool"
+    },
+    "enums": {
+      "UISequence": [
+        "None",
+        "Playing",
+        "Intro",
+        "Outro",
+        "Podium",
+        "CustomMTClip",
+        "EndRound",
+        "PlayersPresentation",
+        "UIInteraction",
+        "RollingBackgroundIntro",
+        "CustomMTClip_WithUIInteraction",
+        "Finish"
+      ],
+      "MediaClipStyle": ["None", "TM", "SM"],
+      "UISequence_CutSceneStyle": ["None", "TM", "SM"],
+      "BigMessageSound": [
+        "Default",
+        "Silence",
+        "StartMatch",
+        "EndMatch",
+        "StartRound",
+        "EndRound",
+        "PhaseChange",
+        "TieBreakPoint",
+        "TiePoint",
+        "VictoryPoint",
+        "Capture",
+        "TimeOut",
+        "Notice",
+        "Warning",
+        "PlayerEliminated",
+        "PlayerHit",
+        "Checkpoint",
+        "Finish",
+        "Record",
+        "ScoreProgress",
+        "RankChange",
+        "Bonus",
+        "FirstHit",
+        "Combo",
+        "PlayersRemaining",
+        "Custom1",
+        "Custom2",
+        "Custom3",
+        "Custom4"
+      ],
+      "ScoreTableVisibility": [
+        "None",
+        "Normal",
+        "Manual",
+        "ForcedHidden",
+        "ForcedVisible"
+      ],
+      "SmallScoreTableVisibility": [
+        "None",
+        "Normal",
+        "Manual",
+        "ForcedHidden",
+        "ForcedVisible"
+      ],
+      "UIStatus": ["None", "Normal", "Warning", "Error", "Official"],
+      "LabelsVisibility": ["Nothing", "Everything", "MarkersOnly", "Default"],
+      "SpectatorObserverMode": ["Default", "Forced", "Forbidden", "Manual"]
+    },
+    "links": {
+      "UILayers": ["MwFastBuffer<CGameUILayer@>", "CGameUILayer"]
+    }
+  },
+  {
+    "id": 94,
+    "c": "ISceneVis",
+    "area": "Clocks, screens and cameras",
+    "via": ["CTrackMania.GameScene"],
+    "read": "Frame",
+    "doc": "https://next.openplanet.dev/MetaNotPersistent/ISceneVis",
+    "fields": {
+      "CameraFarZ": "float",
+      "CameraClearColor": "vec3"
+    }
+  },
+  {
+    "id": 96,
+    "c": "CGameCtnMediaClipPlayer",
+    "area": "Clocks, screens and cameras",
+    "via": [
+      "CGameTerminal.MediaClipPlayer",
+      "CGameTerminal.MediaAmbianceClipPlayer"
+    ],
+    "read": "Frame",
+    "doc": "https://next.openplanet.dev/Game/CGameCtnMediaClipPlayer",
+    "fields": {
+      "LocalPlayerEntityUId": "uint"
+    },
+    "links": {
+      "Clip": ["CGameCtnMediaClip@", "CGameCtnMediaClip"]
+    }
+  },
+  {
+    "id": 98,
+    "c": "CGameCtnMediaClip",
+    "area": "Clocks, screens and cameras",
+    "via": [
+      "CGameCtnMediaClipPlayer.Clip",
+      "CGameCtnChallenge.ClipIntro",
+      "CGameCtnChallenge.ClipAmbiance",
+      "CGameCtnReplayRecord.Clip",
+      "CGameCtnMediaClipGroup.Clips[]"
+    ],
+    "read": "Frame",
+    "doc": "https://next.openplanet.dev/Game/CGameCtnMediaClip",
+    "fields": {
+      "Name": "wstring",
+      "StopOnRespawn": "bool",
+      "LocalPlayerClipEntIndex": "uint",
+      "StopWhenRespawn": "bool",
+      "StopWhenLeave": "bool",
+      "TriggersBeforeRaceStart": "bool"
+    },
+    "links": {
+      "Tracks": ["MwFastBuffer<CGameCtnMediaTrack@>", "CGameCtnMediaTrack"]
+    }
+  },
+  {
+    "id": 102,
+    "c": "CSmArenaScore",
+    "area": "Results and ghosts",
+    "via": [
+      "CSmPlayer.Score",
+      "CSmScriptPlayer.Score",
+      "CSmArenaRules.Scores[]",
+      "CSmArenaRulesMode.Scores[]",
+      "CGameServerPluginEvent.EndMatchScores[]"
+    ],
+    "read": "Frame",
+    "doc": "https://next.openplanet.dev/ShootMania/CSmArenaScore",
+    "fields": {
+      "TeamNum": "uint",
+      "Points": "int",
+      "RoundPoints": "int",
+      "NbRespawnsRequested": "uint",
+      "NbEliminationsInflicted": "uint",
+      "NbEliminationsTaken": "uint",
+      "DamageInflicted": "uint",
+      "DamageTaken": "uint",
+      "BestRaceTimes": "MwSArray<uint>",
+      "PrevRaceTimes": "MwSArray<uint>",
+      "BestLapTimes": "MwSArray<uint>",
+      "PrevLapTimes": "MwSArray<uint>",
+      "BestRaceNbRespawns": "uint",
+      "PrevRaceNbRespawns": "uint",
+      "NbEliminationsInflicted_Ed": "uint",
+      "NbEliminationsTaken_Ed": "uint",
+      "DamageInflicted_Ed": "uint",
+      "DamageTaken_Ed": "uint"
+    }
+  },
+  {
+    "id": 104,
+    "c": "CTmRaceResultNod",
+    "area": "Results and ghosts",
+    "via": ["CGameGhostScript.Result"],
+    "read": "Frame",
+    "doc": "https://next.openplanet.dev/Game/CTmRaceResultNod",
+    "fields": {
+      "Time": "uint",
+      "Score": "int",
+      "StuntsScore": "int",
+      "NbRespawns": "uint",
+      "SpawnLandmarkId": "MwId",
+      "Checkpoints": "MwStridedArray<uint>",
+      "CheckpointLandmarkIds": "MwFastBuffer<MwId>"
+    }
+  },
+  {
+    "id": 106,
+    "c": "CGamePlaygroundControlScores",
+    "area": "Results and ghosts",
+    "via": ["CControlContainer.Childs[]"],
+    "read": "Results",
+    "doc": "https://next.openplanet.dev/Game/CGamePlaygroundControlScores",
+    "fields": {
+      "Rank": "bool",
+      "IsLocalPlayer": "bool",
+      "IsSpectator": "bool",
+      "Score": "bool",
+      "ScoreInc": "bool",
+      "LapScore": "bool",
+      "CupModeResult": "bool",
+      "NotPlaying": "bool",
+      "Page": "uint",
+      "PageCount": "uint",
+      "ListLineCount": "uint",
+      "ListColumnCount": "uint"
+    },
+    "note": "Only an active local scoreboard under the playground interface."
+  },
+  {
+    "id": 109,
+    "c": "CGameGhostScript",
+    "area": "Results and ghosts",
+    "via": [
+      "CGamePlaygroundScript.Ghosts[]",
+      "CSmArenaRulesMode.GhostRecorder_Ghosts[]",
+      "CGameManiaAppPlaygroundScriptEvent.Ghost",
+      "CGameDataFileManagerScript.Map_GetAuthorGhost(GetApp().RootMap)"
+    ],
+    "read": "Results",
+    "doc": "https://next.openplanet.dev/Game/CGameGhostScript",
+    "fields": {
+      "Id": "MwId",
+      "Nickname": "wstring",
+      "Trigram": "string"
+    },
+    "note": "Read the script ghost identity and result. Compare the author query with replay, recorder and playground sources.",
+    "links": {
+      "Result": ["CTmRaceResultNod@", "CTmRaceResultNod"]
+    }
+  },
+  {
+    "id": 111,
+    "c": "CGameCtnGhost",
+    "area": "Results and ghosts",
+    "via": [
+      "CGameCtnPlayground.PlayerRecordedGhost",
+      "CGameCtnPlayground.PlayerBestGhost",
+      "CGameCtnReplayRecord.Ghosts[]",
+      "CGameCtnChallengeParameters.RaceValidateGhost",
+      "CGameCtnMediaBlockGhostTM.GhostModel"
+    ],
+    "read": "Results",
+    "doc": "https://next.openplanet.dev/Game/CGameCtnGhost",
+    "fields": {
+      "Duration": "uint",
+      "Size": "uint",
+      "ModelIdentName": "MwId",
+      "ModelIdentCollection": "EDummyCollectionIdent",
+      "RecordingContext": "string",
+      "LightTrailColor": "vec3",
+      "RaceTime": "uint",
+      "NbRespawns": "uint",
+      "StuntsScore": "uint",
+      "ModelIdentCollection_Text": "SConstString",
+      "Validate_ChallengeUid": "MwId",
+      "Validate_GameMode": "string",
+      "Validate_TitleId": "string",
+      "GhostNickname": "wstring",
+      "Id": "MwId",
+      "GhostTrigram": "string"
+    },
+    "note": "Keep nickname, time and recording context on the original ghost path. Player, validation, medal and replay ghosts have different sources.",
+    "blocked": ["ModelIdentCollection_Text"],
+    "enums": {
+      "ModelIdentCollection": ["Dummy"]
+    }
+  },
+  {
+    "id": 113,
+    "c": "CGameCtnReplayRecord",
+    "area": "Results and ghosts",
+    "via": ["CGamePlayground.ReplayRecord", "CGamePlayground.PrevReplayRecord"],
+    "read": "Results",
+    "doc": "https://next.openplanet.dev/Game/CGameCtnReplayRecord",
+    "fields": {
+      "Duration": "uint"
+    },
+    "links": {
+      "Clip": ["CGameCtnMediaClip@", "CGameCtnMediaClip"],
+      "Ghosts": ["MwFastBuffer<CGameCtnGhost@>", "CGameCtnGhost"],
+      "Challenge": ["CGameCtnChallenge@", "CGameCtnChallenge"]
+    }
+  },
+  {
+    "id": 116,
+    "c": "CGameCtnChallenge",
+    "area": "Map and campaign",
+    "via": [
+      "CGamePlaygroundScript.Map",
+      "CGamePlaygroundClientScriptAPI.Map",
+      "CGamePlaygroundInterface.Challenge",
+      "CGameManiaAppPlayground.Map",
+      "CGameScriptHandlerPlaygroundInterface.Map",
+      "CGameCtnMenusManiaPlanet.CurGameChallenge",
+      "CGameCtnReplayRecord.Challenge",
+      "CTrackMania.RootMap",
+      "CSmArenaClient.Map"
+    ],
+    "read": "Map",
+    "doc": "https://next.openplanet.dev/Game/CGameCtnChallenge",
+    "fields": {
+      "Id": "MwId",
+      "IdName": "string",
+      "EdChallengeId": "string",
+      "MapName": "wstring",
+      "CollectionName": "string",
+      "DecorationName": "string",
+      "MapType": "wstring",
+      "MapStyle": "wstring",
+      "TitleId": "MwId",
+      "TMObjective_AuthorTime": "uint",
+      "TMObjective_GoldTime": "uint",
+      "TMObjective_SilverTime": "uint",
+      "TMObjective_BronzeTime": "uint",
+      "TMObjective_NbLaps": "uint",
+      "TMObjective_IsLapRace": "bool",
+      "ObjectiveTextAuthor": "wstring",
+      "ObjectiveTextGold": "wstring",
+      "ObjectiveTextSilver": "wstring",
+      "ObjectiveTextBronze": "wstring",
+      "CopperPrice": "uint",
+      "Size": "nat3",
+      "MapTypeOrLegacyMode": "wstring",
+      "VehicleName": "MwId",
+      "VehicleCollection": "UnnamedEnum",
+      "NeedUnlock": "bool",
+      "Kind": "UnnamedEnum",
+      "Difficulty": "UnnamedEnum",
+      "MapCoordTarget": "vec2",
+      "MapCoordOrigin": "vec2",
+      "VertexCount": "uint",
+      "DecoBaseHeightOffset": "uint",
+      "HasCustomIntro": "bool",
+      "HasCustomMusic": "bool",
+      "VehicleCollection_Text": "wstring",
+      "BotPathTypes": "MwFastBuffer<CGameCtnChallenge::EBotPathTypeEnum>",
+      "ColorPalette": "CGameCtnChallenge::ENPlugMaterial_EMapElemColorPalette",
+      "ColorPaletteAsNat": "uint"
+    },
+    "enums": {
+      "Kind": [
+        "EndMarker",
+        "Campaign",
+        "Puzzle",
+        "Retro",
+        "TimeAttack",
+        "Rounds",
+        "InProgress",
+        "Custom",
+        "Solo",
+        "Site",
+        "SoloNadeo",
+        "MultiNadeo"
+      ],
+      "Difficulty": ["White", "Green", "Blue", "Red", "Black", "Custom"],
+      "ColorPalette": [
+        "Classic",
+        "Stunt",
+        "Red",
+        "Orange",
+        "Yellow",
+        "Lime",
+        "Green",
+        "Cyan",
+        "Blue",
+        "Purple",
+        "Pink",
+        "White",
+        "Black"
+      ]
+    },
+    "links": {
+      "ClipIntro": ["CGameCtnMediaClip@", "CGameCtnMediaClip"],
+      "ClipAmbiance": ["CGameCtnMediaClip@", "CGameCtnMediaClip"],
+      "MapInfo": ["CGameCtnChallengeInfo@", "CGameCtnChallengeInfo"],
+      "ChallengeParameters": [
+        "CGameCtnChallengeParameters@",
+        "CGameCtnChallengeParameters"
+      ],
+      "Collection": ["CGameCtnCollection@", "CGameCtnCollection"],
+      "Decoration": ["CGameCtnDecoration@", "CGameCtnDecoration"],
+      "Blocks": ["MwFastBuffer<CGameCtnBlock@>", "CGameCtnBlock"],
+      "BakedBlocks": ["MwFastBuffer<CGameCtnBlock@>", "CGameCtnBlock"],
+      "AnchoredObjects": [
+        "MwFastBuffer<CGameCtnAnchoredObject@>",
+        "CGameCtnAnchoredObject"
+      ],
+      "CarMarksBuffer": [
+        "MwFastBuffer<CSceneVehicleCarMarksSamples@>",
+        "CSceneVehicleCarMarksSamples"
+      ],
+      "ClipGroupInGame": ["CGameCtnMediaClipGroup@", "CGameCtnMediaClipGroup"],
+      "ClipGroupEndRace": ["CGameCtnMediaClipGroup@", "CGameCtnMediaClipGroup"]
+    }
+  },
+  {
+    "id": 118,
+    "c": "CGameCtnChallengeInfo",
+    "area": "Map and campaign",
+    "via": [
+      "CGameCtnChallenge.MapInfo",
+      "CGameCtnMenusManiaPlanet.SelectedChallengeInfo",
+      "CGamePlaygroundScript.MapList[]"
+    ],
+    "read": "Map",
+    "doc": "https://next.openplanet.dev/Game/CGameCtnChallengeInfo",
+    "fields": {
+      "MapUid": "string",
+      "Name": "wstring",
+      "NameForUi": "wstring",
+      "CopperPrice": "uint",
+      "CollectionName": "string",
+      "MapType": "wstring",
+      "MapStyle": "wstring",
+      "IsPlayable": "bool",
+      "TMObjective_AuthorTime": "uint",
+      "TMObjective_GoldTime": "uint",
+      "TMObjective_SilverTime": "uint",
+      "TMObjective_BronzeTime": "uint",
+      "TMObjective_NbLaps": "uint",
+      "TMObjective_IsLapRace": "bool",
+      "TMObjective_NbClones": "uint",
+      "MapCoordOrigin": "vec2",
+      "MapCoordTarget": "vec2",
+      "Kind": "UnnamedEnum",
+      "LapRace": "bool",
+      "Selected": "bool",
+      "CreatedWithSimpleEditor": "bool",
+      "CreatedWithPartyEditor": "bool",
+      "CreatedWithGamepadEditor": "bool"
+    },
+    "note": "Current map and indexed map-list entries from local sessions, including available solo scores.",
+    "enums": {
+      "Kind": [
+        "EndMarker",
+        "Campaign",
+        "Puzzle",
+        "Retro",
+        "TimeAttack",
+        "Rounds",
+        "InProgress",
+        "Multi",
+        "Solo",
+        "Site",
+        "SoloNadeo",
+        "MultiNadeo"
+      ]
+    }
+  },
+  {
+    "id": 120,
+    "c": "CGameCtnChallengeParameters",
+    "area": "Map and campaign",
+    "via": ["CGameCtnChallenge.ChallengeParameters"],
+    "read": "Map",
+    "doc": "https://next.openplanet.dev/Game/CGameCtnChallengeParameters",
+    "fields": {
+      "AuthorScore": "uint",
+      "AuthorTime": "uint",
+      "GoldTime": "uint",
+      "SilverTime": "uint",
+      "BronzeTime": "uint",
+      "MapType": "wstring",
+      "MapStyle": "wstring",
+      "Type": "wstring",
+      "Style": "wstring",
+      "IsValidatedForScriptModes": "bool"
+    },
+    "links": {
+      "RaceValidateGhost": ["CGameCtnGhost@", "CGameCtnGhost"]
+    },
+    "note": "Recheck the active map and RaceValidateGhost every local frame, including after loading. Other map aliases are sampled on map load."
+  },
+  {
+    "id": 122,
+    "c": "CGameCtnCampaign",
+    "area": "Map and campaign",
+    "via": ["CTrackMania.CurrentCampaign"],
+    "read": "Map",
+    "doc": "https://next.openplanet.dev/Game/CGameCtnCampaign",
+    "fields": {
+      "CampaignId": "string",
+      "CollectionId": "MwId",
+      "IconId": "MwId",
+      "Name": "wstring",
+      "Type": "CGameCtnCampaign::EType",
+      "Index": "uint",
+      "UnlockType": "CGameCtnCampaign::EUnlockType",
+      "RequiredPlayersCount": "CGameCtnCampaign::ERequiredPlayersCount",
+      "UnlockedByCampaign": "wstring",
+      "ModeScriptName": "wstring",
+      "ScoreContext": "string",
+      "OfficialRecordEnabled": "bool"
+    },
+    "enums": {
+      "Type": [
+        "None",
+        "Race",
+        "Puzzle",
+        "Survival",
+        "Platform",
+        "Stunts",
+        "Training"
+      ],
+      "UnlockType": ["By_Row", "By_Column", "Custom"],
+      "RequiredPlayersCount": [
+        "Solo_Only",
+        "Multi_Only",
+        "Duo_Only",
+        "Trio_Only",
+        "Quatuor_Only",
+        "All"
+      ]
+    },
+    "links": {
+      "MapGroups": [
+        "MwFastBuffer<CGameCtnChallengeGroup@>",
+        "CGameCtnChallengeGroup"
+      ]
+    },
+    "methods": {
+      "GetMapGroupCount()": "uint"
+    }
+  },
+  {
+    "id": 124,
+    "c": "CGameCtnChallengeGroup",
+    "area": "Map and campaign",
+    "via": ["CGameCtnCampaign.MapGroups[]"],
+    "read": "Map",
+    "doc": "https://next.openplanet.dev/Game/CGameCtnChallengeGroup",
+    "fields": {
+      "Name": "wstring"
+    }
+  },
+  {
+    "id": 126,
+    "c": "CGameCtnCollection",
+    "area": "Map and campaign",
+    "via": ["CGameCtnChallenge.Collection"],
+    "read": "Map",
+    "doc": "https://next.openplanet.dev/Game/CGameCtnCollection",
+    "fields": {
+      "CollectionId": "UnnamedEnum",
+      "DisplayName": "wstring",
+      "SquareSize": "float",
+      "SquareHeight": "float",
+      "BoardSquareHeight": "float",
+      "BoardSquareBorder": "float",
+      "TerrainHeightOffset": "float",
+      "IsWaterMultiHeight": "bool",
+      "CameraMinHeight": "float",
+      "VehicleName": "MwId",
+      "VehicleCollection": "UnnamedEnum",
+      "CollectionId_Text": "wstring",
+      "VehicleCollection_Text": "wstring",
+      "VehicleTransform_CarSnow_Name": "MwId",
+      "VehicleTransform_CarSnow_Collection": "UnnamedEnum",
+      "VehicleTransform_CarRally_Name": "MwId",
+      "VehicleTransform_CarRally_Collection": "UnnamedEnum",
+      "VehicleTransform_CarDesert_Name": "MwId",
+      "VehicleTransform_CarDesert_Collection": "UnnamedEnum"
+    }
+  },
+  {
+    "id": 128,
+    "c": "CGameCtnDecoration",
+    "area": "Map and campaign",
+    "via": ["CGameCtnChallenge.Decoration"],
+    "read": "Map",
+    "doc": "https://next.openplanet.dev/Game/CGameCtnDecoration",
+    "fields": {
+      "IdName": "string",
+      "Name": "wstring",
+      "IsWaterOutsidePlayField": "bool",
+      "DecorationZoneFrontierId": "MwId",
+      "CollectionId": "UnnamedEnum"
+    },
+    "links": {
+      "DecoMood": ["CGameCtnDecorationMood@", "CGameCtnDecorationMood"]
+    }
+  },
+  {
+    "id": 130,
+    "c": "CGameCtnDecorationMood",
+    "area": "Map and campaign",
+    "via": ["CGameCtnDecoration.DecoMood"],
+    "read": "Map",
+    "doc": "https://next.openplanet.dev/Game/CGameCtnDecorationMood",
+    "fields": {
+      "IdName": "string",
+      "Latitude": "float",
+      "Longitude": "float",
+      "DeltaGMT": "float",
+      "SunMoonIntensity": "float",
+      "TimeSunRise": "string",
+      "TimeSunFall": "string",
+      "EnableStars": "bool"
+    },
+    "note": "Map lighting coordinates belong to the decoration."
+  },
+  {
+    "id": 132,
+    "c": "CGameCtnBlock",
+    "area": "Track geometry and landmarks",
+    "via": ["CGameCtnChallenge.Blocks[]", "CGameCtnChallenge.BakedBlocks[]"],
+    "read": "Map",
+    "doc": "https://next.openplanet.dev/Game/CGameCtnBlock",
+    "fields": {
+      "IdName": "string",
+      "DescId": "MwId",
+      "CollectionId": "UnnamedEnum",
+      "CoordX": "uint",
+      "CoordY": "uint",
+      "CoordZ": "uint",
+      "Coord": "nat3",
+      "Dir": "CGameEditorPluginMap::ECardinalDirections",
+      "Direction": "CGameCtnBlock::ECardinalDirections",
+      "MobilIndex": "uint",
+      "CanHaveAnchor": "bool",
+      "CollectionId_Text": "wstring",
+      "BlockDir": "CGameCtnBlock::ECardinalDirections",
+      "IsGround": "bool",
+      "BlockInfoVariantIndex": "uint",
+      "MobilVariantIndex": "uint",
+      "MapElemColor": "CGameCtnBlock::EMapElemColor",
+      "MapElemLmQuality": "CGameCtnBlock::EMapElemLightmapQuality"
+    },
+    "note": "Keep placed blocks and baked blocks in their own arrays.",
+    "enums": {
+      "BlockDir": ["North", "East", "South", "West"],
+      "MapElemColor": ["Default", "White", "Green", "Blue", "Red", "Black"],
+      "MapElemLmQuality": [
+        "Normal",
+        "High",
+        "VeryHigh",
+        "Highest",
+        "Low",
+        "VeryLow",
+        "Lowest"
+      ],
+      "Dir": ["North", "East", "South", "West"],
+      "Direction": ["North", "East", "South", "West"]
+    },
+    "links": {
+      "BlockInfo": ["CGameCtnBlockInfo@", "CGameCtnBlockInfo"],
+      "BlockModel": ["CGameCtnBlockInfo@", "CGameCtnBlockInfo"],
+      "BlockUnits": ["MwFastArray<CGameCtnBlockUnit@>", "CGameCtnBlockUnit"],
+      "BlockUnitsE": ["MwFastArray<CGameCtnBlockUnit@>", "CGameCtnBlockUnit"],
+      "WaypointSpecialProperty": [
+        "CGameWaypointSpecialProperty@",
+        "CGameWaypointSpecialProperty"
+      ]
+    },
+    "methods": {
+      "IsGhostBlock()": "bool"
+    }
+  },
+  {
+    "id": 134,
+    "c": "CGameCtnBlockInfo",
+    "area": "Track geometry and landmarks",
+    "via": ["CGameCtnBlock.BlockInfo", "CGameCtnBlock.BlockModel"],
+    "read": "Map",
+    "doc": "https://next.openplanet.dev/Game/CGameCtnBlockInfo",
+    "fields": {
+      "IdName": "string",
+      "NameE": "wstring",
+      "EdWaypointType": "CGameCtnBlockInfo::EWayPointType",
+      "BaseType": "CGameCtnBlockInfo::EBaseType",
+      "Dir": "UnnamedEnum",
+      "EdNoRespawn": "bool",
+      "IsRoad": "bool",
+      "IsTerrain": "bool",
+      "IsPodium": "bool",
+      "WaypointType": "CGameCtnBlockInfo::EWayPointType",
+      "WayPointType": "CGameCtnBlockInfo::EWayPointType",
+      "NoRespawn": "bool",
+      "IsPillar": "bool",
+      "SymmetricalBlockInfoId": "MwId",
+      "CollectionId": "UnnamedEnum",
+      "IsMultiHeightPillarOrVFC": "bool",
+      "IsClip": "bool",
+      "CollectionId_Text": "wstring"
+    },
+    "enums": {
+      "EdWaypointType": [
+        "Start",
+        "Finish",
+        "Checkpoint",
+        "None",
+        "StartFinish",
+        "Dispenser"
+      ],
+      "BaseType": ["None", "Conductor", "Generator", "Collector"],
+      "Dir": ["North", "East", "South", "West"],
+      "WaypointType": [
+        "Start",
+        "Finish",
+        "Checkpoint",
+        "None",
+        "StartFinish",
+        "Dispenser"
+      ],
+      "WayPointType": [
+        "Start",
+        "Finish",
+        "Checkpoint",
+        "None",
+        "StartFinish",
+        "Dispenser"
+      ]
+    }
+  },
+  {
+    "id": 136,
+    "c": "CGameCtnBlockUnit",
+    "area": "Track geometry and landmarks",
+    "via": ["CGameCtnBlock.BlockUnits[]", "CGameCtnBlock.BlockUnitsE[]"],
+    "read": "Map",
+    "doc": "https://next.openplanet.dev/Game/CGameCtnBlockUnit",
+    "fields": {
+      "PlacePylons": "uint",
+      "AcceptPylons": "uint",
+      "Offset": "nat3",
+      "AbsoluteOffset": "nat3"
+    }
+  },
+  {
+    "id": 138,
+    "c": "CGameCtnAnchoredObject",
+    "area": "Track geometry and landmarks",
+    "via": ["CGameCtnChallenge.AnchoredObjects[]"],
+    "read": "Map",
+    "doc": "https://next.openplanet.dev/Game/CGameCtnAnchoredObject",
+    "fields": {
+      "BlockUnitCoord": "nat3",
+      "AnchorTreeId": "MwId",
+      "AbsolutePositionInMap": "vec3",
+      "Yaw": "float",
+      "Pitch": "float",
+      "Roll": "float",
+      "IsFlying": "bool",
+      "IsAutoPiloted": "bool",
+      "Scale": "float",
+      "IVariant": "uint",
+      "MapElemColor": "CGameCtnAnchoredObject::EMapElemColor",
+      "AnimPhaseOffset": "CGameCtnAnchoredObject::EPhaseOffset",
+      "MapElemLmQuality": "CGameCtnAnchoredObject::EMapElemLightmapQuality",
+      "IsLocationInitialised": "bool",
+      "BlockLocation": "iso4",
+      "LocationInBlock": "iso4"
+    },
+    "enums": {
+      "MapElemColor": ["Default", "White", "Green", "Blue", "Red", "Black"],
+      "AnimPhaseOffset": [
+        "None",
+        "One8th",
+        "Two8th",
+        "Three8th",
+        "Four8th",
+        "Five8th",
+        "Six8th",
+        "Seven8th"
+      ],
+      "MapElemLmQuality": [
+        "Normal",
+        "High",
+        "VeryHigh",
+        "Highest",
+        "Low",
+        "VeryLow",
+        "Lowest"
+      ]
+    },
+    "links": {
+      "ItemModel": ["CGameItemModel@", "CGameItemModel"],
+      "WaypointSpecialProperty": [
+        "CGameWaypointSpecialProperty@",
+        "CGameWaypointSpecialProperty"
+      ]
+    }
+  },
+  {
+    "id": 140,
+    "c": "CGameItemModel",
+    "area": "Track geometry and landmarks",
+    "via": ["CGameCtnAnchoredObject.ItemModel"],
+    "read": "Map",
+    "doc": "https://next.openplanet.dev/GameData/CGameItemModel",
+    "fields": {
+      "IdName": "string",
+      "NameE": "wstring",
+      "ItemTypeE": "CGameItemModel::EnumItemType",
+      "CollectionId": "UnnamedEnum",
+      "HasPath": "bool",
+      "CanFly": "bool",
+      "DefaultCam": "CGameItemModel::EnumDefaultCam",
+      "WaypointType": "CGameItemModel::EnumWaypointType",
+      "GroundPoint": "vec3",
+      "ItemTypeForUI": "CGameItemModel::EnumItemType",
+      "ItemTypeEmbedded": "CGameItemModel::EnumItemType",
+      "IsStart": "bool",
+      "IsCheckpoint": "bool",
+      "IsFinish": "bool",
+      "IsStartFinish": "bool",
+      "CollectionId_Text": "wstring"
+    },
+    "enums": {
+      "ItemTypeForUI": [
+        "_ItemType_Undefined",
+        "_ItemType_Decoration",
+        "_ItemType_Bot",
+        "_ItemType_Vehicle"
+      ],
+      "ItemTypeEmbedded": [
+        "_ItemType_Undefined",
+        "_ItemType_Decoration",
+        "_ItemType_Bot",
+        "_ItemType_Vehicle"
+      ],
+      "ItemTypeE": [
+        "_ItemType_Undefined",
+        "_ItemType_Decoration",
+        "_ItemType_Bot",
+        "_ItemType_Vehicle"
+      ],
+      "DefaultCam": [
+        "None",
+        "Default",
+        "Free",
+        "Spectator",
+        "Behind",
+        "Close",
+        "Internal",
+        "Helico",
+        "FirstPerson",
+        "ThirdPerson",
+        "ThirdPersonTop",
+        "Iso",
+        "IsoFocus",
+        "Dia3",
+        "Board",
+        "MonoScreen",
+        "Rear",
+        "Debug",
+        "_1",
+        "_2",
+        "_3",
+        "Alt1",
+        "Orbital",
+        "Decals",
+        "Snap",
+        "NearOpponents",
+        "MapThumbnail"
+      ],
+      "WaypointType": [
+        "Start",
+        "Finish",
+        "Checkpoint",
+        "None",
+        "StartFinish",
+        "Dispenser"
+      ]
+    }
+  },
+  {
+    "id": 142,
+    "c": "CGameWaypointSpecialProperty",
+    "area": "Track geometry and landmarks",
+    "via": [
+      "CGameCtnBlock.WaypointSpecialProperty",
+      "CGameCtnAnchoredObject.WaypointSpecialProperty"
+    ],
+    "read": "Map",
+    "doc": "https://next.openplanet.dev/GameData/CGameWaypointSpecialProperty",
+    "fields": {
+      "Tag": "string",
+      "Order": "uint"
+    }
+  },
+  {
+    "id": 145,
+    "c": "CSceneVehicleCarMarksSamples",
+    "area": "Track geometry and landmarks",
+    "via": ["CGameCtnChallenge.CarMarksBuffer[]"],
+    "read": "Results",
+    "doc": "https://next.openplanet.dev/Scene/CSceneVehicleCarMarksSamples",
+    "fields": {
+      "ByteSize": "uint",
+      "Disabled": "bool",
+      "Stops": "MwFastBuffer<uint>"
+    }
+  },
+  {
+    "id": 146,
+    "c": "CSmScriptMapLandmark",
+    "area": "Track geometry and landmarks",
+    "via": [
+      "CSmArena.MapLandmarks[]",
+      "CSmArenaRulesMode.MapLandmarks[]",
+      "CSmArenaRulesMode.MapLandmarks_PlayerSpawn[]",
+      "CSmArenaRulesMode.MapLandmarks_Gauge[]",
+      "CSmArenaRulesMode.MapLandmarks_Sector[]",
+      "CSmArenaRulesMode.MapLandmarks_ObjectAnchor[]",
+      "CSmArenaRulesMode.MapLandmarks_Gate[]",
+      "CSmArenaRulesEvent.Landmark",
+      "CSmScriptPlayer.CapturedLandmark",
+      "CSmObject.AnchorLandmark"
+    ],
+    "read": "Map",
+    "doc": "https://next.openplanet.dev/ShootMania/CSmScriptMapLandmark",
+    "fields": {
+      "Id": "MwId",
+      "MarkerId": "MwId",
+      "Tag": "string",
+      "Order": "uint",
+      "Position": "vec3"
+    },
+    "note": "Also read the specific landmark at an event or capture.",
+    "links": {
+      "Waypoint": ["CGameScriptMapWaypoint@", "CGameScriptMapWaypoint"],
+      "PlayerSpawn": ["CGameScriptMapSpawn@", "CGameScriptMapSpawn"],
+      "ObjectAnchor": [
+        "CGameScriptMapObjectAnchor@",
+        "CGameScriptMapObjectAnchor"
+      ],
+      "Sector": ["CGameScriptMapSector@", "CGameScriptMapSector"],
+      "Base": ["CSmScriptMapBase@", "CSmScriptMapBase"],
+      "Gate": ["CSmScriptMapGate@", "CSmScriptMapGate"],
+      "Gauge": ["CSmScriptMapGauge@", "CSmScriptMapGauge"]
+    }
+  },
+  {
+    "id": 147,
+    "c": "CGameScriptMapWaypoint",
+    "area": "Track geometry and landmarks",
+    "via": ["CSmScriptMapLandmark.Waypoint", "CSmArena.MapWaypoints[]"],
+    "read": "Map",
+    "doc": "https://next.openplanet.dev/Game/CGameScriptMapWaypoint",
+    "fields": {
+      "IsFinish": "bool",
+      "IsMultiLap": "bool"
+    }
+  },
+  {
+    "id": 148,
+    "c": "CGameScriptMapSpawn",
+    "area": "Track geometry and landmarks",
+    "via": ["CSmScriptMapLandmark.PlayerSpawn", "CSmArena.MapPlayerSpawns[]"],
+    "read": "Map",
+    "doc": "https://next.openplanet.dev/Game/CGameScriptMapSpawn",
+    "fields": {
+      "Id": "MwId",
+      "IdName": "string"
+    }
+  },
+  {
+    "id": 149,
+    "c": "CGameScriptMapObjectAnchor",
+    "area": "Track geometry and landmarks",
+    "via": ["CSmScriptMapLandmark.ObjectAnchor", "CSmArena.MapObjectAnchors[]"],
+    "read": "Map",
+    "doc": "https://next.openplanet.dev/Game/CGameScriptMapObjectAnchor",
+    "fields": {
+      "ItemName": "wstring",
+      "ItemModelId": "MwId"
+    }
+  },
+  {
+    "id": 150,
+    "c": "CGameScriptMapVehicleAnchor",
+    "area": "Track geometry and landmarks",
+    "via": ["CSmArena.MapVehicleAnchors[]"],
+    "read": "Map",
+    "doc": "https://next.openplanet.dev/Game/CGameScriptMapVehicleAnchor",
+    "fields": {
+      "ItemName": "wstring",
+      "ItemModelId": "MwId"
+    }
+  },
+  {
+    "id": 151,
+    "c": "CGameScriptMapSector",
+    "area": "Track geometry and landmarks",
+    "via": ["CSmScriptMapLandmark.Sector", "CSmArena.MapSectors[]"],
+    "read": "Frame",
+    "doc": "https://next.openplanet.dev/Game/CGameScriptMapSector",
+    "fields": {
+      "PlayersIds": "MwFastBuffer<MwId>",
+      "Tag": "string"
+    }
+  },
+  {
+    "id": 152,
+    "c": "CSmScriptMapBase",
+    "area": "Track geometry and landmarks",
+    "via": ["CSmScriptMapLandmark.Base", "CSmArena.MapBases[]"],
+    "read": "Frame",
+    "doc": "https://next.openplanet.dev/ShootMania/CSmScriptMapBase",
+    "fields": {
+      "Clan": "uint",
+      "IsActive": "bool",
+      "NumberOfCollectors": "uint"
+    }
+  },
+  {
+    "id": 153,
+    "c": "CSmScriptMapGate",
+    "area": "Track geometry and landmarks",
+    "via": ["CSmScriptMapLandmark.Gate", "CSmArena.MapGates[]"],
+    "read": "Frame",
+    "doc": "https://next.openplanet.dev/ShootMania/CSmScriptMapGate",
+    "fields": {
+      "Clan": "uint",
+      "Automatic": "bool",
+      "ManualClosed": "bool",
+      "AutoClosed": "bool",
+      "AutoIsActive": "bool",
+      "AutoCloseDelay": "int",
+      "AutoOpenSpeed": "int"
+    }
+  },
+  {
+    "id": 154,
+    "c": "CSmScriptMapGauge",
+    "area": "Track geometry and landmarks",
+    "via": ["CSmScriptMapLandmark.Gauge", "CSmArena.MapGauges[]"],
+    "read": "Frame",
+    "doc": "https://next.openplanet.dev/ShootMania/CSmScriptMapGauge",
+    "fields": {
+      "Clan": "uint",
+      "ValueReal": "float",
+      "Value": "uint",
+      "Max": "uint",
+      "Speed": "int",
+      "Captured": "bool"
+    }
+  },
+  {
+    "id": 155,
+    "c": "CSmObject",
+    "area": "Track geometry and landmarks",
+    "via": [
+      "CSmArena.Objects[]",
+      "CSmArenaRulesMode.Objects[]",
+      "CSmArenaRulesEvent.Object"
+    ],
+    "read": "Frame",
+    "doc": "https://next.openplanet.dev/ShootMania/CSmObject",
+    "fields": {
+      "Id": "MwId",
+      "Status": "CSmObject::EStatus",
+      "ModelId": "MwId",
+      "Position": "vec3",
+      "Vel": "vec3",
+      "MachineState": "uint",
+      "Throwable": "bool",
+      "ThrowLatestPlayerId": "MwId",
+      "MarkerId": "MwId"
+    },
+    "enums": {
+      "Status": ["OnPlayer", "OnAnchor", "InWorld", "Unspawned"]
+    },
+    "links": {
+      "AnchorLandmark": ["CSmScriptMapLandmark@", "CSmScriptMapLandmark"]
+    }
+  },
+  {
+    "id": 156,
+    "c": "NHmsCollision_SMgr",
+    "area": "Scene physics",
+    "via": ["IScenePhy.Collision"],
+    "read": "Frame",
+    "doc": "https://next.openplanet.dev/MetaNotPersistent/NHmsCollision_SMgr",
+    "fields": {
+      "cItemStatic": "uint",
+      "cItemContinuous": "uint",
+      "cItemDiscrete": "uint",
+      "cSurfaceStatic": "uint",
+      "cSurfaceContinuous": "uint",
+      "cSurfaceDiscrete": "uint",
+      "WarpExclusionBoxCenter": "vec3",
+      "WarpExclusionBoxHalf": "vec3"
+    },
+    "note": "Scene-wide collision geometry. These counters do not identify vehicle impacts."
+  },
+  {
+    "id": 157,
+    "c": "NSceneDyna_SItemState",
+    "area": "Scene physics",
+    "via": ["NSceneDyna_SItemArrayDyn.States[]"],
+    "read": "Frame",
+    "doc": "https://next.openplanet.dev/MetaNotPersistent/NSceneDyna_SItemState",
+    "fields": {
+      "Vel": "vec3",
+      "AngularVel": "vec3"
+    },
+    "note": "Scene item velocities. No documented mapping to a specific car."
+  },
+  {
+    "id": 158,
+    "c": "NSceneDyna_SKinematicSharedSignal",
+    "area": "Scene physics",
+    "via": ["NSceneDyna_SMgr.KinematicSharedSignals[]"],
+    "read": "Frame",
+    "doc": "https://next.openplanet.dev/MetaNotPersistent/NSceneDyna_SKinematicSharedSignal",
+    "fields": {
+      "Phase": "float",
+      "cRef": "uint"
+    },
+    "links": {
+      "Model": [
+        "NPlugDyna_SKinematicConstraint@",
+        "NPlugDyna_SKinematicConstraint"
+      ]
+    }
+  },
+  {
+    "id": 159,
+    "c": "NPlugDyna_SKinematicConstraint",
+    "area": "Scene physics",
+    "via": ["NSceneDyna_SKinematicSharedSignal.Model"],
+    "read": "Map",
+    "doc": "https://next.openplanet.dev/Meta/NPlugDyna_SKinematicConstraint",
+    "fields": {
+      "TransAxis": "NPlugDyna::EAxis",
+      "TransMin": "float",
+      "TransMax": "float",
+      "RotAxis": "NPlugDyna::EAxis",
+      "AngleMinDeg": "float",
+      "AngleMaxDeg": "float"
+    },
+    "enums": {
+      "TransAxis": ["x", "y", "z"],
+      "RotAxis": ["x", "y", "z"]
+    }
+  },
+  {
+    "id": 161,
+    "c": "CGameCtnApp",
+    "area": "Object access",
+    "via": ["GetApp()"],
+    "read": "Route",
+    "doc": "https://next.openplanet.dev/Game/CGameCtnApp",
+    "fields": {},
+    "note": "The game-specific reader casts the application to CTrackMania."
+  },
+  {
+    "id": 163,
+    "c": "CGamePlayer",
+    "area": "Object access",
+    "via": [
+      "CGamePlayground.Players[]",
+      "CGameTerminal.ControlledPlayer",
+      "CGameTerminal.GUIPlayer"
+    ],
+    "read": "Route",
+    "doc": "https://next.openplanet.dev/Game/CGamePlayer",
+    "fields": {},
+    "links": {
+      "User": ["CGamePlayerInfo@", "CGamePlayerInfo"]
+    }
+  },
+  {
+    "id": 165,
+    "c": "CGameCtnPlayground",
+    "area": "Object access",
+    "via": ["CTrackMania.CurrentPlayground"],
+    "read": "Route",
+    "doc": "https://next.openplanet.dev/Game/CGameCtnPlayground",
+    "fields": {},
+    "links": {
+      "PlayerRecordedGhost": ["CGameCtnGhost@", "CGameCtnGhost"],
+      "PlayerBestGhost": ["CGameCtnGhost@", "CGameCtnGhost"]
+    }
+  },
+  {
+    "id": 167,
+    "c": "CGamePlaygroundInterface",
+    "area": "Object access",
+    "via": ["CGamePlayground.Interface"],
+    "read": "Route",
+    "doc": "https://next.openplanet.dev/Game/CGamePlaygroundInterface",
+    "fields": {},
+    "links": {
+      "ManialinkScriptHandlerBasic": [
+        "CGameManialinkScriptHandler@",
+        "CGameManialinkScriptHandler"
+      ],
+      "ManialinkScriptHandler": [
+        "CGameScriptHandlerPlaygroundInterface@",
+        "CGameScriptHandlerPlaygroundInterface"
+      ],
+      "Challenge": ["CGameCtnChallenge@", "CGameCtnChallenge"],
+      "InterfaceRoot": ["CControlContainer@", "CControlContainer"],
+      "ManialinkPage": ["CControlFrame@", "CControlContainer"]
+    }
+  },
+  {
+    "id": 169,
+    "c": "CControlContainer",
+    "area": "Object access",
+    "via": [
+      "CGamePlaygroundInterface.InterfaceRoot",
+      "CControlContainer.Childs[]",
+      "CGameMenuFrame.Childs[]",
+      "CGamePlaygroundInterface.ManialinkPage"
+    ],
+    "read": "Route",
+    "doc": "https://next.openplanet.dev/Control/CControlContainer",
+    "fields": {},
+    "note": "Read race score controls and, during local results, visible name entries and initials labels.",
+    "links": {
+      "Childs": [
+        "MwFastArray<CControlBase@>",
+        "CGamePlaygroundControlScores",
+        "CControlContainer",
+        "CControlEntry",
+        "CControlLabel"
+      ]
+    }
+  },
+  {
+    "id": 171,
+    "c": "CGameCtnMediaClipGroup",
+    "area": "Object access",
+    "via": [
+      "CGameCtnChallenge.ClipGroupInGame",
+      "CGameCtnChallenge.ClipGroupEndRace"
+    ],
+    "read": "Route",
+    "doc": "https://next.openplanet.dev/Game/CGameCtnMediaClipGroup",
+    "fields": {},
+    "links": {
+      "Clips": ["MwFastBuffer<CGameCtnMediaClip@>", "CGameCtnMediaClip"]
+    }
+  },
+  {
+    "id": 173,
+    "c": "CSmArena",
+    "area": "Object access",
+    "via": ["CSmArenaClient.Arena"],
+    "read": "Route",
+    "doc": "https://next.openplanet.dev/ShootMania/CSmArena",
+    "fields": {},
+    "links": {
+      "Players": ["MwFastBuffer<CSmPlayer@>", "CSmPlayer"],
+      "Rules": ["CSmArenaRules@", "CSmArenaRules"],
+      "MapLandmarks": [
+        "MwFastBuffer<CGameScriptMapLandmark@>",
+        "CSmScriptMapLandmark"
+      ],
+      "MapWaypoints": [
+        "MwFastBuffer<CGameScriptMapWaypoint@>",
+        "CGameScriptMapWaypoint"
+      ],
+      "MapPlayerSpawns": [
+        "MwFastBuffer<CGameScriptMapSpawn@>",
+        "CGameScriptMapSpawn"
+      ],
+      "MapObjectAnchors": [
+        "MwFastBuffer<CGameScriptMapObjectAnchor@>",
+        "CGameScriptMapObjectAnchor"
+      ],
+      "MapVehicleAnchors": [
+        "MwFastBuffer<CGameScriptMapVehicleAnchor@>",
+        "CGameScriptMapVehicleAnchor"
+      ],
+      "MapSectors": [
+        "MwFastBuffer<CGameScriptMapSector@>",
+        "CGameScriptMapSector"
+      ],
+      "MapBases": ["MwFastBuffer<CSmScriptMapBase@>", "CSmScriptMapBase"],
+      "MapGates": ["MwFastBuffer<CSmScriptMapGate@>", "CSmScriptMapGate"],
+      "MapGauges": ["MwFastBuffer<CSmScriptMapGauge@>", "CSmScriptMapGauge"],
+      "Objects": ["MwFastBuffer<CSmObject@>", "CSmObject"],
+      "ArenaPhysics": ["CSmArenaPhysics@", "CSmArenaPhysics"]
+    }
+  },
+  {
+    "id": 174,
+    "c": "CSmArenaPhysics",
+    "area": "Object access",
+    "via": ["CSmArena.ArenaPhysics"],
+    "read": "Route",
+    "doc": "https://next.openplanet.dev/ShootMania/CSmArenaPhysics",
+    "fields": {},
+    "links": {
+      "ScenePhy": ["IScenePhy@", "IScenePhy"]
+    }
+  },
+  {
+    "id": 175,
+    "c": "IScenePhy",
+    "area": "Object access",
+    "via": ["CSmArenaPhysics.ScenePhy"],
+    "read": "Route",
+    "doc": "https://next.openplanet.dev/MetaNotPersistent/IScenePhy",
+    "fields": {},
+    "links": {
+      "Collision": ["NHmsCollision_SMgr@", "NHmsCollision_SMgr"],
+      "Dyna": ["NSceneDyna_SMgr@", "NSceneDyna_SMgr"]
+    }
+  },
+  {
+    "id": 176,
+    "c": "NSceneDyna_SMgr",
+    "area": "Object access",
+    "via": ["IScenePhy.Dyna"],
+    "read": "Route",
+    "doc": "https://next.openplanet.dev/MetaNotPersistent/NSceneDyna_SMgr",
+    "fields": {},
+    "links": {
+      "KinematicSharedSignals": [
+        "MwSArray<NSceneDyna_SKinematicSharedSignal@>",
+        "NSceneDyna_SKinematicSharedSignal"
+      ],
+      "Items": ["NSceneDyna_SItemArrayDyn"]
+    }
+  },
+  {
+    "id": 177,
+    "c": "NSceneDyna_SItemArrayDyn",
+    "area": "Object access",
+    "via": ["NSceneDyna_SMgr.Items"],
+    "read": "Route",
+    "doc": "https://next.openplanet.dev/MetaNotPersistent/NSceneDyna_SItemArrayDyn",
+    "fields": {},
+    "links": {
+      "States": ["MwFastBuffer<NSceneDyna_SItemState>", "NSceneDyna_SItemState"]
+    }
+  },
+  {
+    "id": 184,
+    "c": "CGameManialinkLabel",
+    "area": "Offline setup and roster",
+    "via": ["CGameManialinkFrame.Controls[]"],
+    "read": "Results",
+    "doc": "https://next.openplanet.dev/Game/CGameManialinkLabel",
+    "fields": {
+      "ControlId": "string",
+      "Visible": "bool",
+      "Value": "wstring",
+      "AbsolutePosition_V3": "vec2"
+    },
+    "note": "Visible local result labels only. Include three uppercase initials or a single uppercase letter, including game formatting and spaces."
+  },
+  {
+    "id": 185,
+    "c": "CControlLabel",
+    "area": "Offline setup and roster",
+    "via": ["CControlContainer.Childs[]", "CGameMenuFrame.Childs[]"],
+    "read": "Results",
+    "doc": "https://next.openplanet.dev/Control/CControlLabel",
+    "fields": {
+      "IdName": "string",
+      "IsVisible": "bool",
+      "Label": "wstring"
+    },
+    "note": "Visible local result labels only. Include three uppercase initials or a single uppercase letter, including game formatting and spaces."
+  },
+  {
+    "id": 186,
+    "c": "CGameCtnMediaTrack",
+    "area": "Results and ghosts",
+    "via": ["CGameCtnMediaClip.Tracks[]"],
+    "read": "Route",
+    "doc": "https://next.openplanet.dev/Game/CGameCtnMediaTrack",
+    "fields": {},
+    "note": "Follow only ghost blocks. Preserve the actual track and block indices.",
+    "links": {
+      "Blocks": [
+        "MwFastBuffer<CGameCtnMediaBlock@>",
+        "CGameCtnMediaBlockGhostTM"
+      ]
+    }
+  },
+  {
+    "id": 187,
+    "c": "CGameCtnMediaBlockGhostTM",
+    "area": "Results and ghosts",
+    "via": ["CGameCtnMediaTrack.Blocks[]"],
+    "read": "Results",
+    "doc": "https://next.openplanet.dev/Game/CGameCtnMediaBlockGhostTM",
+    "fields": {
+      "Start": "float",
+      "End": "float",
+      "StartOffset": "float",
+      "IsActive": "bool",
+      "IsInstalled": "bool"
+    },
+    "note": "An embedded ghost can belong to a replay or map clip. Its presence does not establish a medal.",
+    "links": {
+      "GhostModel": ["CGameCtnGhost@", "CGameCtnGhost"]
+    }
+  },
+  {
+    "id": 188,
+    "c": "CGameDataFileManagerScript",
+    "area": "Results and ghosts",
+    "via": ["CGamePlaygroundScript.DataFileMgr"],
+    "read": "Route",
+    "doc": "https://next.openplanet.dev/Game/CGameDataFileManagerScript",
+    "fields": {},
+    "note": "Request the active map author ghost once after map load or Read map again. Follow its public result fields only.",
+    "links": {
+      "Map_GetAuthorGhost(GetApp().RootMap)": [
+        "CGameGhostScript@",
+        "CGameGhostScript"
+      ]
+    }
+  }
+]

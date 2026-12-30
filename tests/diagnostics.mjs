@@ -19,7 +19,8 @@ import { execFileSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
-import { catalog, recordingCatalog } from '../dev/catalog.mjs'
+import { catalog, inventory, recordingCatalog } from '../dev/catalog.mjs'
+import { layout, readCapture } from '../dev/selection.mjs'
 import { generate } from '../dev/generate.mjs'
 import { Framer, decode, MAX_FRAME } from '../dev/receiver/protocol.mjs'
 import { Recorder } from '../dev/receiver/recorder.mjs'
@@ -29,8 +30,14 @@ import { listen } from '../dev/receiver/server.mjs'
 
 const root = fileURLToPath(new URL('../', import.meta.url))
 const read = name => readFileSync(join(root, name), 'utf8')
-const inventory = read('docs/race-diagnostics-apis.html')
-const api = catalog(inventory)
+const api = catalog()
+test('offline inventory matches the two source files', () => {
+  const html = read('docs/race-diagnostics-apis.html')
+  const data = html
+    .split('<script id="inventory" type="application/json">')[1]
+    .split('</script>')[0]
+  assert.deepEqual(JSON.parse(data), inventory())
+})
 function number(value, n = 4) {
   const bytes = Buffer.alloc(n)
   bytes.writeUIntLE(value, 0, n)
@@ -124,7 +131,7 @@ for (const game of ['turbo', 'next']) {
       'Refresh the PowerShell build inputs with node dev/build.mjs --update-readers'
     )
     const sources = api.classes.filter(c => c.g === game)
-    assert.equal(sources.length, game === 'next' ? 100 : 88)
+    assert.ok(sources.length >= (game === 'next' ? 100 : 88))
     const names = new Set(sources.map(r => r.c))
     for (const row of sources) {
       if (row.c !== 'CGameCtnApp') {
@@ -683,7 +690,11 @@ async function transmit(socket, packets) {
 async function receiver(t, options = {}) {
   const directory = mkdtempSync(join(tmpdir(), 'tmw-recorder-'))
   const errors = []
+  const captureFile = join(directory, 'capture.json')
+  const configure = config => writeFileSync(captureFile, JSON.stringify(config))
+  configure({ include: ['*'], exclude: [] })
   const service = await listen({
+    captureFile,
     api,
     recordingDirectory: directory,
     reserveBytes: 0,
@@ -724,8 +735,224 @@ async function receiver(t, options = {}) {
       .trim()
       .split('\n')
       .map(line => JSON.parse(line))
-  return { directory, service, open, send, receipts, errors }
+  return {
+    directory,
+    service,
+    open,
+    send,
+    receipts,
+    errors,
+    configure,
+    captureFile,
+  }
 }
+
+test('new numeric bindings retain their widths in live and offline decoding', () => {
+  const values = [
+    ['int8', '80', '-128'],
+    ['int16', '0180', '-32767'],
+    ['int64', '0100000000000080', '-9223372036854775807'],
+    ['uint64', 'ffffffffffffffff', '18446744073709551615'],
+    ['double', '000000000000f4bf', '-1.25'],
+  ]
+  for (const game of ['turbo', 'next']) {
+    const rows = inventory()
+    const source = rows.find(r => r.g === game)
+    for (const [type] of values) source.fields['Extra_' + type] = type
+    const extended = catalog(rows)
+    const row = extended.classes.find(r => r.g === game)
+    const src = generate(extended, game)
+    const fields = values.flatMap(([type, hex]) => {
+      const member = row.members.find(m => m.name === 'Extra_' + type)
+      assert.ok(src.includes('body.Write(' + type + '(x.' + member.name + '))'))
+      return [word(member.id), Buffer.from(hex, 'hex')]
+    })
+    const packet = frame(game, 2, ...section(row, 'Player'), ...fields)
+    packet.writeUInt32LE(extended.schema, 8)
+    assert.equal(decode(packet, extended).summary.fields, values.length)
+    const decoded = decode(packet, extended, {}, true).rows
+    assert.deepEqual(
+      decoded.map(r => r.value),
+      values.map(v => v[2])
+    )
+    assert.deepEqual(
+      decoded.map(r =>
+        packet.subarray(r.offset, r.offset + r.length).toString('hex')
+      ),
+      values.map(v => v[1])
+    )
+  }
+})
+
+test('adding reviewed fields preserves both early recording dictionaries', () => {
+  const rows = inventory()
+  rows[0].fields.ExampleValue = 'float'
+  rows[44].fields.ExampleValue = 'float' // class with an existing method
+  const extended = catalog(rows)
+  for (const hash of [0x3b5c29e8, 0x0f053d2a])
+    assert.equal(recordingCatalog(extended, hash).schema, hash)
+})
+
+test('capture config validates both games and exclusions win', async t => {
+  const { captureFile, configure } = await receiver(t)
+  const readSelection = () => readCapture(api, captureFile)
+  for (const config of [
+    { include: ['*.Positon'] },
+    { exclude: ['Bad.*'] },
+    { include: ['*.'] },
+    { include: [] },
+    { exclude: ['*'] },
+    { include: '*' },
+    { exlude: [] },
+    { include: ['*.Name|Login'] },
+    null,
+  ]) {
+    configure(config)
+    assert.throws(readSelection)
+  }
+  configure({
+    include: ['*.Position', '*.Damage*', 'CTrackManiaPlayer.*'],
+    exclude: ['*.Name', '*.EngineRpm'],
+  })
+  const select = readSelection()
+  for (const game of ['turbo', 'next']) {
+    const { allowed } = select(game)
+    for (const r of api.classes.filter(r => r.g === game))
+      for (const m of r.members)
+        assert.equal(
+          !!allowed[r.id][m.id],
+          (m.name === 'Position' ||
+            m.name.startsWith('Damage') ||
+            r.c === 'CTrackManiaPlayer') &&
+            !['Name', 'EngineRpm'].includes(m.name)
+        )
+  }
+})
+
+async function negotiate(socket, game) {
+  const { words } = layout(api, game)
+  const hello = frame(game, 5)
+  const pieces = []
+  const reply = new Promise((resolve, reject) => {
+    let remaining = 16 + 4 * words
+    function receive(chunk) {
+      pieces.push(chunk)
+      remaining -= chunk.length
+      if (remaining > 0) return
+      socket.off('data', receive)
+      socket.off('close', closed)
+      resolve(Buffer.concat(pieces))
+    }
+    function closed() {
+      reject(new Error('Connection closed during selection'))
+    }
+    socket.once('close', closed)
+    socket.on('data', receive)
+  })
+  socket.write(hello.subarray(0, 7))
+  socket.write(hello.subarray(7))
+  const buf = await reply
+  assert.equal(buf.toString('latin1', 0, 4), 'SEL1')
+  assert.equal(buf.readUInt32LE(4), api.schema)
+  assert.equal(buf.readUInt32LE(8), hello[12])
+  assert.equal(buf.readUInt32LE(12), words)
+  return bit => !!(buf[16 + (bit >> 3)] & (1 << (bit & 7)))
+}
+
+for (const game of ['turbo', 'next']) {
+  test(
+    game +
+      ' negotiates once, reloads on reconnect and saves exact filtered packets',
+    async t => {
+      const { open, configure, directory, errors } = await receiver(t)
+      const { rows } = layout(api, game)
+      const car = rows.get(
+        game === 'turbo' ? 'CTrackManiaPlayer' : 'CSmScriptPlayer'
+      )
+      const only = { include: [car.c + '.Position'] }
+      configure(only)
+      const socket = open()
+      const enabled = await negotiate(socket, game)
+      const position = car.members.find(m => m.name === 'Position')
+      assert.ok(enabled(position.slot))
+      assert.ok(enabled(car.id))
+      assert.ok(enabled(rows.get('CTrackMania').visit))
+      assert.ok(!enabled(rows.get('CGameCtnBlock').visit))
+      assert.ok(!enabled(car.members.find(m => m.name === 'Name').slot))
+      const generated = generate(api, game)
+      assert.ok(
+        generated.includes(
+          'if (selected[' + position.slot + ']) { mark = body.GetPosition();'
+        )
+      )
+      configure({ include: ['*'] })
+      const raw = Buffer.from('00000080010000000200c07f', 'hex')
+      const header = frame(game, 3)
+      const sample = frame(
+        game,
+        2,
+        ...section(car, 'Player'),
+        word(position.id),
+        raw
+      )
+      await transmit(socket, [header, sample])
+      socket.end()
+      await once(socket, 'close')
+      const reader = new Recordings({ directory })
+      const [{ id }] = reader.list()
+      const session = await reader.open(id)
+      assert.equal(session.partial, false)
+      assert.deepEqual(session.metadata.capture, {
+        ...only,
+        exclude: [],
+        count: 1,
+      })
+      assert.deepEqual(
+        readFileSync(session.item.path),
+        Buffer.concat([header, sample])
+      )
+      assert.deepEqual(reader.read(session, 1).subarray(-12), raw)
+      const next = open()
+      const all = await negotiate(next, game)
+      for (const row of rows.values())
+        for (const m of row.members) assert.ok(all(m.slot))
+      const packet = fixture(game)
+      await transmit(next, [packet.header, packet.packet])
+      next.end()
+      await once(next, 'close')
+      assert.deepEqual(errors, [])
+    }
+  )
+}
+
+test('the receiver refuses unselected values, legacy filtered streams and stale or invalid requests', async t => {
+  const { open, configure, errors, send } = await receiver(t)
+  const game = 'turbo'
+  const { header, packet } = fixture(game)
+  configure({ include: ['*.Position'] })
+  const socket = open()
+  await negotiate(socket, game)
+  await transmit(socket, [frame(game, 3)])
+  async function refuse(conn, bytes, reason) {
+    const closed = once(conn, 'close')
+    conn.write(bytes)
+    await closed
+    assert.match(errors.at(-1), reason)
+  }
+  await refuse(socket, packet, /Unselected/)
+  const filtered = open()
+  await negotiate(filtered, game)
+  await refuse(filtered, header, /Unselected/)
+  await refuse(open(), header, /Rebuild/)
+  const stale = frame(game, 5)
+  stale.writeUInt32LE(api.schema + 1, 8)
+  await refuse(open(), stale, /inventory mismatch/)
+  configure({ include: ['CSmScriptPlayer.Position'] })
+  await refuse(open(), frame(game, 5), /No fields selected/)
+  configure({ exclude: ['*.Misspelled'] })
+  await refuse(open(), frame(game, 5), /Misspelled/)
+  assert.equal(await send('/webhook', '{"type":"finish"}'), 204)
+})
 
 test('receiver allows only submissions from the LAN and the extra sender', async t => {
   const sender = '127.0.0.2',

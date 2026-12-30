@@ -18,6 +18,8 @@ namespace RaceProbe {
     uint64 nextConnect = 0, lastReply = 0;
     bool overflow = false, needsDictionary = true;
     bool prefixed = false;
+    bool requested = false, configured = false;
+    array<bool> selected;
     string status = "Off";
 
     // Read the pasted URL once at capture start. Never redirect an active
@@ -63,6 +65,8 @@ namespace RaceProbe {
         @body = null;
         inFlight = 0;
         needsDictionary = true;
+        requested = configured = false;
+        selected.Resize(0);
     }
 
     void Disconnect() {
@@ -79,6 +83,41 @@ namespace RaceProbe {
         }
         if (inFlight == 0) lastReply = Time::Now;
         inFlight += n;
+        return true;
+    }
+
+    // No game payload is sampled until this connection has a complete SEL1
+    // reply. The receiver can only choose among the compiled, guarded reads.
+    bool ConfigureCapture() {
+        if (!requested) {
+            StartFrame(5);
+            uint n = uint(body.GetSize());
+            body.Seek(0);
+            body.Write(n);
+            body.Seek(0);
+            if (!client.Write(body, n)) { Disconnect(); return false; }
+            @body = null;
+            requested = true;
+            lastReply = Time::Now;
+            status = "Waiting for field selection";
+            return false;
+        }
+        if (client.Available() < 16 + SelectionWords * 4) {
+            if (Time::Now - lastReply > 5000) Disconnect();
+            return false;
+        }
+        if (client.ReadUint32() != 0x314c4553 || client.ReadUint32() != Schema ||
+            client.ReadUint32() != Game || client.ReadUint32() != SelectionWords) {
+            Disconnect();
+            return false;
+        }
+        selected.Resize(SelectionWords * 32);
+        for (uint i = 0; i < SelectionWords; i++) {
+            uint bits = client.ReadUint32();
+            for (uint j = 0; j < 32; j++)
+                selected[i * 32 + j] = (bits & (uint(1) << j)) != 0;
+        }
+        configured = true;
         return true;
     }
 
@@ -99,6 +138,7 @@ namespace RaceProbe {
             if (Time::Now - lastReply > 3000) Disconnect();
             return false;
         }
+        if (!configured) return ConfigureCapture();
         for (uint i = 0; i < 128 && client.Available() >= 4; i++) {
             uint ack = client.ReadUint32();
             if (ack == 0 || ack > inFlight) {
@@ -212,7 +252,7 @@ namespace RaceProbe {
     }
 
     void Section(uint16 cls, const string &in path, uint8 state = 0) {
-        if (Full()) return;
+        if (!selected[cls] || Full()) return;
         body.Write(uint16(0));
         body.Write(cls);
         body.Write(state);

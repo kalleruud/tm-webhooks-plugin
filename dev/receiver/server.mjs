@@ -1,7 +1,8 @@
 import { createServer as tcpServer, isIPv4 } from 'node:net'
 import { createServer as httpServer } from 'node:http'
 import { Buffer } from 'node:buffer'
-import { Framer, decode } from './protocol.mjs'
+import { readCapture } from '../selection.mjs'
+import { Framer, decode, HEADER } from './protocol.mjs'
 import { Recorder } from './recorder.mjs'
 import { selectNetwork } from './network.mjs'
 
@@ -18,6 +19,7 @@ function bind(server, host, port) {
 export async function listen({
   api,
   recordingDirectory,
+  captureFile,
   reserveBytes,
   network = selectNetwork('127.0.0.1'),
   sender,
@@ -44,7 +46,13 @@ export async function listen({
       return
     }
     const input = new Framer()
-    let codes
+    let codes, selection, game
+    function configure(name) {
+      selection = readCapture(api, captureFile)(name)
+      if (!selection.config.count)
+        throw new Error('No fields selected for ' + name)
+      game = name
+    }
     function finish(error) {
       if (peer?.socket !== socket) return
       peer = undefined
@@ -68,12 +76,49 @@ export async function listen({
       try {
         let backpressure = false
         input.push(chunk, packet => {
-          const result = decode(packet, api, codes)
+          // The mode-5 request and SEL1 reply are connection controls only.
+          // Neither contributes to the raw file or the packet ACK budget.
+          if (packet[13] === 5) {
+            const name = [null, 'turbo', 'next'][packet[12]]
+            if (
+              selection ||
+              !name ||
+              packet.length !== HEADER ||
+              packet.toString('latin1', 4, 8) !== 'TMW1' ||
+              packet.readUInt32LE(8) !== api.schema
+            )
+              throw new Error('Invalid selection request or inventory mismatch')
+            configure(name)
+            socket.write(selection.reply)
+            return
+          }
+          const result = decode(
+            packet,
+            api,
+            codes,
+            false,
+            selection?.full ? undefined : selection?.allowed
+          )
+          if (game && result.summary.game !== game)
+            throw new Error('Game changed during capture')
           if (result.codes) {
             if (codes) throw new Error('Unexpected second dictionary')
-            const id = recorder.start(packet, result.summary)
+            // Older senders can only satisfy an unrestricted capture.
+            if (!selection) {
+              configure(result.summary.game)
+              if (!selection.full)
+                throw new Error(
+                  'Rebuild the diagnostics plugin to select fields'
+                )
+            }
+            const id = recorder.start(packet, result.summary, selection.config)
             codes = result.codes
-            log('Recording', id)
+            log(
+              'Recording',
+              id,
+              selection.config.count + '/' + selection.total,
+              'fields'
+            )
           } else {
             if (!codes || result.summary.game !== recorder.active.metadata.game)
               throw new Error('Missing or mismatched game dictionary')

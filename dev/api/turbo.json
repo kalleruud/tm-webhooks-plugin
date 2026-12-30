@@ -1,0 +1,3153 @@
+[
+  {
+    "id": 1,
+    "c": "CTrackManiaPlayer",
+    "area": "Drivers and vehicles",
+    "via": [
+      "CGamePlayground.Players[]",
+      "CGameTerminal.ControlledPlayer",
+      "CTrackManiaRaceInterface.UiPlayer0",
+      "CTrackManiaRaceInterface.UiPlayer1",
+      "CTrackManiaRaceInterface.UiPlayer2",
+      "CTrackManiaRaceInterface.UiPlayer3"
+    ],
+    "read": "Frame",
+    "doc": "https://turbo.openplanet.dev/TrackMania/CTrackManiaPlayer",
+    "fields": {
+      "Position": "vec3",
+      "Speed": "float",
+      "DisplaySpeed": "uint",
+      "InputSteer": "float",
+      "InputGasPedal": "float",
+      "InputIsBraking": "bool",
+      "WheelsContactCount": "uint",
+      "WheelsSkiddingCount": "uint",
+      "DamageHullRatio": "float",
+      "DamageWindowRatio": "float",
+      "CurrentClan": "int",
+      "RaceState": "CTrackManiaPlayer::ERaceState",
+      "IsSpawned": "bool",
+      "RaceStartTime": "uint",
+      "LapStartTime": "uint",
+      "CurrentNbLaps": "uint",
+      "CurTriggerIndex": "int",
+      "CurCheckpointRaceTime": "uint",
+      "CurCheckpointLapTime": "uint",
+      "CoopSymbiosysPercentTotal": "int",
+      "CoopCheckpointCurController": "uint",
+      "CoopMode": "CTrackManiaPlayer::ETmRacePlayerCoopMode",
+      "ControllerCount": "uint",
+      "ControllerId0": "int",
+      "ControllerId1": "int",
+      "ControllerId2": "int",
+      "ControllerId3": "int",
+      "CoopModeControllerCount": "uint",
+      "CoopModeControllerId0": "int",
+      "CoopModeControllerId1": "int",
+      "CoopModeControllerId2": "int",
+      "CoopModeControllerId3": "int",
+      "ForcedAerialCamera": "bool",
+      "ButtonSmashFrenzy": "bool",
+      "EnableTurboButton": "bool",
+      "MaxiAirControl": "bool",
+      "EnableEmptyCars": "bool",
+      "JumpMode": "CTrackManiaPlayer::ETmJumpMode",
+      "TinyCar": "bool",
+      "EnableCatchUpSpeed": "bool",
+      "EnableStuntMode": "bool",
+      "EnableOnlineMode": "bool",
+      "AccelCoef": "float",
+      "ControlCoef": "float",
+      "GravityCoef": "float",
+      "AimDirection": "vec3",
+      "AimYaw": "float",
+      "AimPitch": "float",
+      "Upwardness": "float",
+      "CurRaceContinuousRank": "uint",
+      "Distance": "float",
+      "EngineRpm": "float",
+      "EngineCurGear": "int",
+      "EngineTurboRatio": "float",
+      "InWaterDuration": "uint",
+      "FreeWheelingDuration": "uint",
+      "FlyingDuration": "uint",
+      "SparklingDuration": "uint",
+      "LightTrailsDuration": "uint",
+      "SkiddingDuration": "uint",
+      "SkiddingDistance": "float",
+      "FlyingDistance": "float",
+      "BonusModeIsJump": "bool",
+      "BonusModeIsTurbo": "bool",
+      "BonusModeIsMiniCar": "bool",
+      "BonusModeIsBigCar": "bool",
+      "BonusModeIsEmptyCars": "bool",
+      "BonusModeIsSpeedyCars": "bool",
+      "BonusModeIsGold": "bool",
+      "BonusModeEmptyCarsStock": "uint",
+      "BonusModeTurboStock": "uint",
+      "BonusModeJumpStock": "uint",
+      "BonusBumpCooldown": "uint",
+      "BonusIsPossible": "bool",
+      "BonusModeTimeTillEvent": "uint",
+      "BonusModeTimeTillEndEvent": "uint",
+      "BonusModeTimeTillEventWarning": "uint",
+      "BonusModeEventType": "CTrackManiaPlayer::ETmBonusModeEventType",
+      "BonusModeEventIsGold": "bool",
+      "StuntLastTime": "uint",
+      "StuntPoints": "uint",
+      "StuntCombo": "uint",
+      "StuntPerfectLanding": "bool",
+      "StuntMasterLanding": "bool",
+      "StuntEpicLanding": "bool",
+      "StuntLast": "CTrackManiaPlayer::ESceneVehiclePhyStuntFigure",
+      "StuntTurboGauge": "uint",
+      "StuntTurboGaugeMax": "uint",
+      "TimeElapsedSinceLastStunt": "uint",
+      "StuntAngle": "uint",
+      "UniqueCameraRespawnCount": "uint",
+      "UniqueCameraAvailableRespawnLeft": "uint",
+      "TimeLeftForStuntCombo": "uint",
+      "TimeTillSmashRespawn": "uint",
+      "TimeTillSmashGiveUp": "uint",
+      "SmashNeedHelp": "bool",
+      "StuntStickNeedHelp": "bool",
+      "StuntJumpNeedHelp": "bool",
+      "StuntJumpCharge": "float",
+      "StuntMasterCharge": "float",
+      "StuntEpicCharge": "float",
+      "BonusEventStartTime": "uint",
+      "BonusEventDuration": "uint",
+      "BonusEventWarningDuration": "uint",
+      "TimeBeforeDeadlyZone": "int",
+      "IsDeadlyZoneActive": "bool",
+      "NbRespawns": "uint",
+      "AutoPilotEnabled": "bool",
+      "SpawnLoc": "iso4",
+      "CurLapIndex": "uint",
+      "Name": "wstring",
+      "RequestedClan": "int",
+      "RequestsSpectate": "bool",
+      "Id": "MwId"
+    },
+    "enums": {
+      "RaceState": ["BeforeStart", "Running", "Finished", "Eliminated"],
+      "CoopMode": ["None", "Symbiosys", "Checkpoint"],
+      "JumpMode": ["Disabled", "Simple", "Double", "Infinite"],
+      "BonusModeEventType": [
+        "None",
+        "Bumps",
+        "LowGravity",
+        "FreeWheeling",
+        "LockedDirections"
+      ],
+      "StuntLast": [
+        "None",
+        "StraightJump",
+        "Flip",
+        "BackFlip",
+        "Spin",
+        "Aerial",
+        "AlleyOop",
+        "Roll",
+        "Corkscrew",
+        "SpinOff",
+        "Rodeo",
+        "FlipFlap",
+        "Twister",
+        "FreeStyle",
+        "SpinningMix",
+        "FlippingChaos",
+        "RollingMadness",
+        "WreckNone",
+        "WreckStraightJump",
+        "WreckFlip",
+        "WreckBackFlip",
+        "WreckSpin",
+        "WreckAerial",
+        "WreckAlleyOop",
+        "WreckRoll",
+        "WreckCorkscrew",
+        "WreckSpinOff",
+        "WreckRodeo",
+        "WreckFlipFlap",
+        "WreckTwister",
+        "WreckFreeStyle",
+        "WreckSpinningMix",
+        "WreckFlippingChaos",
+        "WreckRollingMadness",
+        "TimePenalty",
+        "RespawnPenalty",
+        "Grind",
+        "Reset"
+      ]
+    },
+    "links": {
+      "Mobil": ["CGameMobil@", "CGameMobil"],
+      "Score": ["CTrackManiaScore@", "CTrackManiaScore"],
+      "CurRace": ["CTmRaceResultNod@", "CTmRaceResultNod"],
+      "CurLap": ["CTmRaceResultNod@", "CTmRaceResultNod"]
+    }
+  },
+  {
+    "id": 6,
+    "c": "CTmRaceRulesPlayer",
+    "area": "Drivers and vehicles",
+    "via": [
+      "CTrackManiaRaceRules.AllPlayers[]",
+      "CTrackManiaRaceRules.Players[]",
+      "CTrackManiaRaceRules.PlayersRacing[]",
+      "CTrackManiaRaceRules.PlayersWaiting[]",
+      "CTrackManiaRaceRules.ConnectedPlayers[]",
+      "CTmRaceRulesEvent.Player"
+    ],
+    "read": "Frame",
+    "doc": "https://turbo.openplanet.dev/TrackMania/CTmRaceRulesPlayer",
+    "fields": {
+      "CurrentClan": "int",
+      "RaceStartTime": "int",
+      "IsSpawned": "bool",
+      "CurrentNbLaps": "int",
+      "CurTriggerIndex": "int",
+      "Position": "vec3",
+      "AimYaw": "float",
+      "AimPitch": "float",
+      "AimDirection": "vec3",
+      "ForceModelId": "MwId",
+      "AccelCoef": "float",
+      "ControlCoef": "float",
+      "GravityCoef": "float",
+      "CoopMode": "CTmRaceRulesPlayer::ETmRacePlayerCoopMode",
+      "ControllerCount": "uint",
+      "ControllerId0": "int",
+      "ControllerId1": "int",
+      "ControllerId2": "int",
+      "ControllerId3": "int",
+      "CoopModeControllerCount": "uint",
+      "CoopModeControllerId0": "int",
+      "CoopModeControllerId1": "int",
+      "CoopModeControllerId2": "int",
+      "CoopModeControllerId3": "int",
+      "ForcedAerialCamera": "bool",
+      "ButtonSmashFrenzy": "bool",
+      "EnableTurboButton": "bool",
+      "MaxiAirControl": "bool",
+      "EnableEmptyCars": "bool",
+      "JumpMode": "CTmRaceRulesPlayer::ETmJumpMode",
+      "TinyCar": "bool",
+      "EnableCatchUpSpeed": "bool",
+      "EnableStuntMode": "bool",
+      "EnableOnlineMode": "bool",
+      "Name": "wstring",
+      "RequestedClan": "int",
+      "RequestsSpectate": "bool",
+      "Id": "MwId"
+    },
+    "enums": {
+      "CoopMode": ["None", "Symbiosys", "Checkpoint"],
+      "JumpMode": ["Disabled", "Simple", "Double", "Infinite"]
+    },
+    "links": {
+      "Mobil": ["CGameMobil@", "CGameMobil"],
+      "User": ["CGamePlayerInfo@", "CGamePlayerInfo"],
+      "Score": ["CTmRaceRulesScore@", "CTmRaceRulesScore"],
+      "CurRace": ["CTmRaceResultNod@", "CTmRaceResultNod"],
+      "CurLap": ["CTmRaceResultNod@", "CTmRaceResultNod"]
+    }
+  },
+  {
+    "id": 8,
+    "c": "CGameMobil",
+    "area": "Drivers and vehicles",
+    "via": [
+      "CTrackManiaPlayer.Mobil",
+      "CTmRaceRulesPlayer.Mobil",
+      "CTrackManiaRace.LocalPlayerMobil"
+    ],
+    "read": "Frame",
+    "doc": "https://turbo.openplanet.dev/Game/CGameMobil",
+    "fields": {
+      "GameMobilId": "uint",
+      "AudioGroupId": "uint",
+      "ReplicaId": "uint",
+      "Id": "MwId"
+    },
+    "links": {
+      "SceneMobil": ["CSceneMobil@", "CSceneMobil"]
+    }
+  },
+  {
+    "id": 9,
+    "c": "CSceneMobil",
+    "area": "Drivers and vehicles",
+    "via": ["CGameMobil.SceneMobil"],
+    "read": "Frame",
+    "doc": "https://turbo.openplanet.dev/Scene/CSceneMobil",
+    "fields": {
+      "Id": "MwId",
+      "IsVisible": "bool",
+      "PlayerType": "bool",
+      "CastedShadows": "uint",
+      "SelfShadow": "bool"
+    }
+  },
+  {
+    "id": 12,
+    "c": "CTmRaceRulesEvent",
+    "area": "Pending events",
+    "via": ["CTrackManiaRaceRules.PendingEvents[]"],
+    "read": "Queue",
+    "doc": "https://turbo.openplanet.dev/TrackMania/CTmRaceRulesEvent",
+    "fields": {
+      "Type": "CTmRaceRulesEvent::EType",
+      "RaceTime": "uint",
+      "CheckpointInRace": "uint",
+      "CheckpointInLap": "uint",
+      "IsEndLap": "bool",
+      "IsEndRace": "bool",
+      "LapTime": "uint",
+      "StuntsScore": "int",
+      "NbRespawns": "uint",
+      "BlockId": "MwId",
+      "Speed": "float",
+      "Distance": "float",
+      "Damages": "float",
+      "StuntFigure": "CTmRaceRulesEvent::EStuntFigure",
+      "Angle": "uint",
+      "Points": "uint",
+      "Combo": "uint",
+      "IsStraight": "bool",
+      "IsReverse": "bool",
+      "IsMasterJump": "bool",
+      "Factor": "float",
+      "PlayerWasSpawned": "bool",
+      "PlayerWasInLadderMatch": "bool",
+      "CommandName": "string",
+      "CommandValueBoolean": "bool",
+      "CommandValueInteger": "int",
+      "CommandValueReal": "float",
+      "CommandValueText": "wstring"
+    },
+    "note": "Keep each entry in its original slot. Damages is a field on the event.",
+    "enums": {
+      "Type": [
+        "Unknown",
+        "StartLine",
+        "WayPoint",
+        "GiveUp",
+        "Respawn",
+        "Stunt",
+        "OnPlayerAdded",
+        "OnPlayerRemoved",
+        "OnCommand"
+      ],
+      "StuntFigure": [
+        "None",
+        "StraightJump",
+        "Flip",
+        "BackFlip",
+        "Spin",
+        "Aerial",
+        "AlleyOop",
+        "Roll",
+        "Corkscrew",
+        "SpinOff",
+        "Rodeo",
+        "FlipFlap",
+        "Twister",
+        "FreeStyle",
+        "SpinningMix",
+        "FlippingChaos",
+        "RollingMadness",
+        "WreckNone",
+        "WreckStraightJump",
+        "WreckFlip",
+        "WreckBackFlip",
+        "WreckSpin",
+        "WreckAerial",
+        "WreckAlleyOop",
+        "WreckRoll",
+        "WreckCorkscrew",
+        "WreckSpinOff",
+        "WreckRodeo",
+        "WreckFlipFlap",
+        "WreckTwister",
+        "WreckFreeStyle",
+        "WreckSpinningMix",
+        "WreckFlippingChaos",
+        "WreckRollingMadness",
+        "TimePenalty",
+        "RespawnPenalty",
+        "Grind",
+        "Reset"
+      ]
+    },
+    "links": {
+      "Player": ["CTmRaceRulesPlayer@", "CTmRaceRulesPlayer"],
+      "User": ["CGamePlayerInfo@", "CGamePlayerInfo"]
+    },
+    "when": {
+      "CommandName": "Only verified game-generated race commands.",
+      "CommandValueBoolean": "Only verified game-generated race commands.",
+      "CommandValueInteger": "Only verified game-generated race commands.",
+      "CommandValueReal": "Only verified game-generated race commands.",
+      "CommandValueText": "Only verified game-generated race commands."
+    }
+  },
+  {
+    "id": 14,
+    "c": "CGameManiaAppPlaygroundScriptEvent",
+    "area": "Pending events",
+    "via": ["CGameManiaAppPlayground.PendingEvents[]"],
+    "read": "Queue",
+    "doc": "https://turbo.openplanet.dev/Game/CGameManiaAppPlaygroundScriptEvent",
+    "fields": {
+      "Type": "CGameManiaAppScriptEvent::EType",
+      "PlaygroundScriptEventType": "wstring",
+      "CustomEventType": "wstring",
+      "MenuNavAction": "CGameManiaAppScriptEvent::EMenuNavAction",
+      "IsActionAutoRepeat": "bool",
+      "ChildModuleEventType": "wstring",
+      "ParentModuleEventType": "wstring",
+      "PlaygroundScriptEventData": "MwFastBuffer<wstring>",
+      "CustomEventData": "MwFastBuffer<wstring>",
+      "ChildModuleEventData": "MwFastBuffer<wstring>",
+      "ParentModuleEventData": "MwFastBuffer<wstring>"
+    },
+    "note": "Local race and menu events only. Skip keyboard entries and unverified payloads.",
+    "enums": {
+      "Type": [
+        "LayerCustomEvent",
+        "KeyPress",
+        "ExternalCustomEvent",
+        "MenuNavigation",
+        "ChildModuleEvent",
+        "ParentModuleEvent"
+      ],
+      "MenuNavAction": [
+        "Up",
+        "Right",
+        "Left",
+        "Down",
+        "Select",
+        "Cancel",
+        "PageUp",
+        "PageDown",
+        "AppMenu",
+        "Action1",
+        "Action2"
+      ]
+    },
+    "when": {
+      "PlaygroundScriptEventData": "Only a verified game-owned local race event. Keep the full payload unchanged.",
+      "CustomEventData": "Only a verified game-owned local race event. Keep the full payload unchanged.",
+      "ChildModuleEventData": "Only a verified game-owned local race event. Keep the full payload unchanged.",
+      "ParentModuleEventData": "Only a verified game-owned local race event. Keep the full payload unchanged."
+    }
+  },
+  {
+    "id": 16,
+    "c": "CGameManialinkScriptEvent",
+    "area": "Pending events",
+    "via": [
+      "CGameManialinkScriptHandler.PendingEvents[]",
+      "CGameScriptHandlerPlaygroundInterface.PendingEvents[]"
+    ],
+    "read": "Queue",
+    "doc": "https://turbo.openplanet.dev/Game/CGameManialinkScriptEvent",
+    "fields": {
+      "Type": "CGameManialinkScriptEvent::EType",
+      "ControlId": "string",
+      "MenuNavAction": "CGameManialinkScriptEvent::EMenuNavAction",
+      "IsActionAutoRepeat": "bool",
+      "CustomEventType": "wstring",
+      "PluginCustomEventType": "wstring",
+      "CustomEventData": "MwFastBuffer<wstring>",
+      "PluginCustomEventData": "MwFastBuffer<wstring>"
+    },
+    "note": "Verified local setup and race controls only. Skip key events. EntrySubmit may be unavailable.",
+    "enums": {
+      "Type": [
+        "KeyPress",
+        "MouseClick",
+        "MouseOver",
+        "MouseOut",
+        "EntrySubmit",
+        "MenuNavigation",
+        "PluginCustomEvent"
+      ],
+      "MenuNavAction": [
+        "Up",
+        "Right",
+        "Left",
+        "Down",
+        "Select",
+        "Cancel",
+        "PageUp",
+        "PageDown",
+        "AppMenu",
+        "Action1",
+        "Action2"
+      ]
+    },
+    "links": {
+      "Control": ["CGameManialinkControl@", "CGameManialinkEntry"]
+    },
+    "when": {
+      "CustomEventData": "Only a verified game-owned local race event. Keep the full payload unchanged.",
+      "PluginCustomEventData": "Only a verified game-owned local race event. Keep the full payload unchanged."
+    }
+  },
+  {
+    "id": 18,
+    "c": "CGameManiaAppScriptEvent",
+    "area": "Pending events",
+    "via": ["CGameManiaAppTitle.PendingEvents[]"],
+    "read": "Queue",
+    "doc": "https://turbo.openplanet.dev/Game/CGameManiaAppScriptEvent",
+    "fields": {
+      "Type": "CGameManiaAppScriptEvent::EType",
+      "CustomEventType": "wstring",
+      "MenuNavAction": "CGameManiaAppScriptEvent::EMenuNavAction",
+      "IsActionAutoRepeat": "bool",
+      "ChildModuleEventType": "wstring",
+      "ParentModuleEventType": "wstring",
+      "CustomEventData": "MwFastBuffer<wstring>",
+      "ChildModuleEventData": "MwFastBuffer<wstring>",
+      "ParentModuleEventData": "MwFastBuffer<wstring>"
+    },
+    "note": "Only on an approved offline setup screen or during local results. Skip key events and external messages.",
+    "enums": {
+      "Type": [
+        "LayerCustomEvent",
+        "KeyPress",
+        "ExternalCustomEvent",
+        "MenuNavigation",
+        "ChildModuleEvent",
+        "ParentModuleEvent"
+      ],
+      "MenuNavAction": [
+        "Up",
+        "Right",
+        "Left",
+        "Down",
+        "Select",
+        "Cancel",
+        "PageUp",
+        "PageDown",
+        "AppMenu",
+        "Action1",
+        "Action2"
+      ]
+    },
+    "when": {
+      "CustomEventData": "Only a verified game-owned local race event. Keep the full payload unchanged.",
+      "ChildModuleEventData": "Only a verified game-owned local race event. Keep the full payload unchanged.",
+      "ParentModuleEventData": "Only a verified game-owned local race event. Keep the full payload unchanged."
+    }
+  },
+  {
+    "id": 23,
+    "c": "CGameManialinkFrame",
+    "area": "Offline setup and roster",
+    "via": ["CGameManialinkPage.MainFrame", "CGameManialinkFrame.Controls[]"],
+    "read": "Setup",
+    "doc": "https://turbo.openplanet.dev/Game/CGameManialinkFrame",
+    "fields": {
+      "ControlId": "string",
+      "Visible": "bool",
+      "IsFocused": "bool"
+    },
+    "note": "Bounded traversal of visible controls on approved offline setup and local result pages.",
+    "links": {
+      "Controls": [
+        "MwFastBuffer<CGameManialinkControl@>",
+        "CGameManialinkFrame",
+        "CGameManialinkEntry",
+        "CGameManialinkLabel"
+      ]
+    }
+  },
+  {
+    "id": 25,
+    "c": "CTrackManiaRaceMultiLocal",
+    "area": "Offline setup and roster",
+    "via": ["CTrackMania.CurrentPlayground"],
+    "read": "Frame",
+    "doc": "https://turbo.openplanet.dev/TrackMania/CTrackManiaRaceMultiLocal",
+    "fields": {
+      "PlayerTimeLeft1": "float",
+      "PlayerTimeLeft2": "float",
+      "PlayerTimeLeft3": "float",
+      "PlayerTimeLeft4": "float",
+      "PlayerTimeLeft5": "float",
+      "PlayerTimeLeft6": "float",
+      "PlayerTimeLeft7": "float",
+      "PlayerTimeLeft8": "float",
+      "PlayerName1": "wstring",
+      "PlayerName2": "wstring",
+      "PlayerName3": "wstring",
+      "PlayerName4": "wstring",
+      "PlayerName5": "wstring",
+      "PlayerName6": "wstring",
+      "PlayerName7": "wstring",
+      "PlayerName8": "wstring",
+      "PlayerBestScore1": "string",
+      "PlayerBestScore2": "string",
+      "PlayerBestScore3": "string",
+      "PlayerBestScore4": "string",
+      "PlayerBestScore5": "string",
+      "PlayerBestScore6": "string",
+      "PlayerBestScore7": "string",
+      "PlayerBestScore8": "string",
+      "PlayerGeneralPosition": "uint"
+    },
+    "note": "Test all eight configured slots separately from the current driver.",
+    "links": {
+      "MultiLocalPlayerInfos": [
+        "MwFastBuffer<CTrackManiaPlayerInfo@>",
+        "CTrackManiaPlayerInfo"
+      ]
+    }
+  },
+  {
+    "id": 26,
+    "c": "CGamePlayerInfo",
+    "area": "Offline setup and roster",
+    "via": [
+      "CGamePlayer.User",
+      "CGamePlaygroundScript.Users[]",
+      "CGamePlaygroundClientScriptAPI.LocalUser",
+      "CGameManiaAppPlayground.LocalUser",
+      "CGameScriptHandlerPlaygroundInterface.LocalUser",
+      "CTmRaceRulesEvent.User",
+      "CTmRaceRulesPlayer.User"
+    ],
+    "read": "Frame",
+    "doc": "https://turbo.openplanet.dev/Game/CGamePlayerInfo",
+    "fields": {
+      "Id": "MwId",
+      "Name": "wstring",
+      "Color": "vec3",
+      "IsFakeUser": "bool",
+      "RequestedClan": "uint",
+      "RequestsSpectate": "bool",
+      "PlaygroundTeamRequested": "uint",
+      "LightTrailLinearHue": "float",
+      "PlaygroundRoundNum": "uint",
+      "GameStateName": "string",
+      "PlayerType": "CGameNetPlayerInfo::EPlayerType",
+      "State": "uint",
+      "ChallengeSequenceNumber": "uint",
+      "SpectatorMode": "CGameNetPlayerInfo::ESpectatorMode",
+      "WishSpectator": "bool",
+      "ForcedSpectator": "bool"
+    },
+    "note": "Only local roster entries. Keep duplicate names, spaces and game formatting.",
+    "enums": {
+      "PlayerType": ["Human", "Fake", "Net", "Replay"],
+      "SpectatorMode": ["Void", "Watcher", "LocalWatcher", "Target"]
+    }
+  },
+  {
+    "id": 28,
+    "c": "CTrackManiaPlayerInfo",
+    "area": "Offline setup and roster",
+    "via": [
+      "CTrackManiaRaceMultiLocal.MultiLocalPlayerInfos[]",
+      "CTrackManiaRaceInterface.UiPlayerInfo0",
+      "CTrackManiaRaceInterface.UiPlayerInfo1",
+      "CTrackManiaRaceInterface.UiPlayerInfo2",
+      "CTrackManiaRaceInterface.UiPlayerInfo3",
+      "CTrackManiaNetwork.PlayerInfo"
+    ],
+    "read": "Frame",
+    "doc": "https://turbo.openplanet.dev/TrackMania/CTrackManiaPlayerInfo",
+    "fields": {
+      "Id": "MwId",
+      "Name": "wstring",
+      "ReadyToGoNext": "bool",
+      "ReadyEnum": "uint",
+      "PlayerType": "CGameNetPlayerInfo::EPlayerType",
+      "State": "uint",
+      "IsFakeUser": "bool",
+      "PlaygroundRoundNum": "uint",
+      "ChallengeSequenceNumber": "uint"
+    },
+    "enums": {
+      "PlayerType": ["Human", "Fake", "Net", "Replay"]
+    }
+  },
+  {
+    "id": 29,
+    "c": "CGameCtnMenusManiaPlanet",
+    "area": "Offline setup and roster",
+    "via": ["CTrackMania.MenuManager"],
+    "read": "Setup",
+    "doc": "https://turbo.openplanet.dev/Game/CGameCtnMenusManiaPlanet",
+    "fields": {
+      "HotSeatTime": "uint",
+      "HotSeatTries": "uint",
+      "HotSeatGameMode": "UnnamedEnum",
+      "SplitScreen_2Players": "bool",
+      "SplitScreen_3Players": "bool",
+      "SplitScreen_4Players": "bool",
+      "SplitScreen_ScoreLeft": "bool",
+      "SplitScreen_ScoreMiddle": "bool",
+      "SplitScreen_ScoreRight": "bool",
+      "SplitScreen_SplitVertical": "bool",
+      "SplitScreen_SplitHorizontal": "bool",
+      "MenuSplitScreenMode_TeamTime": "uint",
+      "MenuSplitScreenMode_PartyTime": "uint",
+      "MenuSplitScreenMode_CompetitionPoints": "uint",
+      "ChallengeDifficulty": "UnnamedEnum",
+      "MenuMultiLocal_SetUsedPlayersCount": "MwFastBuffer<bool>",
+      "SelectedName": "string",
+      "MenuChooseChallenge_ChallengesCount": "uint",
+      "MenuChooseChallenge_Flatten": "bool",
+      "MenuChooseChallenge_SortByName": "bool",
+      "MenuChooseChallenge_SortOrderAsc": "bool",
+      "SelectedNickname": "wstring"
+    },
+    "enums": {
+      "HotSeatGameMode": ["_HotSeat_Time", "_HotSeat_Tries"],
+      "ChallengeDifficulty": [
+        "White",
+        "Green",
+        "Blue",
+        "Red",
+        "Black",
+        "Custom"
+      ]
+    },
+    "links": {
+      "Menus": ["CGameMenu@", "CGameMenu"],
+      "InGameDialogs": ["CGameMenu@", "CGameMenu"],
+      "MenuCustom_CurrentManiaApp": [
+        "CGameManiaAppTitle@",
+        "CGameManiaAppTitle"
+      ],
+      "ManialinkScriptHandlerMenus": [
+        "CGameManialinkScriptHandler@",
+        "CGameManialinkScriptHandler"
+      ],
+      "CurGameChallenge": ["CGameCtnChallenge@", "CGameCtnChallenge"],
+      "SelectedChallengeInfo": [
+        "CGameCtnChallengeInfo@",
+        "CGameCtnChallengeInfo"
+      ]
+    },
+    "when": {
+      "SelectedName": "Approved setup with verified focus or local results. A selection alone does not prove submission.",
+      "SelectedNickname": "Local results only. Compare with submitted initials and the recorded ghost."
+    }
+  },
+  {
+    "id": 31,
+    "c": "CTrackManiaMenus",
+    "area": "Offline setup and roster",
+    "via": ["CTrackMania.MenuManager"],
+    "read": "Setup",
+    "doc": "https://turbo.openplanet.dev/TrackMania/CTrackManiaMenus",
+    "fields": {
+      "LastPage": "uint",
+      "Medal": "UnnamedEnum",
+      "CampaignChallengeNumber": "uint",
+      "LastScore": "uint",
+      "LastRecord": "uint",
+      "NetworkGameMode": "UnnamedEnum",
+      "NetworkGameModeName": "wstring",
+      "MedalsCount": "uint",
+      "MenuCampaignChallenges_Level": "uint",
+      "DialogChallengeResult_IsPaused": "bool",
+      "DialogChallengeResult_IsPlaying": "bool"
+    },
+    "note": "Local menu state during approved setup, driving and results.",
+    "enums": {
+      "Medal": ["None", "Finished", "Bronze", "Silver", "Gold", "Author"],
+      "NetworkGameMode": [
+        "_GameMode_Script",
+        "_GameMode_Rounds",
+        "_GameMode_Time_Attack",
+        "_GameMode_Team",
+        "_GameMode_Laps",
+        "_GameMode_Cup",
+        "_GameMode_Stunts"
+      ]
+    }
+  },
+  {
+    "id": 32,
+    "c": "CGameMenu",
+    "area": "Offline setup and roster",
+    "via": [
+      "CTrackMania.ActiveMenus[]",
+      "CGameCtnMenusManiaPlanet.Menus",
+      "CGameCtnMenusManiaPlanet.InGameDialogs"
+    ],
+    "read": "Setup",
+    "doc": "https://turbo.openplanet.dev/Game/CGameMenu",
+    "fields": {
+      "IdName": "string",
+      "MenuOrder": "CGameMenu::EMenuOrder",
+      "EnableFrameStack": "bool"
+    },
+    "enums": {
+      "MenuOrder": [
+        "_00",
+        "_01",
+        "Menu",
+        "InGameMenu",
+        "_04",
+        "GameDialog",
+        "_06",
+        "_07",
+        "SystemDialog",
+        "_09",
+        "_0a",
+        "BasicDialog"
+      ]
+    },
+    "links": {
+      "CurrentFrame": ["CGameMenuFrame@", "CGameMenuFrame"],
+      "CurrentFocusedControl": ["CControlBase@", "CControlEntry"]
+    }
+  },
+  {
+    "id": 34,
+    "c": "CGameMenuFrame",
+    "area": "Offline setup and roster",
+    "via": ["CGameMenu.CurrentFrame"],
+    "read": "Setup",
+    "doc": "https://turbo.openplanet.dev/Game/CGameMenuFrame",
+    "fields": {
+      "IdName": "string",
+      "IsVisible": "bool",
+      "IsFocused": "bool",
+      "IsSelected": "bool"
+    },
+    "links": {
+      "Childs": [
+        "MwFastArray<CControlBase@>",
+        "CControlEntry",
+        "CControlLabel",
+        "CControlContainer"
+      ]
+    }
+  },
+  {
+    "id": 36,
+    "c": "CGameManiaAppTitle",
+    "area": "Offline setup and roster",
+    "via": ["CGameCtnMenusManiaPlanet.MenuCustom_CurrentManiaApp"],
+    "read": "Setup",
+    "doc": "https://turbo.openplanet.dev/Game/CGameManiaAppTitle",
+    "fields": {
+      "Now": "int",
+      "IsVisible": "bool",
+      "LoadingScreenRequireKeyPressed": "bool",
+      "EnableMenuNavigationInputs": "bool"
+    },
+    "links": {
+      "PendingEvents": [
+        "MwFastBuffer<CGameManiaAppScriptEvent@>",
+        "CGameManiaAppScriptEvent"
+      ],
+      "UILayers": ["MwFastBuffer<CGameUILayer@>", "CGameUILayer"]
+    }
+  },
+  {
+    "id": 38,
+    "c": "CGameUILayer",
+    "area": "Offline setup and roster",
+    "via": [
+      "CGameManiaAppTitle.UILayers[]",
+      "CGameManiaAppPlayground.UILayers[]",
+      "CGamePlaygroundUIConfig.UILayers[]",
+      "CGamePlaygroundUIConfigMgr.UILayers[]",
+      "CGamePlaygroundUIConfigMgr.UIReplayLayers[]"
+    ],
+    "read": "Setup",
+    "doc": "https://turbo.openplanet.dev/Game/CGameUILayer",
+    "fields": {
+      "IsVisible": "bool",
+      "AnimInProgress": "bool",
+      "Type": "CGameUILayer::EUILayerType",
+      "InAnimation": "CGameUILayer::EUILayerAnimation",
+      "OutAnimation": "CGameUILayer::EUILayerAnimation",
+      "InOutAnimation": "CGameUILayer::EUILayerAnimation",
+      "AttachId": "string"
+    },
+    "enums": {
+      "Type": [
+        "Normal",
+        "ScoresTable",
+        "ScreenIn3d",
+        "AltMenu",
+        "Markers",
+        "CutScene",
+        "InGameMenu",
+        "EditorPlugin",
+        "ManiaplanetPlugin",
+        "ManiaplanetMenu",
+        "LoadingScreen"
+      ],
+      "InAnimation": [
+        "None",
+        "DownFast",
+        "DownSlow",
+        "LeftFast",
+        "LeftSlow",
+        "RightFast",
+        "RightSlow",
+        "ScaleFast",
+        "ScaleSlow",
+        "UpFast",
+        "UpSlow"
+      ],
+      "OutAnimation": [
+        "None",
+        "DownFast",
+        "DownSlow",
+        "LeftFast",
+        "LeftSlow",
+        "RightFast",
+        "RightSlow",
+        "ScaleFast",
+        "ScaleSlow",
+        "UpFast",
+        "UpSlow"
+      ],
+      "InOutAnimation": [
+        "None",
+        "DownFast",
+        "DownSlow",
+        "LeftFast",
+        "LeftSlow",
+        "RightFast",
+        "RightSlow",
+        "ScaleFast",
+        "ScaleSlow",
+        "UpFast",
+        "UpSlow"
+      ]
+    },
+    "links": {
+      "LocalPage": ["CGameManialinkPage@", "CGameManialinkPage"]
+    }
+  },
+  {
+    "id": 40,
+    "c": "CGameManialinkPage",
+    "area": "Offline setup and roster",
+    "via": [
+      "CGameUILayer.LocalPage",
+      "CGameManialinkScriptHandler.Page",
+      "CGameScriptHandlerPlaygroundInterface.Page"
+    ],
+    "read": "Setup",
+    "doc": "https://turbo.openplanet.dev/Game/CGameManialinkPage",
+    "fields": {
+      "IdName": "string",
+      "LinksInhibited": "bool"
+    },
+    "links": {
+      "MainFrame": ["CGameManialinkFrame@", "CGameManialinkFrame"],
+      "ScriptHandler": [
+        "CGameManialinkScriptHandler@",
+        "CGameManialinkScriptHandler"
+      ]
+    }
+  },
+  {
+    "id": 42,
+    "c": "CGameManialinkScriptHandler",
+    "area": "Offline setup and roster",
+    "via": [
+      "CGameCtnMenusManiaPlanet.ManialinkScriptHandlerMenus",
+      "CGameManialinkPage.ScriptHandler",
+      "CGamePlaygroundInterface.ManialinkScriptHandlerBasic"
+    ],
+    "read": "Setup",
+    "doc": "https://turbo.openplanet.dev/Game/CGameManialinkScriptHandler",
+    "fields": {
+      "PageIsVisible": "bool",
+      "Now": "uint",
+      "Period": "uint",
+      "CurrentTime": "uint",
+      "EnableMenuNavigationInputs": "bool",
+      "IsMenuNavigationForeground": "bool",
+      "Dbg_WarnOnDroppedEvents": "bool"
+    },
+    "note": "A page may expose no accessible script handler.",
+    "links": {
+      "PendingEvents": [
+        "MwFastBuffer<CGameManialinkScriptEvent@>",
+        "CGameManialinkScriptEvent"
+      ],
+      "Page": ["CGameManialinkPage@", "CGameManialinkPage"]
+    }
+  },
+  {
+    "id": 44,
+    "c": "CGameManialinkEntry",
+    "area": "Offline setup and roster",
+    "via": [
+      "CGameManialinkScriptEvent.Control",
+      "CGameManialinkFrame.Controls[]"
+    ],
+    "read": "Setup",
+    "doc": "https://turbo.openplanet.dev/Game/CGameManialinkEntry",
+    "fields": {
+      "ControlId": "string",
+      "Value": "wstring",
+      "TextFormat": "CGameManialinkEntry::ETextFormat",
+      "Visible": "bool",
+      "IsFocused": "bool",
+      "MaxLine": "int"
+    },
+    "note": "Visible plain text only. Keep a verified name field on approved setup or local results, or three uppercase initials on local results. Exclude passwords.",
+    "enums": {
+      "TextFormat": ["Basic", "Script", "Password", "Newpassword"]
+    },
+    "links": {
+      "Control": ["CControlBase@", "CControlEntry"]
+    }
+  },
+  {
+    "id": 46,
+    "c": "CControlEntry",
+    "area": "Offline setup and roster",
+    "via": [
+      "CGameMenu.CurrentFocusedControl",
+      "CGameManialinkEntry.Control",
+      "CControlContainer.Childs[]",
+      "CGameMenuFrame.Childs[]"
+    ],
+    "read": "Setup",
+    "doc": "https://turbo.openplanet.dev/Control/CControlEntry",
+    "fields": {
+      "IdName": "string",
+      "String": "wstring",
+      "Type": "UnnamedEnum",
+      "MaxLength": "uint",
+      "MaxLine": "int",
+      "TextMode": "UnnamedEnum",
+      "IsFocused": "bool",
+      "IsReadOnly": "bool",
+      "IsVisible": "bool",
+      "ValidateOnLostFocus": "bool"
+    },
+    "note": "Visible plain text only. Keep a verified name field on approved setup or local results, or three uppercase initials on local results. Exclude passwords.",
+    "enums": {
+      "Type": [
+        "Unknown",
+        "Natural",
+        "Integer",
+        "Real",
+        "String",
+        "TimeMmSsCc",
+        "TimeHhMmSs",
+        "RealFormated",
+        "TimeMmSs",
+        "Ascii7bit",
+        "Real3decimals",
+        "TimeHhMmSs_24",
+        "TimeHhMm",
+        "_",
+        "Hexa",
+        "TimeHhMmSsOrMmSs"
+      ],
+      "TextMode": ["Normal", "Editable", "GrayedOut", "Default"]
+    }
+  },
+  {
+    "id": 48,
+    "c": "CGameTeamProfile",
+    "area": "Offline setup and roster",
+    "via": [
+      "CGamePlaygroundScript.Teams[]",
+      "CGamePlaygroundClientScriptAPI.Teams[]"
+    ],
+    "read": "Frame",
+    "doc": "https://turbo.openplanet.dev/Game/CGameTeamProfile",
+    "fields": {
+      "Name": "wstring",
+      "ColorLinearHuePrimary": "float",
+      "ColorPrimaryAsColor": "vec3",
+      "ColorPrimary": "vec3",
+      "ColorLinearHueSecondary": "float",
+      "ColorSecondaryAsColor": "vec3",
+      "ColorSecondary": "vec3",
+      "ColorText": "wstring",
+      "ColorizedName": "wstring"
+    }
+  },
+  {
+    "id": 50,
+    "c": "CTrackMania",
+    "area": "Sessions and rules",
+    "via": ["GetApp()"],
+    "read": "Frame",
+    "doc": "https://turbo.openplanet.dev/TrackMania/CTrackMania",
+    "fields": {
+      "Operation_InProgress": "bool",
+      "VehicleCollectionId": "UnnamedEnum",
+      "CanModifyWithoutInvalidate": "bool"
+    },
+    "links": {
+      "CurrentPlayground": [
+        "CGamePlayground@",
+        "CTrackManiaRaceMultiLocal",
+        "CGamePlayground",
+        "CTrackManiaRace",
+        "CGameCtnPlayground",
+        "CTrackManiaRace1PGhosts"
+      ],
+      "MenuManager": [
+        "CGameCtnMenusManiaPlanet@",
+        "CGameCtnMenusManiaPlanet",
+        "CTrackManiaMenus"
+      ],
+      "ActiveMenus": ["MwFastBuffer<CGameMenu@>", "CGameMenu"],
+      "Network": ["CGameCtnNetwork@", "CTrackManiaNetwork"],
+      "PlaygroundScript": [
+        "CGamePlaygroundScript@",
+        "CGamePlaygroundScript",
+        "CTrackManiaRaceRules"
+      ],
+      "MatchSettings": [
+        "MwFastBuffer<CTrackManiaMatchSettings@>",
+        "CTrackManiaMatchSettings"
+      ],
+      "GameCamera": ["CGameCamera@", "CGameCamera"],
+      "CurrentOfficialRecord": ["CGameOfficialRecord@", "CGameOfficialRecord"],
+      "Challenge": ["CGameCtnChallenge@", "CGameCtnChallenge"],
+      "CurrentCampaign": ["CGameCtnCampaign@", "CGameCtnCampaign"]
+    }
+  },
+  {
+    "id": 52,
+    "c": "CGamePlayground",
+    "area": "Sessions and rules",
+    "via": ["CTrackMania.CurrentPlayground"],
+    "read": "Frame",
+    "doc": "https://turbo.openplanet.dev/Game/CGamePlayground",
+    "fields": {
+      "Id": "MwId",
+      "IdName": "string",
+      "GameTerminals_IsBlackOut": "bool",
+      "GameTerminals_BlackOut_Auto2dVr": "bool"
+    },
+    "links": {
+      "Players": [
+        "MwFastBuffer<CGamePlayer@>",
+        "CTrackManiaPlayer",
+        "CGamePlayer"
+      ],
+      "Analyzer": ["CGameAnalyzer@", "CGameAnalyzer"],
+      "GameTerminals": ["MwFastBuffer<CGameTerminal@>", "CGameTerminal"],
+      "Interface": [
+        "CGamePlaygroundInterface@",
+        "CTrackManiaRaceInterface",
+        "CGamePlaygroundInterface"
+      ],
+      "UIConfigs": [
+        "MwFastBuffer<CGamePlaygroundUIConfig@>",
+        "CGamePlaygroundUIConfig"
+      ],
+      "ReplayRecord": ["CGameCtnReplayRecord@", "CGameCtnReplayRecord"],
+      "PrevReplayRecord": ["CGameCtnReplayRecord@", "CGameCtnReplayRecord"]
+    }
+  },
+  {
+    "id": 54,
+    "c": "CTrackManiaNetwork",
+    "area": "Sessions and rules",
+    "via": ["CTrackMania.Network"],
+    "read": "Frame",
+    "doc": "https://turbo.openplanet.dev/TrackMania/CTrackManiaNetwork",
+    "fields": {
+      "NextChallengeIndex": "uint",
+      "Spectator": "bool",
+      "IsMultiInternet": "bool",
+      "IsEnabled": "bool",
+      "IsServer": "bool",
+      "LatestGamePing": "int",
+      "LatestHumanPing": "int",
+      "LatestEpsilon": "float",
+      "SmoothedEpsilon": "float",
+      "PacketLossRate": "float",
+      "CurrentRaceIsValid": "bool",
+      "ForceEndRound": "bool",
+      "WaitTimeBeforeTwoValidations": "uint",
+      "InGetReplaysMode": "bool",
+      "IsInRefereeMode": "bool",
+      "ValidationMode": "UnnamedEnum"
+    },
+    "enums": {
+      "ValidationMode": ["_RefereeMode_Top3", "_RefereeMode_All"]
+    },
+    "links": {
+      "PlayerInfo": ["CTrackManiaPlayerInfo@", "CTrackManiaPlayerInfo"],
+      "PlaygroundClientScriptAPI": [
+        "CGamePlaygroundClientScriptAPI@",
+        "CGamePlaygroundClientScriptAPI"
+      ],
+      "ServerInfo": ["CGameNetServerInfo@", "CTrackManiaNetworkServerInfo"],
+      "TmRaceRules": ["CTrackManiaRaceRules@", "CTrackManiaRaceRules"],
+      "PlaygroundInterfaceScriptHandler": [
+        "CGameScriptHandlerPlaygroundInterface@",
+        "CGameScriptHandlerPlaygroundInterface"
+      ],
+      "ClientManiaAppPlayground": [
+        "CGameManiaAppPlayground@",
+        "CGameManiaAppPlayground"
+      ],
+      "UIConfigMgr": [
+        "CGamePlaygroundUIConfigMgr@",
+        "CGamePlaygroundUIConfigMgr"
+      ]
+    }
+  },
+  {
+    "id": 56,
+    "c": "CGamePlaygroundScript",
+    "area": "Sessions and rules",
+    "via": ["CTrackMania.PlaygroundScript"],
+    "read": "Frame",
+    "doc": "https://turbo.openplanet.dev/Game/CGamePlaygroundScript",
+    "fields": {
+      "Id": "MwId",
+      "IdName": "string",
+      "ModeStatusMessage": "wstring",
+      "ServerModeName": "wstring",
+      "MapName": "wstring",
+      "MapPlayerModelName": "wstring",
+      "Now": "uint",
+      "Period": "uint",
+      "MatchEndRequested": "bool",
+      "ServerShutdownRequested": "bool",
+      "MapLoaded": "bool",
+      "NextMapIndex": "uint",
+      "Solo_NewRecordSequenceInProgress": "bool",
+      "Users_EdNbFakeUsers": "uint",
+      "UseMinimap": "bool",
+      "Replay_AutoStart": "bool"
+    },
+    "links": {
+      "Users": ["MwFastBuffer<CGamePlayerInfo@>", "CGamePlayerInfo"],
+      "Teams": ["MwFastBuffer<CGameTeamProfile@>", "CGameTeamProfile"],
+      "Script": ["CPlugFileTextScript@", "CPlugFileTextScript"],
+      "UIManager": [
+        "CGamePlaygroundUIConfigMgr@",
+        "CGamePlaygroundUIConfigMgr"
+      ],
+      "Map": ["CGameCtnChallenge@", "CGameCtnChallenge"],
+      "MapList": [
+        "MwFastBuffer<CGameCtnChallengeInfo@>",
+        "CGameCtnChallengeInfo"
+      ]
+    }
+  },
+  {
+    "id": 58,
+    "c": "CPlugFileTextScript",
+    "area": "Sessions and rules",
+    "via": ["CGamePlaygroundScript.Script"],
+    "read": "Map",
+    "doc": "https://turbo.openplanet.dev/Plug/CPlugFileTextScript",
+    "fields": {
+      "Id": "MwId",
+      "IdName": "string"
+    },
+    "note": "Use the script identity only. Never read script source."
+  },
+  {
+    "id": 60,
+    "c": "CGamePlaygroundClientScriptAPI",
+    "area": "Sessions and rules",
+    "via": [
+      "CTrackManiaNetwork.PlaygroundClientScriptAPI",
+      "CGameManiaAppPlayground.Playground",
+      "CGameScriptHandlerPlaygroundInterface.Playground"
+    ],
+    "read": "Frame",
+    "doc": "https://turbo.openplanet.dev/Game/CGamePlaygroundClientScriptAPI",
+    "fields": {
+      "GameTime": "int",
+      "IsSpectator": "bool",
+      "IsSpectatorClient": "bool",
+      "UseClans": "bool",
+      "UseForcedClans": "bool",
+      "IsLoadingScreen": "bool",
+      "DisablePlayingStateTracking": "bool"
+    },
+    "links": {
+      "LocalUser": ["CGamePlayerInfo@", "CGamePlayerInfo"],
+      "Teams": ["MwFastBuffer<CGameTeamProfile@>", "CGameTeamProfile"],
+      "UI": ["CGamePlaygroundUIConfig@", "CGamePlaygroundUIConfig"],
+      "Map": ["CGameCtnChallenge@", "CGameCtnChallenge"]
+    }
+  },
+  {
+    "id": 62,
+    "c": "CTrackManiaMatchSettings",
+    "area": "Sessions and rules",
+    "via": ["CTrackMania.MatchSettings[]"],
+    "read": "Setup",
+    "doc": "https://turbo.openplanet.dev/TrackMania/CTrackManiaMatchSettings",
+    "fields": {
+      "IsSolo": "bool",
+      "IsHotSeat": "bool",
+      "IsLan": "bool",
+      "IsInternet": "bool",
+      "Selected": "bool",
+      "SortIndex": "uint",
+      "RandomMapOrder": "bool",
+      "NbChallenges": "uint",
+      "Network_GameMode": "UnnamedEnum",
+      "HotSeat_GameMode": "UnnamedEnum",
+      "HotSeat_TimeLimit": "uint",
+      "HotSeat_Rounds": "uint"
+    },
+    "note": "Only selected local settings. The list can contain inactive presets.",
+    "enums": {
+      "Network_GameMode": [
+        "_GameMode_Script",
+        "_GameMode_Rounds",
+        "_GameMode_Time_Attack",
+        "_GameMode_Team",
+        "_GameMode_Laps",
+        "_GameMode_Cup",
+        "_GameMode_Stunts"
+      ],
+      "HotSeat_GameMode": ["_HotSeat_Time", "_HotSeat_Attempts"]
+    }
+  },
+  {
+    "id": 64,
+    "c": "CTrackManiaNetworkServerInfo",
+    "area": "Sessions and rules",
+    "via": ["CTrackManiaNetwork.ServerInfo"],
+    "read": "Frame",
+    "doc": "https://turbo.openplanet.dev/TrackMania/CTrackManiaNetworkServerInfo",
+    "fields": {
+      "CurGameMode": "CTrackManiaNetworkServerInfo::EGameMode",
+      "CurGameMode_Script": "CTrackManiaNetworkServerInfo::EGameMode_Script",
+      "CurGameModeStr": "wstring",
+      "CurRoundPointsLimit": "uint",
+      "CurRoundForcedLaps": "uint",
+      "CurRoundUseNewRules": "bool",
+      "CurRoundPointsLimitNewRules": "uint",
+      "CurTeamPointsLimit": "uint",
+      "CurTeamMaxPoints": "uint",
+      "CurTeamUseNewRules": "bool",
+      "CurTeamPointsLimitNewRules": "uint",
+      "CurTimeAttackLimit": "uint",
+      "CurTimeAttackSynchStartPeriod": "uint",
+      "CurLapsNbLaps": "uint",
+      "CurLapsTimeLimit": "uint",
+      "CurEswcCupPointsLimit": "uint",
+      "CurEswcCupRoundsPerChallenge": "uint",
+      "CurEswcCupNbWinners": "uint",
+      "CurEswcCupWarmUpDuration": "uint",
+      "CurFinishTimeout": "uint",
+      "CurAllWarmUpDuration": "uint",
+      "CurDisableRespawn": "bool",
+      "CurForceMaxOpponents": "uint",
+      "CurScriptRelName": "wstring",
+      "NextGameMode": "CTrackManiaNetworkServerInfo::EGameMode",
+      "NextGameMode_Script": "CTrackManiaNetworkServerInfo::EGameMode_Script",
+      "NextRoundPointsLimit": "uint",
+      "NextRoundForcedLaps": "uint",
+      "NextRoundUseNewRules": "bool",
+      "NextRoundPointsLimitNewRules": "uint",
+      "NextTeamPointsLimit": "uint",
+      "NextTeamMaxPoints": "uint",
+      "NextTeamUseNewRules": "bool",
+      "NextTeamPointsLimitNewRules": "uint",
+      "NextTimeAttackLimit": "uint",
+      "NextTimeAttackSynchStartPeriod": "uint",
+      "NextLapsNbLaps": "uint",
+      "NextLapsTimeLimit": "uint",
+      "NextEswcCupPointsLimit": "uint",
+      "NextEswcCupRoundsPerChallenge": "uint",
+      "NextEswcCupNbWinners": "uint",
+      "NextEswcCupWarmUpDuration": "uint",
+      "NextFinishTimeout": "uint",
+      "NextAllWarmUpDuration": "uint",
+      "NextDisableRespawn": "bool",
+      "NextForceMaxOpponents": "bool",
+      "NextScriptRelName": "wstring",
+      "PlayerCount": "uint",
+      "MaxPlayerCount": "uint",
+      "SpectatorCount": "uint",
+      "MaxSpectatorCount": "uint",
+      "ModeName": "wstring",
+      "NbChallenges": "uint",
+      "IsWarmUp": "bool",
+      "PlaygroundRoundNum": "uint",
+      "PlaygroundRoundNumToPlay": "uint",
+      "GameStateName": "string",
+      "IsOnline": "bool",
+      "IsServer": "bool",
+      "State": "uint",
+      "ChallengeSequenceNumber": "uint",
+      "ValidationMode": "UnnamedEnum"
+    },
+    "note": "Read only during confirmed local play.",
+    "enums": {
+      "CurGameMode": [
+        "_GameMode_Script",
+        "_GameMode_Rounds",
+        "_GameMode_Time_Attack",
+        "_GameMode_Team",
+        "_GameMode_Laps",
+        "_GameMode_Cup",
+        "_GameMode_Stunts"
+      ],
+      "CurGameMode_Script": [
+        "Script",
+        "Rounds",
+        "TimeAttack",
+        "Team",
+        "Laps",
+        "Cup",
+        "Stunts"
+      ],
+      "NextGameMode": [
+        "_GameMode_Script",
+        "_GameMode_Rounds",
+        "_GameMode_Time_Attack",
+        "_GameMode_Team",
+        "_GameMode_Laps",
+        "_GameMode_Cup",
+        "_GameMode_Stunts"
+      ],
+      "NextGameMode_Script": [
+        "Script",
+        "Rounds",
+        "TimeAttack",
+        "Team",
+        "Laps",
+        "Cup",
+        "Stunts"
+      ],
+      "ValidationMode": ["_RefereeMode_Top3", "_RefereeMode_All"]
+    }
+  },
+  {
+    "id": 66,
+    "c": "CTrackManiaRaceRules",
+    "area": "Sessions and rules",
+    "via": ["CTrackManiaNetwork.TmRaceRules", "CTrackMania.PlaygroundScript"],
+    "read": "Frame",
+    "doc": "https://turbo.openplanet.dev/TrackMania/CTrackManiaRaceRules",
+    "fields": {
+      "Clan1Score": "uint",
+      "Clan2Score": "uint",
+      "ClanScores": "MwFastArray<int>",
+      "ClansNbTotal": "uint",
+      "ClansNbPlayers": "MwFastBuffer<uint>",
+      "CutOffTimeLimit": "int",
+      "NbLaps": "int",
+      "IndependantLaps": "bool",
+      "UseClans": "bool",
+      "UseForcedClans": "bool",
+      "RespawnBehaviour": "CTrackManiaRaceRules::ETMRespawnBehaviour",
+      "UiRounds": "bool",
+      "UiLaps": "bool",
+      "UiStuntsMode": "bool",
+      "UiDisplayStuntsNames": "bool",
+      "UiDisableHelpMessage": "bool",
+      "UiScoresPointsLimit": "int",
+      "UiRaceChrono": "CTrackManiaRaceRules::ETmRaceChronoBehaviour",
+      "EnableCollisions": "bool",
+      "EnableScaleCar": "bool",
+      "EnableCheckpointBonus": "bool",
+      "EnableUniqueCamera": "bool",
+      "EnableBonusEvents": "bool",
+      "HideOpponents": "bool",
+      "ForceMaxOpponents": "int",
+      "MedalGhost_ShowGold": "bool",
+      "MedalGhost_ShowSilver": "bool",
+      "MedalGhost_ShowBronze": "bool",
+      "PersonalGhost": "CTrackManiaRaceRules::EPersonalGhost",
+      "OnlineRecordEnabled": "bool",
+      "MapStartLinePos": "vec3",
+      "MapCheckpointPos": "MwFastBuffer<vec3>",
+      "MapFinishLinePos": "MwFastBuffer<vec3>",
+      "MapIsLapRace": "bool",
+      "MapNbLaps": "uint"
+    },
+    "enums": {
+      "RespawnBehaviour": [
+        "Normal",
+        "DoNothing",
+        "GiveUpBeforeFirstCheckPoint",
+        "AlwaysGiveUp"
+      ],
+      "UiRaceChrono": ["Auto", "Hidden", "CountDown", "Normal"],
+      "PersonalGhost": ["Disabled", "Latest", "FastestRace"]
+    },
+    "links": {
+      "AllPlayers": ["MwFastBuffer<CTmRaceRulesPlayer@>", "CTmRaceRulesPlayer"],
+      "Players": ["MwFastBuffer<CTmRaceRulesPlayer@>", "CTmRaceRulesPlayer"],
+      "PlayersRacing": [
+        "MwFastBuffer<CTmRaceRulesPlayer@>",
+        "CTmRaceRulesPlayer"
+      ],
+      "PlayersWaiting": [
+        "MwFastBuffer<CTmRaceRulesPlayer@>",
+        "CTmRaceRulesPlayer"
+      ],
+      "ConnectedPlayers": [
+        "MwFastBuffer<CTmRaceRulesPlayer@>",
+        "CTmRaceRulesPlayer"
+      ],
+      "PendingEvents": [
+        "MwFastBuffer<CTmRaceRulesEvent@>",
+        "CTmRaceRulesEvent"
+      ],
+      "Scores": ["MwFastBuffer<CTmRaceRulesScore@>", "CTmRaceRulesScore"]
+    }
+  },
+  {
+    "id": 67,
+    "c": "CTrackManiaRace",
+    "area": "Sessions and rules",
+    "via": ["CTrackMania.CurrentPlayground"],
+    "read": "Frame",
+    "doc": "https://turbo.openplanet.dev/TrackMania/CTrackManiaRace",
+    "fields": {
+      "LapCount": "uint",
+      "NbRespawns": "uint",
+      "Fps": "float",
+      "VehicleFadeDistMinBoxCoef": "float",
+      "VehicleFadeDistMaxBoxCoef": "float",
+      "IsBestRaceGhostVisible": "bool",
+      "ForceDisplayNames": "bool",
+      "ScaleCarValue": "float",
+      "CatchUpMin": "float",
+      "CatchUpMax": "float",
+      "MetersPrediction": "float",
+      "AspirationConeH": "float",
+      "AspirationConeV": "float",
+      "AspirationDistance": "float",
+      "AspirationAccelBonus": "float",
+      "ScaleSpeedSec": "float",
+      "ScaleDuration": "uint",
+      "BonusIsGoldChance": "uint",
+      "BonusTurboStock": "uint",
+      "BonusCarScale": "float",
+      "BonusCarScaleAccel": "float",
+      "BonusMiniCarDuration": "uint",
+      "BonusBigCarDuration": "uint",
+      "BonusEmptyCarsStock": "uint",
+      "EmptyCarInitVelCoef": "float",
+      "EmptyCarMassCoef": "float",
+      "EmptyCarMaxLimit": "uint",
+      "SpeedyCarInitVel": "uint",
+      "FireCarScaleCoef": "float",
+      "BonusEventTimeStartMin": "uint",
+      "BonusEventTimeStartMax": "uint",
+      "BonusEventTimeCooldownMin": "uint",
+      "BonusEventTimeCooldownMax": "uint",
+      "BonusEventTimeWarningDuration": "uint",
+      "BonusEventIsGoldChance": "uint",
+      "StuntModePointCoef": "float",
+      "StuntStickHelperTime": "uint",
+      "StuntJumpHelperTime": "uint",
+      "StuntContactHelperTime": "uint",
+      "StuntBodyOffsetMax": "float",
+      "StuntBodyOffsetPow": "float",
+      "CameraHeight": "float",
+      "CameraOffset": "float",
+      "FovY": "float",
+      "SpeedCoef": "float",
+      "AutoAdaptSpeedStrat": "uint",
+      "OutOfScreenTimeLimitSec": "float",
+      "DrawPath": "bool",
+      "SampleTimeStepMs": "uint",
+      "SampleCount": "uint",
+      "MinGhostSpeed": "float",
+      "MaxGhostSpeed": "float",
+      "ReswpawnSpeedBonusCoef": "float",
+      "ComeBackDistanceCoef": "float",
+      "MinRespawnSpeed": "float",
+      "AllowedRespawnCount": "int",
+      "AllowSelfRespawn": "bool",
+      "SpeedHistoryIntervalDurationMs": "uint",
+      "HelperPathTimeStep": "uint",
+      "LateRespawnTimeDurationMs": "uint",
+      "LateRespawnPenaltyCoef": "float",
+      "ClampRespawnSpeed": "bool"
+    },
+    "links": {
+      "LocalPlayerMobil": ["CGameMobil@", "CGameMobil"],
+      "RaceGhosts": ["MwFastBuffer<CGameCtnGhost@>", "CGameCtnGhost"]
+    }
+  },
+  {
+    "id": 72,
+    "c": "CGameAnalyzer",
+    "area": "Sessions and rules",
+    "via": ["CGamePlayground.Analyzer"],
+    "read": "Frame",
+    "doc": "https://turbo.openplanet.dev/Game/CGameAnalyzer",
+    "fields": {
+      "Mode": "int"
+    },
+    "links": {
+      "FrameRate": ["CMwStatsValue@", "CMwStatsValue"]
+    }
+  },
+  {
+    "id": 74,
+    "c": "CMwStatsValue",
+    "area": "Sessions and rules",
+    "via": ["CGameAnalyzer.FrameRate"],
+    "read": "Frame",
+    "doc": "https://turbo.openplanet.dev/MwFoundations/CMwStatsValue",
+    "fields": {
+      "NbSamples": "uint",
+      "Latest": "float",
+      "Mean": "float",
+      "MeanInv": "float",
+      "StdDev": "float",
+      "Min": "float",
+      "Max": "float",
+      "Median": "float",
+      "MedianStdDev": "float",
+      "DeviatedMean": "float"
+    },
+    "note": "These statistics come directly from the game."
+  },
+  {
+    "id": 77,
+    "c": "CGameHud3d",
+    "area": "Clocks, screens and cameras",
+    "via": ["CGamePlaygroundInterface.Hud3d"],
+    "read": "Frame",
+    "doc": "https://turbo.openplanet.dev/Game/CGameHud3d",
+    "fields": {
+      "Players": "bool",
+      "Markers": "bool",
+      "DisplayAvatar": "bool",
+      "DisplayName": "bool",
+      "DisplayBg": "bool",
+      "DisplayEchelon": "bool",
+      "DoDistanceFade": "bool",
+      "DisplaySize": "float",
+      "PlayerBaseTint": "vec3",
+      "PlayerBaseAlpha": "float",
+      "MarkerBaseTint": "vec3",
+      "MarkerBaseAlpha": "float",
+      "WorldCartoucheAltitude": "float",
+      "ScreenCartoucheAltitude": "float",
+      "ForceNameShadow": "bool",
+      "NameClipLengthSizeRatio": "float",
+      "NameRatioXY": "float",
+      "LineWidthRatio": "float",
+      "GaugeYPos": "float",
+      "GaugeHeight": "float",
+      "GaugeWidth": "float",
+      "VisibilityFadeDuration": "uint",
+      "VisibilityTestPeriod": "uint"
+    }
+  },
+  {
+    "id": 78,
+    "c": "CGameTerminal",
+    "area": "Clocks, screens and cameras",
+    "via": ["CGamePlayground.GameTerminals[]"],
+    "read": "Frame",
+    "doc": "https://turbo.openplanet.dev/Game/CGameTerminal",
+    "fields": {
+      "Id": "MwId",
+      "SpectatorCameraType": "CGameTerminal::ESpectatorCameraType",
+      "SpectatorCameraTarget": "CGameTerminal::ESpectatorCameraTarget"
+    },
+    "enums": {
+      "SpectatorCameraType": [
+        "_SpectatorCam_Replay",
+        "_SpectatorCam_Follow",
+        "_SpectatorCam_Free"
+      ],
+      "SpectatorCameraTarget": ["_SpectatorCam_Manual", "_SpectatorCam_Auto"]
+    },
+    "links": {
+      "ControlledPlayer": ["CGamePlayer@", "CTrackManiaPlayer", "CGamePlayer"],
+      "CameraSet": ["CGamePlayerCameraSet@", "CGamePlayerCameraSet"],
+      "MediaClipPlayer": [
+        "CGameCtnMediaClipPlayer@",
+        "CGameCtnMediaClipPlayer"
+      ],
+      "MediaAmbianceClipPlayer": [
+        "CGameCtnMediaClipPlayer@",
+        "CGameCtnMediaClipPlayer"
+      ]
+    }
+  },
+  {
+    "id": 80,
+    "c": "CTrackManiaRaceInterface",
+    "area": "Clocks, screens and cameras",
+    "via": ["CGamePlayground.Interface"],
+    "read": "Frame",
+    "doc": "https://turbo.openplanet.dev/TrackMania/CTrackManiaRaceInterface",
+    "fields": {
+      "WarmUpRoundCur": "uint",
+      "WarmUpRoundCount": "uint",
+      "TimeCountDown": "uint",
+      "PlayerGeneralPosition": "uint",
+      "NbPlayers": "uint",
+      "CurLapNum0": "uint",
+      "CurLapNum1": "uint",
+      "CurLapNum2": "uint",
+      "CurLapNum3": "uint",
+      "RaceChrono0": "uint",
+      "RaceChrono1": "uint",
+      "RaceChrono2": "uint",
+      "RaceChrono3": "uint",
+      "CarSpeedDisplay0": "uint",
+      "CarSpeedDisplay1": "uint",
+      "CarSpeedDisplay2": "uint",
+      "CarSpeedDisplay3": "uint",
+      "CarDistanceDisplay0": "uint",
+      "CarDistanceDisplay1": "uint",
+      "CarDistanceDisplay2": "uint",
+      "CarDistanceDisplay3": "uint",
+      "CheckPointInfo_TimeText0": "string",
+      "CheckPointInfo_OffsetTimeText0": "string",
+      "CheckPointInfo_CurrentRacePositionText0": "wstring",
+      "CheckPointInfo_TimeText1": "string",
+      "CheckPointInfo_OffsetTimeText1": "string",
+      "CheckPointInfo_CurrentRacePositionText1": "wstring",
+      "CheckPointInfo_TimeText2": "string",
+      "CheckPointInfo_OffsetTimeText2": "string",
+      "CheckPointInfo_CurrentRacePositionText2": "wstring",
+      "CheckPointInfo_TimeText3": "string",
+      "CheckPointInfo_OffsetTimeText3": "string",
+      "CheckPointInfo_CurrentRacePositionText3": "wstring"
+    },
+    "note": "Four independent screen slots. Preserve display strings exactly.",
+    "links": {
+      "UiPlayer0": ["CTrackManiaPlayer@", "CTrackManiaPlayer"],
+      "UiPlayer1": ["CTrackManiaPlayer@", "CTrackManiaPlayer"],
+      "UiPlayer2": ["CTrackManiaPlayer@", "CTrackManiaPlayer"],
+      "UiPlayer3": ["CTrackManiaPlayer@", "CTrackManiaPlayer"],
+      "UiPlayerInfo0": ["CTrackManiaPlayerInfo@", "CTrackManiaPlayerInfo"],
+      "UiPlayerInfo1": ["CTrackManiaPlayerInfo@", "CTrackManiaPlayerInfo"],
+      "UiPlayerInfo2": ["CTrackManiaPlayerInfo@", "CTrackManiaPlayerInfo"],
+      "UiPlayerInfo3": ["CTrackManiaPlayerInfo@", "CTrackManiaPlayerInfo"]
+    }
+  },
+  {
+    "id": 81,
+    "c": "CGameScriptHandlerPlaygroundInterface",
+    "area": "Clocks, screens and cameras",
+    "via": [
+      "CTrackManiaNetwork.PlaygroundInterfaceScriptHandler",
+      "CGamePlaygroundInterface.ManialinkScriptHandler"
+    ],
+    "read": "Frame",
+    "doc": "https://turbo.openplanet.dev/Game/CGameScriptHandlerPlaygroundInterface",
+    "fields": {
+      "GameTime": "int",
+      "IsSpectator": "bool",
+      "IsSpectatorClient": "bool",
+      "UseClans": "bool",
+      "UseForcedClans": "bool",
+      "IsInGameMenuDisplayed": "bool",
+      "CurrentServerModeName": "wstring",
+      "IsSpectatorMode": "bool",
+      "PageIsVisible": "bool",
+      "Now": "uint",
+      "Period": "uint",
+      "CurrentTime": "uint",
+      "IsTeamMode": "bool",
+      "IsForcedTeams": "bool"
+    },
+    "links": {
+      "PendingEvents": [
+        "MwFastBuffer<CGameManialinkScriptEvent@>",
+        "CGameManialinkScriptEvent"
+      ],
+      "LocalUser": ["CGamePlayerInfo@", "CGamePlayerInfo"],
+      "Page": ["CGameManialinkPage@", "CGameManialinkPage"],
+      "Playground": [
+        "CGamePlaygroundClientScriptAPI@",
+        "CGamePlaygroundClientScriptAPI"
+      ],
+      "UI": ["CGamePlaygroundUIConfig@", "CGamePlaygroundUIConfig"],
+      "ClientUI": ["CGamePlaygroundUIConfig@", "CGamePlaygroundUIConfig"],
+      "Map": ["CGameCtnChallenge@", "CGameCtnChallenge"]
+    }
+  },
+  {
+    "id": 83,
+    "c": "CGameManiaAppPlayground",
+    "area": "Clocks, screens and cameras",
+    "via": ["CTrackManiaNetwork.ClientManiaAppPlayground"],
+    "read": "Frame",
+    "doc": "https://turbo.openplanet.dev/Game/CGameManiaAppPlayground",
+    "fields": {
+      "Now": "int",
+      "IsVisible": "bool",
+      "EnableMenuNavigationInputs": "bool"
+    },
+    "links": {
+      "PendingEvents": [
+        "MwFastBuffer<CGameManiaAppPlaygroundScriptEvent@>",
+        "CGameManiaAppPlaygroundScriptEvent"
+      ],
+      "LocalUser": ["CGamePlayerInfo@", "CGamePlayerInfo"],
+      "UILayers": ["MwFastBuffer<CGameUILayer@>", "CGameUILayer"],
+      "Playground": [
+        "CGamePlaygroundClientScriptAPI@",
+        "CGamePlaygroundClientScriptAPI"
+      ],
+      "UI": ["CGamePlaygroundUIConfig@", "CGamePlaygroundUIConfig"],
+      "ClientUI": ["CGamePlaygroundUIConfig@", "CGamePlaygroundUIConfig"],
+      "Map": ["CGameCtnChallenge@", "CGameCtnChallenge"]
+    }
+  },
+  {
+    "id": 85,
+    "c": "CGamePlaygroundUIConfigMgr",
+    "area": "Clocks, screens and cameras",
+    "via": [
+      "CGamePlaygroundScript.UIManager",
+      "CTrackManiaNetwork.UIConfigMgr"
+    ],
+    "read": "Frame",
+    "doc": "https://turbo.openplanet.dev/Game/CGamePlaygroundUIConfigMgr",
+    "fields": {
+      "UISequenceMaxDuration": "uint",
+      "HoldLoadingScreen": "bool"
+    },
+    "links": {
+      "UIAll": ["CGamePlaygroundUIConfig@", "CGamePlaygroundUIConfig"],
+      "UI": [
+        "MwFastBuffer<CGamePlaygroundUIConfig@>",
+        "CGamePlaygroundUIConfig"
+      ],
+      "LocalPlayerConfig": [
+        "CGamePlaygroundUIConfig@",
+        "CGamePlaygroundUIConfig"
+      ],
+      "LocalPlayerConfig1": [
+        "CGamePlaygroundUIConfig@",
+        "CGamePlaygroundUIConfig"
+      ],
+      "LocalPlayerConfig2": [
+        "CGamePlaygroundUIConfig@",
+        "CGamePlaygroundUIConfig"
+      ],
+      "LocalPlayerConfig3": [
+        "CGamePlaygroundUIConfig@",
+        "CGamePlaygroundUIConfig"
+      ],
+      "UILayers": ["MwFastBuffer<CGameUILayer@>", "CGameUILayer"],
+      "UIReplayLayers": ["MwFastBuffer<CGameUILayer@>", "CGameUILayer"]
+    }
+  },
+  {
+    "id": 87,
+    "c": "CGamePlaygroundUIConfig",
+    "area": "Clocks, screens and cameras",
+    "via": [
+      "CGamePlayground.UIConfigs[]",
+      "CGamePlaygroundClientScriptAPI.UI",
+      "CGameManiaAppPlayground.UI",
+      "CGameManiaAppPlayground.ClientUI",
+      "CGameScriptHandlerPlaygroundInterface.UI",
+      "CGameScriptHandlerPlaygroundInterface.ClientUI",
+      "CGamePlaygroundUIConfigMgr.UIAll",
+      "CGamePlaygroundUIConfigMgr.UI[]",
+      "CGamePlaygroundUIConfigMgr.LocalPlayerConfig",
+      "CGamePlaygroundUIConfigMgr.LocalPlayerConfig1",
+      "CGamePlaygroundUIConfigMgr.LocalPlayerConfig2",
+      "CGamePlaygroundUIConfigMgr.LocalPlayerConfig3"
+    ],
+    "read": "Frame",
+    "doc": "https://turbo.openplanet.dev/Game/CGamePlaygroundUIConfig",
+    "fields": {
+      "UISequence": "CGamePlaygroundUIConfig::EUISequence",
+      "UISequenceIsCompleted": "bool",
+      "UISequence_CustomMTRefTime": "uint",
+      "UISequence_CanSkipIntroMT": "bool",
+      "CountdownEndTime": "int",
+      "CountdownCoord": "vec2",
+      "UIStatus": "CGamePlaygroundUIConfig::EUIStatus",
+      "BigMessageSound": "CGamePlaygroundUIConfig::EUISound",
+      "BigMessageSoundVariant": "uint",
+      "GaugeRatio": "float",
+      "GaugeClan": "uint",
+      "OverlayHideAll": "bool",
+      "OverlayHideNotices": "bool",
+      "OverlayHideMapInfo": "bool",
+      "OverlayHideOpponentsInfo": "bool",
+      "OverlayHideCheckPointList": "bool",
+      "OverlayHideRoundScores": "bool",
+      "OverlayHideCountdown": "bool",
+      "OverlayHideGauges": "bool",
+      "OverlayHide321Go": "bool",
+      "OverlayHideBackground": "bool",
+      "OverlayHideChrono": "bool",
+      "OverlayHideSpeedAndDist": "bool",
+      "OverlayHidePersonnalBestAndRank": "bool",
+      "OverlayHidePosition": "bool",
+      "OverlayHideCheckPointTime": "bool",
+      "OverlayHideEndMapLadderRecap": "bool",
+      "OverlayHideMultilapInfos": "bool",
+      "OverlayHideSpectatorControllers": "bool",
+      "OverlayHideSpectatorInfos": "bool",
+      "ScoreTableVisibility": "CGamePlaygroundUIConfig::EVisibility",
+      "SmallScoreTableVisibility": "CGamePlaygroundUIConfig::EVisibility",
+      "ScoreTableOnlyManialink": "bool",
+      "AltMenuNoDefaultScores": "bool",
+      "AltMenuNoCustomScores": "bool",
+      "OverlayScoreSummary": "bool",
+      "ScoreSummary_Player1": "MwId",
+      "ScoreSummary_Points1": "int",
+      "ScoreSummary_RoundPoints1": "int",
+      "ScoreSummary_MatchPoints1": "int",
+      "ScoreSummary_Gauge1": "float",
+      "ScoreSummary_Player2": "MwId",
+      "ScoreSummary_Points2": "int",
+      "ScoreSummary_RoundPoints2": "int",
+      "ScoreSummary_MatchPoints2": "int",
+      "ScoreSummary_Gauge2": "float",
+      "ScreenIn3dHideScoreSummary": "bool",
+      "ScreenIn3dHideVersus": "bool",
+      "ForceSpectator": "bool",
+      "SpectatorForceCameraType": "uint",
+      "SpectatorAutoTarget": "MwId",
+      "SpectatorForcedTarget": "MwId",
+      "SpectatorForcedClan": "int",
+      "SpectatorCamAutoLatitude": "float",
+      "SpectatorCamAutoLongitude": "float",
+      "SpectatorCamAutoRadius": "float",
+      "SpectatorObserverMode": "CGamePlaygroundUIConfig::EObserverMode"
+    },
+    "enums": {
+      "UISequence": [
+        "None",
+        "Playing",
+        "Intro",
+        "Outro",
+        "Podium",
+        "CustomMTClip",
+        "EndRound",
+        "PlayersPresentation",
+        "UIInteraction",
+        "RollingBackgroundIntro",
+        "CustomMTClip_WithUIInteraction"
+      ],
+      "BigMessageSound": [
+        "Default",
+        "Silence",
+        "StartMatch",
+        "EndMatch",
+        "StartRound",
+        "EndRound",
+        "PhaseChange",
+        "TieBreakPoint",
+        "TiePoint",
+        "VictoryPoint",
+        "Capture",
+        "TimeOut",
+        "Notice",
+        "Warning",
+        "PlayerEliminated",
+        "PlayerHit",
+        "Checkpoint",
+        "Finish",
+        "Record",
+        "ScoreProgress",
+        "RankChange",
+        "Bonus",
+        "FirstHit",
+        "Combo",
+        "PlayersRemaining",
+        "Custom1",
+        "Custom2",
+        "Custom3",
+        "Custom4"
+      ],
+      "ScoreTableVisibility": [
+        "None",
+        "Normal",
+        "Manual",
+        "ForcedHidden",
+        "ForcedVisible"
+      ],
+      "SmallScoreTableVisibility": [
+        "None",
+        "Normal",
+        "Manual",
+        "ForcedHidden",
+        "ForcedVisible"
+      ],
+      "UIStatus": ["None", "Normal", "Warning", "Error", "Official"],
+      "SpectatorObserverMode": ["Default", "Forced", "Forbidden", "Manual"]
+    },
+    "links": {
+      "UILayers": ["MwFastBuffer<CGameUILayer@>", "CGameUILayer"]
+    }
+  },
+  {
+    "id": 89,
+    "c": "CGamePlayerCameraSet",
+    "area": "Clocks, screens and cameras",
+    "via": ["CGameTerminal.CameraSet"],
+    "read": "Frame",
+    "doc": "https://turbo.openplanet.dev/Game/CGamePlayerCameraSet",
+    "fields": {
+      "SwitchDuration": "uint",
+      "DefaultCam": "CGamePlayerCameraSet::EGameCam"
+    },
+    "enums": {
+      "DefaultCam": [
+        "None",
+        "Default",
+        "Free",
+        "Spectator",
+        "Behind",
+        "Close",
+        "Internal",
+        "Helico",
+        "FirstPerson",
+        "ThirdPerson",
+        "ThirdPersonTop",
+        "Iso",
+        "IsoFocus",
+        "Dia3",
+        "Board",
+        "MonoScreen",
+        "Rear",
+        "HmdExt"
+      ]
+    },
+    "links": {
+      "CamsMaster": ["CGameControlCameraMaster@", "CGameControlCameraMaster"]
+    }
+  },
+  {
+    "id": 90,
+    "c": "CGameControlCameraMaster",
+    "area": "Clocks, screens and cameras",
+    "via": ["CGamePlayerCameraSet.CamsMaster"],
+    "read": "Frame",
+    "doc": "https://turbo.openplanet.dev/Game/CGameControlCameraMaster",
+    "fields": {
+      "CurrentCam": "uint",
+      "IsSwitching": "bool"
+    },
+    "links": {
+      "ManagedCams": ["MwFastBuffer<CGameControlCamera@>", "CGameControlCamera"]
+    }
+  },
+  {
+    "id": 91,
+    "c": "CGameControlCamera",
+    "area": "Clocks, screens and cameras",
+    "via": ["CGameControlCameraMaster.ManagedCams[]"],
+    "read": "Frame",
+    "doc": "https://turbo.openplanet.dev/Game/CGameControlCamera",
+    "fields": {
+      "IsActive": "bool",
+      "IsFirstPerson": "bool",
+      "FollowedGameMobilId": "uint",
+      "Fov": "float",
+      "NearZ": "float",
+      "FarZ": "float"
+    }
+  },
+  {
+    "id": 92,
+    "c": "CGameCamera",
+    "area": "Clocks, screens and cameras",
+    "via": ["CTrackMania.GameCamera"],
+    "read": "Frame",
+    "doc": "https://turbo.openplanet.dev/Game/CGameCamera",
+    "fields": {
+      "GroupIndex": "uint"
+    },
+    "links": {
+      "SceneCamera": ["CSceneCamera@", "CSceneCamera"]
+    }
+  },
+  {
+    "id": 93,
+    "c": "CSceneCamera",
+    "area": "Clocks, screens and cameras",
+    "via": ["CGameCamera.SceneCamera", "CGamePodium.PodiumCamera"],
+    "read": "Frame",
+    "doc": "https://turbo.openplanet.dev/Scene/CSceneCamera",
+    "fields": {
+      "IsActive": "bool"
+    }
+  },
+  {
+    "id": 95,
+    "c": "CGameCtnMediaClipPlayer",
+    "area": "Clocks, screens and cameras",
+    "via": [
+      "CGameTerminal.MediaClipPlayer",
+      "CGameTerminal.MediaAmbianceClipPlayer"
+    ],
+    "read": "Frame",
+    "doc": "https://turbo.openplanet.dev/Game/CGameCtnMediaClipPlayer",
+    "fields": {
+      "LocalPlayerGameMobilId": "uint"
+    },
+    "links": {
+      "Clip": ["CGameCtnMediaClip@", "CGameCtnMediaClip"]
+    }
+  },
+  {
+    "id": 97,
+    "c": "CGameCtnMediaClip",
+    "area": "Clocks, screens and cameras",
+    "via": [
+      "CGameCtnMediaClipPlayer.Clip",
+      "CGameCtnChallenge.ClipIntro",
+      "CGameCtnChallenge.ClipAmbiance",
+      "CGameCtnReplayRecord.Clip",
+      "CGameCtnMediaClipGroup.Clips[]"
+    ],
+    "read": "Frame",
+    "doc": "https://turbo.openplanet.dev/Game/CGameCtnMediaClip",
+    "fields": {
+      "Name": "wstring",
+      "StopOnRespawn": "bool",
+      "LocalPlayerGhostId": "uint"
+    },
+    "links": {
+      "Tracks": ["MwFastBuffer<CGameCtnMediaTrack@>", "CGameCtnMediaTrack"]
+    }
+  },
+  {
+    "id": 99,
+    "c": "CGameOfficialRecord",
+    "area": "Results and ghosts",
+    "via": ["CTrackMania.CurrentOfficialRecord"],
+    "read": "Results",
+    "doc": "https://turbo.openplanet.dev/Game/CGameOfficialRecord",
+    "fields": {
+      "State": "UnnamedEnum",
+      "IsAllowed": "bool",
+      "IsRunning": "bool",
+      "IsBroken": "bool",
+      "IsCustom": "bool",
+      "RecordTime": "uint",
+      "Record": "uint",
+      "OldRecord": "uint",
+      "MustUploadReplay": "bool"
+    },
+    "note": "Read only when a local record object exists.",
+    "enums": {
+      "State": [
+        "None",
+        "Starting",
+        "Started",
+        "Finishing",
+        "Finished",
+        "Cancelling",
+        "Cancelled",
+        "Uploading",
+        "Completed"
+      ]
+    },
+    "links": {
+      "ChallengeInfo": ["CGameCtnChallengeInfo@", "CGameCtnChallengeInfo"]
+    }
+  },
+  {
+    "id": 100,
+    "c": "CTrackManiaScore",
+    "area": "Results and ghosts",
+    "via": ["CTrackManiaPlayer.Score"],
+    "read": "Frame",
+    "doc": "https://turbo.openplanet.dev/TrackMania/CTrackManiaScore",
+    "fields": {
+      "Score": "uint",
+      "LastRaceDeltaPoints": "int",
+      "LastRaceTime": "uint",
+      "BestTime": "uint",
+      "BestStuntsScore": "uint",
+      "LapsNbCheckpoint": "uint",
+      "RaceInputsDuration": "uint",
+      "RaceSimDataSimulationSeed": "uint",
+      "BestRaceInputsTimeStartInReplay": "uint",
+      "StrRaceBestTime": "string",
+      "StrPrevRaceTime": "string",
+      "StrPrevRaceDeltaPoints": "string",
+      "StrBestStuntsScore": "string",
+      "TeamNum": "uint",
+      "Points": "int",
+      "PrevRaceDeltaPoints": "int"
+    },
+    "links": {
+      "BestRace": ["CTmRaceResultNod@", "CTmRaceResultNod"],
+      "BestLap": ["CTmRaceResultNod@", "CTmRaceResultNod"],
+      "PrevRace": ["CTmRaceResultNod@", "CTmRaceResultNod"],
+      "TempResult": ["CTmRaceResultNod@", "CTmRaceResultNod"]
+    }
+  },
+  {
+    "id": 101,
+    "c": "CTmRaceRulesScore",
+    "area": "Results and ghosts",
+    "via": ["CTmRaceRulesPlayer.Score", "CTrackManiaRaceRules.Scores[]"],
+    "read": "Frame",
+    "doc": "https://turbo.openplanet.dev/TrackMania/CTmRaceRulesScore",
+    "fields": {
+      "TeamNum": "uint",
+      "Points": "int",
+      "PrevRaceDeltaPoints": "int"
+    },
+    "links": {
+      "BestRace": ["CTmRaceResultNod@", "CTmRaceResultNod"],
+      "BestLap": ["CTmRaceResultNod@", "CTmRaceResultNod"],
+      "PrevRace": ["CTmRaceResultNod@", "CTmRaceResultNod"],
+      "TempResult": ["CTmRaceResultNod@", "CTmRaceResultNod"]
+    }
+  },
+  {
+    "id": 103,
+    "c": "CTmRaceResultNod",
+    "area": "Results and ghosts",
+    "via": [
+      "CTrackManiaPlayer.CurRace",
+      "CTrackManiaPlayer.CurLap",
+      "CTmRaceRulesPlayer.CurRace",
+      "CTmRaceRulesPlayer.CurLap",
+      "CTrackManiaScore.BestRace",
+      "CTrackManiaScore.BestLap",
+      "CTrackManiaScore.PrevRace",
+      "CTrackManiaScore.TempResult",
+      "CTmRaceRulesScore.BestRace",
+      "CTmRaceRulesScore.BestLap",
+      "CTmRaceRulesScore.PrevRace",
+      "CTmRaceRulesScore.TempResult"
+    ],
+    "read": "Frame",
+    "doc": "https://turbo.openplanet.dev/Game/CTmRaceResultNod",
+    "fields": {
+      "Time": "int",
+      "StuntsScore": "int",
+      "NbRespawns": "int",
+      "Checkpoints": "MwFastBuffer<int>"
+    }
+  },
+  {
+    "id": 105,
+    "c": "CGamePlaygroundControlScores",
+    "area": "Results and ghosts",
+    "via": ["CControlContainer.Childs[]"],
+    "read": "Results",
+    "doc": "https://turbo.openplanet.dev/Game/CGamePlaygroundControlScores",
+    "fields": {
+      "Rank": "bool",
+      "IsLocalPlayer": "bool",
+      "IsSpectator": "bool",
+      "Score": "bool",
+      "ScoreInc": "bool",
+      "LapScore": "bool",
+      "CupModeResult": "bool",
+      "NotPlaying": "bool",
+      "Page": "uint",
+      "PageCount": "uint",
+      "ListLineCount": "uint",
+      "ListColumnCount": "uint"
+    },
+    "note": "Only an active local scoreboard under the playground interface."
+  },
+  {
+    "id": 107,
+    "c": "CTrackManiaControlPlayerInfoCard",
+    "area": "Results and ghosts",
+    "via": ["CControlContainer.Childs[]"],
+    "read": "Results",
+    "doc": "https://turbo.openplanet.dev/TrackMania/CTrackManiaControlPlayerInfoCard",
+    "fields": {
+      "ReadyToGoNext": "bool",
+      "StrPlayerName": "wstring",
+      "StrCurrentRaceRank": "string",
+      "SpectatorMode": "uint",
+      "StrTotalRoundScore": "string",
+      "StrLastRaceRoundScore": "string",
+      "StrBestTimeOrScore": "string",
+      "StrPlayerRaceBestTimeOrScoreDelay": "string",
+      "StrPlayerBestRaceTime": "string",
+      "StrPlayerBestRaceScore": "string",
+      "StrRaceBestTime": "string",
+      "StrPrevRaceTimeOrScore": "string",
+      "StrOffsetFromBestAtCurrentCP_MmSsCc": "string",
+      "StrRaceBestScore": "string",
+      "StrScoreOffsetFromBestAtCurrentCP": "string",
+      "IsStuntsMode": "bool",
+      "IsRoundsMode": "bool"
+    },
+    "note": "Visible local race cards only."
+  },
+  {
+    "id": 108,
+    "c": "CTrackManiaControlRaceScoreCard",
+    "area": "Results and ghosts",
+    "via": ["CControlContainer.Childs[]"],
+    "read": "Results",
+    "doc": "https://turbo.openplanet.dev/TrackMania/CTrackManiaControlRaceScoreCard",
+    "fields": {
+      "StrName": "wstring",
+      "StrRank": "string",
+      "StrScore": "string",
+      "StrCheckpoint": "string",
+      "StrLastRaceTime": "string",
+      "StrBestTime": "string",
+      "StrPrevRaceDeltaPoints": "string",
+      "StrBestStuntsScore": "string"
+    },
+    "note": "Visible local race cards only."
+  },
+  {
+    "id": 110,
+    "c": "CGameCtnGhost",
+    "area": "Results and ghosts",
+    "via": [
+      "CGameCtnPlayground.PlayerRecordedGhost",
+      "CGameCtnPlayground.PlayerBestGhost",
+      "CGameCtnReplayRecord.Ghosts[]",
+      "CGameCtnChallengeParameters.RaceValidateGhost",
+      "CTrackManiaRace.RaceGhosts[]",
+      "CGameCtnMediaBlockGhost.GhostModel",
+      "CTrackManiaRace1PGhosts.MedalGhosts[]"
+    ],
+    "read": "Results",
+    "doc": "https://turbo.openplanet.dev/Game/CGameCtnGhost",
+    "fields": {
+      "Duration": "uint",
+      "Size": "uint",
+      "ModelIdentName": "MwId",
+      "ModelIdentCollection": "UnnamedEnum",
+      "RecordingContext": "string",
+      "LightTrailColor": "vec3",
+      "RaceTime": "uint",
+      "NbRespawns": "uint",
+      "StuntsScore": "uint",
+      "EventsDuration": "uint",
+      "GhostNickname": "wstring",
+      "Id": "MwId"
+    },
+    "note": "Keep nickname, time and recording context on the original ghost path. Player, validation, medal and replay ghosts have different sources."
+  },
+  {
+    "id": 112,
+    "c": "CGameCtnReplayRecord",
+    "area": "Results and ghosts",
+    "via": ["CGamePlayground.ReplayRecord", "CGamePlayground.PrevReplayRecord"],
+    "read": "Results",
+    "doc": "https://turbo.openplanet.dev/Game/CGameCtnReplayRecord",
+    "fields": {
+      "Duration": "uint"
+    },
+    "links": {
+      "Clip": ["CGameCtnMediaClip@", "CGameCtnMediaClip"],
+      "Ghosts": ["MwFastBuffer<CGameCtnGhost@>", "CGameCtnGhost"],
+      "Challenge": ["CGameCtnChallenge@", "CGameCtnChallenge"]
+    }
+  },
+  {
+    "id": 114,
+    "c": "CGameHighScore",
+    "area": "Results and ghosts",
+    "via": ["CGameCtnChallengeInfo.SoloScores[]"],
+    "read": "Results",
+    "doc": "https://turbo.openplanet.dev/Game/CGameHighScore",
+    "fields": {
+      "Time": "uint",
+      "Score": "wstring",
+      "Rank": "uint",
+      "Count": "uint",
+      "Medal": "CGameHighScore::EMedal",
+      "Name": "wstring",
+      "GhostName": "string"
+    },
+    "enums": {
+      "Medal": ["None", "Finished", "Bronze", "Silver", "Gold", "Author"]
+    },
+    "when": {
+      "Name": "Local solo result only."
+    }
+  },
+  {
+    "id": 115,
+    "c": "CGameCtnChallenge",
+    "area": "Map and campaign",
+    "via": [
+      "CGamePlaygroundScript.Map",
+      "CGamePlaygroundClientScriptAPI.Map",
+      "CGamePlaygroundInterface.Challenge",
+      "CGameManiaAppPlayground.Map",
+      "CGameScriptHandlerPlaygroundInterface.Map",
+      "CGameCtnMenusManiaPlanet.CurGameChallenge",
+      "CGameCtnReplayRecord.Challenge",
+      "CTrackMania.Challenge"
+    ],
+    "read": "Map",
+    "doc": "https://turbo.openplanet.dev/Game/CGameCtnChallenge",
+    "fields": {
+      "Id": "MwId",
+      "IdName": "string",
+      "EdChallengeId": "string",
+      "MapName": "wstring",
+      "CollectionName": "string",
+      "DecorationName": "string",
+      "MapType": "wstring",
+      "MapStyle": "wstring",
+      "TitleId": "MwId",
+      "TMObjective_AuthorTime": "uint",
+      "TMObjective_GoldTime": "uint",
+      "TMObjective_SilverTime": "uint",
+      "TMObjective_BronzeTime": "uint",
+      "TMObjective_NbLaps": "uint",
+      "TMObjective_IsLapRace": "bool",
+      "ObjectiveTextAuthor": "wstring",
+      "ObjectiveTextGold": "wstring",
+      "ObjectiveTextSilver": "wstring",
+      "ObjectiveTextBronze": "wstring",
+      "CopperPrice": "uint",
+      "Size": "int3",
+      "MapTypeOrLegacyMode": "wstring",
+      "VehicleName": "MwId",
+      "VehicleCollection": "UnnamedEnum",
+      "NeedUnlock": "bool",
+      "Kind": "UnnamedEnum",
+      "Difficulty": "UnnamedEnum",
+      "MapCoordTarget": "vec2",
+      "MapCoordOrigin": "vec2",
+      "VertexCount": "uint",
+      "DecoBaseHeightOffset": "uint",
+      "TargetTime": "uint"
+    },
+    "enums": {
+      "Kind": [
+        "EndMarker",
+        "Campaign",
+        "Puzzle",
+        "Retro",
+        "TimeAttack",
+        "Rounds",
+        "InProgress",
+        "Custom",
+        "Solo",
+        "Site",
+        "SoloNadeo",
+        "MultiNadeo"
+      ],
+      "Difficulty": ["White", "Green", "Blue", "Red", "Black", "Custom"]
+    },
+    "links": {
+      "ClipIntro": ["CGameCtnMediaClip@", "CGameCtnMediaClip"],
+      "ClipAmbiance": ["CGameCtnMediaClip@", "CGameCtnMediaClip"],
+      "MapInfo": ["CGameCtnChallengeInfo@", "CGameCtnChallengeInfo"],
+      "ChallengeParameters": [
+        "CGameCtnChallengeParameters@",
+        "CGameCtnChallengeParameters"
+      ],
+      "Collection": ["CGameCtnCollection@", "CGameCtnCollection"],
+      "Decoration": ["CGameCtnDecoration@", "CGameCtnDecoration"],
+      "Blocks": ["MwFastBuffer<CGameCtnBlock@>", "CGameCtnBlock"],
+      "BakedBlocks": ["MwFastBuffer<CGameCtnBlock@>", "CGameCtnBlock"],
+      "AnchoredObjects": [
+        "MwFastBuffer<CGameCtnAnchoredObject@>",
+        "CGameCtnAnchoredObject"
+      ],
+      "TrafficElemDescs": [
+        "MwFastBuffer<CGameCtnChallengeTrafficElemDesc@>",
+        "CGameCtnChallengeTrafficElemDesc"
+      ],
+      "CarMarksBuffer": [
+        "MwFastBuffer<CSceneVehicleCarMarksSamples@>",
+        "CSceneVehicleCarMarksSamples"
+      ],
+      "ClipGroupInGame": ["CGameCtnMediaClipGroup@", "CGameCtnMediaClipGroup"],
+      "ClipGroupEndRace": ["CGameCtnMediaClipGroup@", "CGameCtnMediaClipGroup"]
+    }
+  },
+  {
+    "id": 117,
+    "c": "CGameCtnChallengeInfo",
+    "area": "Map and campaign",
+    "via": [
+      "CGameCtnChallenge.MapInfo",
+      "CGameCtnMenusManiaPlanet.SelectedChallengeInfo",
+      "CGamePlaygroundScript.MapList[]",
+      "CGameOfficialRecord.ChallengeInfo"
+    ],
+    "read": "Map",
+    "doc": "https://turbo.openplanet.dev/Game/CGameCtnChallengeInfo",
+    "fields": {
+      "MapUid": "string",
+      "Name": "wstring",
+      "NameForUi": "wstring",
+      "CopperPrice": "uint",
+      "CollectionName": "string",
+      "MapType": "wstring",
+      "MapStyle": "wstring",
+      "IsPlayable": "bool",
+      "TMObjective_AuthorTime": "uint",
+      "TMObjective_GoldTime": "uint",
+      "TMObjective_SilverTime": "uint",
+      "TMObjective_BronzeTime": "uint",
+      "TMObjective_IsLapRace": "bool",
+      "MapCoordOrigin": "vec2",
+      "MapCoordTarget": "vec2",
+      "Kind": "UnnamedEnum",
+      "LapRace": "bool",
+      "Selected": "bool",
+      "Unlocked": "bool",
+      "CreatedWithEditorSimple": "bool",
+      "Medal": "CGameCtnChallengeInfo::EMedal",
+      "OfficialMedal": "CGameCtnChallengeInfo::EMedal",
+      "BestTime": "uint",
+      "OfficialBestRecord": "uint",
+      "GoldTime": "uint",
+      "OfficialSkillMedal": "uint"
+    },
+    "note": "Current map and indexed map-list entries from local sessions, including available solo scores.",
+    "enums": {
+      "Kind": [
+        "EndMarker",
+        "Campaign",
+        "Puzzle",
+        "Retro",
+        "TimeAttack",
+        "Rounds",
+        "InProgress",
+        "Multi",
+        "Solo",
+        "Site",
+        "SoloNadeo",
+        "MultiNadeo"
+      ],
+      "Medal": ["None", "Finished", "Bronze", "Silver", "Gold", "Author"],
+      "OfficialMedal": [
+        "None",
+        "Finished",
+        "Bronze",
+        "Silver",
+        "Gold",
+        "Author"
+      ]
+    },
+    "links": {
+      "SoloScores": ["MwFastBuffer<CGameHighScore@>", "CGameHighScore"]
+    }
+  },
+  {
+    "id": 119,
+    "c": "CGameCtnChallengeParameters",
+    "area": "Map and campaign",
+    "via": ["CGameCtnChallenge.ChallengeParameters"],
+    "read": "Map",
+    "doc": "https://turbo.openplanet.dev/Game/CGameCtnChallengeParameters",
+    "fields": {
+      "AuthorScore": "uint",
+      "AuthorTime": "uint",
+      "GoldTime": "uint",
+      "SilverTime": "uint",
+      "BronzeTime": "uint",
+      "MapType": "wstring",
+      "MapStyle": "wstring",
+      "Type": "wstring",
+      "Style": "wstring",
+      "IsValidatedForScriptModes": "bool"
+    },
+    "links": {
+      "RaceValidateGhost": ["CGameCtnGhost@", "CGameCtnGhost"]
+    },
+    "note": "Recheck the active map and RaceValidateGhost every local frame, including after loading. Other map aliases are sampled on map load."
+  },
+  {
+    "id": 121,
+    "c": "CGameCtnCampaign",
+    "area": "Map and campaign",
+    "via": ["CTrackMania.CurrentCampaign"],
+    "read": "Map",
+    "doc": "https://turbo.openplanet.dev/Game/CGameCtnCampaign",
+    "fields": {
+      "CollectionId": "MwId",
+      "IconId": "MwId",
+      "Name": "wstring",
+      "Type": "CGameCtnCampaign::EType",
+      "Index": "uint",
+      "UnlockType": "CGameCtnCampaign::EUnlockType",
+      "RequiredPlayersCount": "CGameCtnCampaign::ERequiredPlayersCount",
+      "IsInternal": "bool",
+      "UnlockedByCampaign": "wstring",
+      "NbMedals": "uint",
+      "NbBronzeMedals": "uint",
+      "NbSilverMedals": "uint",
+      "NbGoldMedals": "uint",
+      "NbAuthorMedals": "uint",
+      "Medal": "UnnamedEnum",
+      "ModeScriptName": "wstring"
+    },
+    "enums": {
+      "Type": [
+        "None",
+        "Race",
+        "Puzzle",
+        "Survival",
+        "Platform",
+        "Stunts",
+        "Training"
+      ],
+      "UnlockType": ["By_Row", "By_Column", "Custom"],
+      "RequiredPlayersCount": [
+        "Solo_Only",
+        "Multi_Only",
+        "Duo_Only",
+        "Trio_Only",
+        "Quatuor_Only",
+        "All"
+      ],
+      "Medal": ["None", "Finished", "Bronze", "Silver", "Gold", "Author"]
+    },
+    "links": {
+      "ChallengeGroups": [
+        "MwFastBuffer<CGameCtnChallengeGroup@>",
+        "CGameCtnChallengeGroup"
+      ]
+    }
+  },
+  {
+    "id": 123,
+    "c": "CGameCtnChallengeGroup",
+    "area": "Map and campaign",
+    "via": ["CGameCtnCampaign.ChallengeGroups[]"],
+    "read": "Map",
+    "doc": "https://turbo.openplanet.dev/Game/CGameCtnChallengeGroup",
+    "fields": {
+      "Name": "wstring",
+      "Medal": "UnnamedEnum",
+      "Unlocked": "bool"
+    },
+    "enums": {
+      "Medal": ["None", "Finished", "Bronze", "Silver", "Gold", "Author"]
+    }
+  },
+  {
+    "id": 125,
+    "c": "CGameCtnCollection",
+    "area": "Map and campaign",
+    "via": ["CGameCtnChallenge.Collection"],
+    "read": "Map",
+    "doc": "https://turbo.openplanet.dev/Game/CGameCtnCollection",
+    "fields": {
+      "CollectionId": "UnnamedEnum",
+      "DisplayName": "wstring",
+      "SquareSize": "float",
+      "SquareHeight": "float",
+      "BoardSquareHeight": "float",
+      "BoardSquareBorder": "float",
+      "TerrainHeightOffset": "float",
+      "IsWaterMultiHeight": "bool",
+      "CameraMinHeight": "float",
+      "VehicleName": "MwId",
+      "VehicleCollection": "UnnamedEnum",
+      "Water0_Id": "MwId",
+      "Water0_OffsetTop": "float",
+      "Water0_OffsetBottom": "float",
+      "Water1_Id": "MwId",
+      "Water1_OffsetTop": "float",
+      "Water1_OffsetBottom": "float",
+      "WaterTop": "float",
+      "MapRectMin": "vec2",
+      "MapRectMax": "vec2"
+    }
+  },
+  {
+    "id": 127,
+    "c": "CGameCtnDecoration",
+    "area": "Map and campaign",
+    "via": ["CGameCtnChallenge.Decoration"],
+    "read": "Map",
+    "doc": "https://turbo.openplanet.dev/Game/CGameCtnDecoration",
+    "fields": {
+      "IdName": "string",
+      "Name": "wstring",
+      "IsWaterOutsidePlayField": "bool",
+      "DecorationZoneFrontierId": "MwId",
+      "CollectionId": "UnnamedEnum"
+    },
+    "links": {
+      "DecoMood": ["CGameCtnDecorationMood@", "CGameCtnDecorationMood"]
+    }
+  },
+  {
+    "id": 129,
+    "c": "CGameCtnDecorationMood",
+    "area": "Map and campaign",
+    "via": ["CGameCtnDecoration.DecoMood"],
+    "read": "Map",
+    "doc": "https://turbo.openplanet.dev/Game/CGameCtnDecorationMood",
+    "fields": {
+      "IdName": "string",
+      "Latitude": "float",
+      "Longitude": "float",
+      "DeltaGMT": "float",
+      "SunMoonIntensity": "float",
+      "TimeSunRise": "string",
+      "TimeSunFall": "string",
+      "EnableStars": "bool"
+    },
+    "note": "Map lighting coordinates belong to the decoration."
+  },
+  {
+    "id": 131,
+    "c": "CGameCtnBlock",
+    "area": "Track geometry and landmarks",
+    "via": ["CGameCtnChallenge.Blocks[]", "CGameCtnChallenge.BakedBlocks[]"],
+    "read": "Map",
+    "doc": "https://turbo.openplanet.dev/Game/CGameCtnBlock",
+    "fields": {
+      "IdName": "string",
+      "DescId": "MwId",
+      "CollectionId": "UnnamedEnum",
+      "CoordX": "uint",
+      "CoordY": "uint",
+      "CoordZ": "uint",
+      "Coord": "int3",
+      "Dir": "CGameCtnBlock::ECardinalDirections",
+      "Direction": "CGameCtnBlock::ECardinalDirections",
+      "MobilIndex": "uint",
+      "CanHaveAnchor": "bool",
+      "BlockScriptId": "uint"
+    },
+    "note": "Keep placed blocks and baked blocks in their own arrays.",
+    "enums": {
+      "Dir": ["North", "East", "South", "West"],
+      "Direction": ["North", "East", "South", "West"]
+    },
+    "links": {
+      "BlockInfo": ["CGameCtnBlockInfo@", "CGameCtnBlockInfo"],
+      "BlockModel": ["CGameCtnBlockInfo@", "CGameCtnBlockInfo"],
+      "BlockUnits": ["MwFastArray<CGameCtnBlockUnit@>", "CGameCtnBlockUnit"],
+      "BlockUnitsE": ["MwFastArray<CGameCtnBlockUnit@>", "CGameCtnBlockUnit"],
+      "WaypointSpecialProperty": [
+        "CGameWaypointSpecialProperty@",
+        "CGameWaypointSpecialProperty"
+      ]
+    }
+  },
+  {
+    "id": 133,
+    "c": "CGameCtnBlockInfo",
+    "area": "Track geometry and landmarks",
+    "via": ["CGameCtnBlock.BlockInfo", "CGameCtnBlock.BlockModel"],
+    "read": "Map",
+    "doc": "https://turbo.openplanet.dev/Game/CGameCtnBlockInfo",
+    "fields": {
+      "IdName": "string",
+      "NameE": "wstring",
+      "EdWaypointType": "CGameCtnBlockInfo::EWayPointType",
+      "BaseType": "CGameCtnBlockInfo::EBaseType",
+      "Dir": "UnnamedEnum",
+      "EdNoRespawn": "bool",
+      "IsRoad": "bool",
+      "IsTerrain": "bool",
+      "IsPodium": "bool",
+      "WaypointType": "CGameCtnBlockInfo::EWayPointType",
+      "WayPointType": "CGameCtnBlockInfo::EWayPointType",
+      "NoRespawn": "bool",
+      "IsPillar": "bool",
+      "SymmetricalBlockInfoId": "MwId",
+      "CollectionId": "UnnamedEnum",
+      "SpawnUnderground": "bool"
+    },
+    "enums": {
+      "EdWaypointType": [
+        "Start",
+        "Finish",
+        "Checkpoint",
+        "None",
+        "StartFinish"
+      ],
+      "BaseType": ["None", "Conductor", "Generator", "Collector"],
+      "Dir": ["North", "East", "South", "West"],
+      "WaypointType": ["Start", "Finish", "Checkpoint", "None", "StartFinish"],
+      "WayPointType": ["Start", "Finish", "Checkpoint", "None", "StartFinish"]
+    },
+    "links": {
+      "WaypointSpecialProperty": [
+        "CGameWaypointSpecialProperty@",
+        "CGameWaypointSpecialProperty"
+      ]
+    }
+  },
+  {
+    "id": 135,
+    "c": "CGameCtnBlockUnit",
+    "area": "Track geometry and landmarks",
+    "via": ["CGameCtnBlock.BlockUnits[]", "CGameCtnBlock.BlockUnitsE[]"],
+    "read": "Map",
+    "doc": "https://turbo.openplanet.dev/Game/CGameCtnBlockUnit",
+    "fields": {
+      "PlacePylons": "uint",
+      "AcceptPylons": "uint",
+      "Offset": "int3"
+    }
+  },
+  {
+    "id": 137,
+    "c": "CGameCtnAnchoredObject",
+    "area": "Track geometry and landmarks",
+    "via": ["CGameCtnChallenge.AnchoredObjects[]"],
+    "read": "Map",
+    "doc": "https://turbo.openplanet.dev/Game/CGameCtnAnchoredObject",
+    "fields": {
+      "BlockUnitCoord": "int3",
+      "AnchorTreeId": "MwId",
+      "AbsolutePosition": "vec3",
+      "Yaw": "float",
+      "Pitch": "float",
+      "Roll": "float",
+      "IsFlying": "bool",
+      "Scale": "float",
+      "IsLocationInitialised": "bool",
+      "BlockLocation": "iso4",
+      "LocationInBlock": "iso4"
+    },
+    "links": {
+      "ItemModel": ["CGameItemModel@", "CGameItemModel"],
+      "WaypointSpecialProperty": [
+        "CGameWaypointSpecialProperty@",
+        "CGameWaypointSpecialProperty"
+      ]
+    }
+  },
+  {
+    "id": 139,
+    "c": "CGameItemModel",
+    "area": "Track geometry and landmarks",
+    "via": ["CGameCtnAnchoredObject.ItemModel"],
+    "read": "Map",
+    "doc": "https://turbo.openplanet.dev/GameData/CGameItemModel",
+    "fields": {
+      "IdName": "string",
+      "NameE": "wstring",
+      "ItemTypeE": "UnnamedEnum",
+      "CollectionId": "UnnamedEnum",
+      "HasPath": "bool",
+      "CanFly": "bool",
+      "DefaultCam": "UnnamedEnum",
+      "WaypointType": "UnnamedEnum",
+      "GroundPoint": "vec3",
+      "ItemType": "UnnamedEnum",
+      "Occupation": "uint"
+    },
+    "enums": {
+      "ItemType": [
+        "Undefined",
+        "Ornament",
+        "PickUp",
+        "Character",
+        "Vehicle",
+        "Spot",
+        "Cannon",
+        "Group",
+        "Decal",
+        "Turret"
+      ],
+      "ItemTypeE": [
+        "Undefined",
+        "Ornament",
+        "PickUp",
+        "Character",
+        "Vehicle",
+        "Spot",
+        "Cannon",
+        "Group",
+        "Decal",
+        "Turret"
+      ],
+      "DefaultCam": [
+        "None",
+        "Default",
+        "Free",
+        "Spectator",
+        "Behind",
+        "Close",
+        "Internal",
+        "Helico",
+        "FirstPerson",
+        "ThirdPerson",
+        "ThirdPersonTop",
+        "Iso",
+        "IsoFocus",
+        "Dia3",
+        "Board",
+        "MonoScreen",
+        "Rear",
+        "HmdExt"
+      ],
+      "WaypointType": ["Start", "Finish", "Checkpoint", "None", "StartFinish"]
+    }
+  },
+  {
+    "id": 141,
+    "c": "CGameWaypointSpecialProperty",
+    "area": "Track geometry and landmarks",
+    "via": [
+      "CGameCtnBlock.WaypointSpecialProperty",
+      "CGameCtnAnchoredObject.WaypointSpecialProperty",
+      "CGameCtnBlockInfo.WaypointSpecialProperty"
+    ],
+    "read": "Map",
+    "doc": "https://turbo.openplanet.dev/GameData/CGameWaypointSpecialProperty",
+    "fields": {
+      "Tag": "string",
+      "Order": "uint"
+    }
+  },
+  {
+    "id": 143,
+    "c": "CGameCtnChallengeTrafficElemDesc",
+    "area": "Track geometry and landmarks",
+    "via": ["CGameCtnChallenge.TrafficElemDescs[]"],
+    "read": "Map",
+    "doc": "https://turbo.openplanet.dev/Game/CGameCtnChallengeTrafficElemDesc",
+    "fields": {
+      "ElemId": "MwId",
+      "PathId": "MwId",
+      "Name": "string",
+      "Faction": "uint",
+      "TimeOffset": "uint",
+      "TrafficObjectId": "MwId",
+      "TrafficObjectCollection": "MwId"
+    }
+  },
+  {
+    "id": 144,
+    "c": "CSceneVehicleCarMarksSamples",
+    "area": "Track geometry and landmarks",
+    "via": ["CGameCtnChallenge.CarMarksBuffer[]"],
+    "read": "Results",
+    "doc": "https://turbo.openplanet.dev/Scene/CSceneVehicleCarMarksSamples",
+    "fields": {
+      "ByteSize": "uint",
+      "Disabled": "bool",
+      "Stops": "MwFastBuffer<uint>"
+    }
+  },
+  {
+    "id": 160,
+    "c": "CGameCtnApp",
+    "area": "Object access",
+    "via": ["GetApp()"],
+    "read": "Route",
+    "doc": "https://turbo.openplanet.dev/Game/CGameCtnApp",
+    "fields": {},
+    "note": "The game-specific reader casts the application to CTrackMania."
+  },
+  {
+    "id": 162,
+    "c": "CGamePlayer",
+    "area": "Object access",
+    "via": ["CGamePlayground.Players[]", "CGameTerminal.ControlledPlayer"],
+    "read": "Route",
+    "doc": "https://turbo.openplanet.dev/Game/CGamePlayer",
+    "fields": {},
+    "links": {
+      "User": ["CGamePlayerInfo@", "CGamePlayerInfo"]
+    }
+  },
+  {
+    "id": 164,
+    "c": "CGameCtnPlayground",
+    "area": "Object access",
+    "via": ["CTrackMania.CurrentPlayground"],
+    "read": "Route",
+    "doc": "https://turbo.openplanet.dev/Game/CGameCtnPlayground",
+    "fields": {},
+    "links": {
+      "PlayerRecordedGhost": ["CGameCtnGhost@", "CGameCtnGhost"],
+      "PlayerBestGhost": ["CGameCtnGhost@", "CGameCtnGhost"]
+    }
+  },
+  {
+    "id": 166,
+    "c": "CGamePlaygroundInterface",
+    "area": "Object access",
+    "via": ["CGamePlayground.Interface"],
+    "read": "Route",
+    "doc": "https://turbo.openplanet.dev/Game/CGamePlaygroundInterface",
+    "fields": {},
+    "links": {
+      "ManialinkScriptHandlerBasic": [
+        "CGameManialinkScriptHandler@",
+        "CGameManialinkScriptHandler"
+      ],
+      "Hud3d": ["CGameHud3d@", "CGameHud3d"],
+      "ManialinkScriptHandler": [
+        "CGameScriptHandlerPlaygroundInterface@",
+        "CGameScriptHandlerPlaygroundInterface"
+      ],
+      "Challenge": ["CGameCtnChallenge@", "CGameCtnChallenge"],
+      "InterfaceRoot": ["CControlContainer@", "CControlContainer"],
+      "Podium": ["CGamePodium@", "CGamePodium"],
+      "ManialinkPage": ["CControlFrame@", "CControlContainer"]
+    }
+  },
+  {
+    "id": 168,
+    "c": "CControlContainer",
+    "area": "Object access",
+    "via": [
+      "CGamePlaygroundInterface.InterfaceRoot",
+      "CControlContainer.Childs[]",
+      "CGameMenuFrame.Childs[]",
+      "CGamePlaygroundInterface.ManialinkPage"
+    ],
+    "read": "Route",
+    "doc": "https://turbo.openplanet.dev/Control/CControlContainer",
+    "fields": {},
+    "note": "Read race score controls and, during local results, visible name entries and initials labels.",
+    "links": {
+      "Childs": [
+        "MwFastArray<CControlBase@>",
+        "CGamePlaygroundControlScores",
+        "CTrackManiaControlPlayerInfoCard",
+        "CTrackManiaControlRaceScoreCard",
+        "CControlContainer",
+        "CControlEntry",
+        "CControlLabel"
+      ]
+    }
+  },
+  {
+    "id": 170,
+    "c": "CGameCtnMediaClipGroup",
+    "area": "Object access",
+    "via": [
+      "CGameCtnChallenge.ClipGroupInGame",
+      "CGameCtnChallenge.ClipGroupEndRace"
+    ],
+    "read": "Route",
+    "doc": "https://turbo.openplanet.dev/Game/CGameCtnMediaClipGroup",
+    "fields": {},
+    "links": {
+      "Clips": ["MwFastBuffer<CGameCtnMediaClip@>", "CGameCtnMediaClip"]
+    }
+  },
+  {
+    "id": 172,
+    "c": "CGamePodium",
+    "area": "Object access",
+    "via": ["CGamePlaygroundInterface.Podium"],
+    "read": "Route",
+    "doc": "https://turbo.openplanet.dev/Game/CGamePodium",
+    "fields": {},
+    "links": {
+      "PodiumCamera": ["CSceneCamera@", "CSceneCamera"]
+    }
+  },
+  {
+    "id": 178,
+    "c": "CGameManialinkLabel",
+    "area": "Offline setup and roster",
+    "via": ["CGameManialinkFrame.Controls[]"],
+    "read": "Results",
+    "doc": "https://turbo.openplanet.dev/Game/CGameManialinkLabel",
+    "fields": {
+      "ControlId": "string",
+      "Visible": "bool",
+      "Value": "wstring",
+      "AbsolutePosition_V3": "vec2"
+    },
+    "note": "Visible local result labels only. Include three uppercase initials or a single uppercase letter, including game formatting and spaces."
+  },
+  {
+    "id": 179,
+    "c": "CControlLabel",
+    "area": "Offline setup and roster",
+    "via": ["CControlContainer.Childs[]", "CGameMenuFrame.Childs[]"],
+    "read": "Results",
+    "doc": "https://turbo.openplanet.dev/Control/CControlLabel",
+    "fields": {
+      "IdName": "string",
+      "IsVisible": "bool",
+      "Label": "wstring"
+    },
+    "note": "Visible local result labels only. Include three uppercase initials or a single uppercase letter, including game formatting and spaces."
+  },
+  {
+    "id": 180,
+    "c": "CGameCtnMediaTrack",
+    "area": "Results and ghosts",
+    "via": ["CGameCtnMediaClip.Tracks[]"],
+    "read": "Route",
+    "doc": "https://turbo.openplanet.dev/Game/CGameCtnMediaTrack",
+    "fields": {},
+    "note": "Follow only ghost blocks. Preserve the actual track and block indices.",
+    "links": {
+      "Blocks": ["MwFastBuffer<CGameCtnMediaBlock@>", "CGameCtnMediaBlockGhost"]
+    }
+  },
+  {
+    "id": 181,
+    "c": "CGameCtnMediaBlockGhost",
+    "area": "Results and ghosts",
+    "via": ["CGameCtnMediaTrack.Blocks[]"],
+    "read": "Results",
+    "doc": "https://turbo.openplanet.dev/Game/CGameCtnMediaBlockGhost",
+    "fields": {
+      "Start": "float",
+      "End": "float",
+      "StartOffset": "float",
+      "IsActive": "bool",
+      "IsInstalled": "bool"
+    },
+    "note": "An embedded ghost can belong to a replay or map clip. Its presence does not establish a medal.",
+    "links": {
+      "GhostModel": ["CGameCtnGhost@", "CGameCtnGhost"]
+    }
+  },
+  {
+    "id": 182,
+    "c": "CTrackManiaRace1PGhosts",
+    "area": "Results and ghosts",
+    "via": ["CTrackMania.CurrentPlayground"],
+    "read": "Route",
+    "doc": "https://turbo.openplanet.dev/TrackMania/CTrackManiaRace1PGhosts",
+    "fields": {},
+    "note": "Only on playgrounds supporting this class. No medal is inferred from a slot number.",
+    "links": {
+      "MedalGhosts": ["MwFastArray<CGameCtnGhost@>", "CGameCtnGhost"],
+      "ChallengeGhostInfos": [
+        "MwFastBuffer<CGameCtnGhostInfo@>",
+        "CGameCtnGhostInfo"
+      ]
+    }
+  },
+  {
+    "id": 183,
+    "c": "CGameCtnGhostInfo",
+    "area": "Results and ghosts",
+    "via": ["CTrackManiaRace1PGhosts.ChallengeGhostInfos[]"],
+    "read": "Results",
+    "doc": "https://turbo.openplanet.dev/Game/CGameCtnGhostInfo",
+    "fields": {
+      "Time": "uint",
+      "StuntsScore": "uint",
+      "Nickname": "wstring"
+    },
+    "note": "Challenge ghost list metadata. Keep the original buffer index."
+  }
+]

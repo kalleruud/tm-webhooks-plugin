@@ -91,7 +91,9 @@ Three Next fields have opaque types in the reviewed references. Withhold `CSmPla
 
 ### Implemented limits
 
-Each game uses its own generated readers. Three opaque Next fields produce status records. The source catalog and receiver share an inventory identifier. The receiver rejects mismatched live senders. The decoder verifies the saved field catalog or reconstructs a supported older inventory before reading samples. A separate connection header supplies native numeric codes for selected enum labels. Mode 4 identifies local result frames. The seek index stores availability flags for navigation without copying names into the index.
+[Turbo](../dev/api/turbo.json) and [Next](../dev/api/next.json) supply the generated readers and searchable inventory. On connection a mode 5 header requests a [field selection](diagnostics.md#choose-what-to-record). The recorder replies with `SEL1`, the catalog ID, game ID, word count and a bit mask of permitted reads and routes. All numeric reply words are little-endian uint32. The handshake stays outside the TMW1 file and acknowledgement budget. The recording metadata stores the selection.
+
+Three opaque Next fields produce status records. The source catalog and receiver share an inventory identifier. The receiver rejects mismatched live senders. The decoder verifies the saved field catalog or reconstructs a supported older inventory before reading samples. A separate connection header supplies native numeric codes for selected enum labels. Mode 4 identifies local result frames. The seek index stores availability flags for navigation without copying names into the index.
 
 The probe processes at most 1,800 object visits per callback and follows paths to depth 16. It reads four elements per rendered frame from each large geometry, landmark and campaign array. Ordinary object lists are limited to 512 entries, or 128 for control children and scene item states. Value arrays over 16,384 elements produce a status instead of a partial value. Repeated readings are separate records. The receiver preserves the complete packets on disk. Inspect queue observations at their original callbacks and frame numbers.
 

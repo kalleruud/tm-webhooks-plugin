@@ -139,7 +139,7 @@ namespace RaceProbe {
     // Only a successful local Render can arm a playground. Recheck eligibility
     // on every callback. Keep the transport and all socket work in Render.
     void SampleQueues(uint8 phase) {
-        if (!armed || queueFailure || queuePlayground is null || body !is null) return;
+        if (!armed || !configured || !selected[0] || queueFailure || queuePlayground is null || body !is null) return;
         try {
             auto app = Application();
             if (app is null || app.CurrentPlayground !is queuePlayground || !Local(app)) {

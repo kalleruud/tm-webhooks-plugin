@@ -1,4 +1,4 @@
-import inventory from '../docs/race-diagnostics-apis.html' with { type: 'text' }
+import { defaultCapture, readCapture, fieldName } from './selection.mjs'
 import { catalog } from './catalog.mjs'
 import { receiverUrls, selectNetwork } from './receiver/network.mjs'
 import { parseArgs } from 'node:util'
@@ -8,11 +8,46 @@ import { join } from 'node:path'
 
 try {
   const {
-    values: { host, sender },
+    values: { host, sender, capture = defaultCapture, check, list },
   } = parseArgs({
     args: process.argv.slice(2),
-    options: { host: { type: 'string' }, sender: { type: 'string' } },
+    options: {
+      host: { type: 'string' },
+      sender: { type: 'string' },
+      capture: { type: 'string' },
+      check: { type: 'boolean' },
+      list: { type: 'boolean' },
+    },
   })
+  const api = catalog()
+  if (check || list) {
+    const select = readCapture(api, capture)
+    for (const game of ['turbo', 'next']) {
+      const { config, total, allowed } = select(game)
+      console.log(
+        game +
+          ': ' +
+          config.count +
+          '/' +
+          total +
+          ' fields' +
+          (config.count ? '' : ' (capture disabled)')
+      )
+      if (list)
+        for (const row of api.classes) {
+          if (row.g !== game) continue
+          for (const field of row.members) {
+            if (allowed[row.id][field.id])
+              console.log(
+                game,
+                fieldName(row, field),
+                field.type + (field.blocked ? ' (opaque)' : '')
+              )
+          }
+        }
+    }
+    process.exit(0)
+  }
   const network = selectNetwork(host)
   const recordingDirectory = join(
     homedir(),
@@ -24,7 +59,8 @@ try {
   const server = await listen({
     network,
     sender,
-    api: catalog(inventory),
+    api,
+    captureFile: capture,
     recordingDirectory,
     log: console.log,
   })
@@ -32,6 +68,7 @@ try {
   console.log('TM Webhooks LAN recorder')
   console.log('Local diagnostics → Receiver URL   ' + urls.diagnostics)
   console.log('Webhook → Endpoint URL             ' + urls.webhook)
+  console.log('Capture settings                   ' + capture)
   console.log('Recordings                         ' + recordingDirectory)
   console.log('Accepting ' + network.subnet + (sender ? ' and ' + sender : ''))
   if (network.host === '127.0.0.1') console.log('Local machine only.')

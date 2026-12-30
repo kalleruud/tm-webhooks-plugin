@@ -88,7 +88,7 @@ export class Recorder {
       throw new Error('Free disk space is below the recording reserve')
   }
 
-  start(packet, summary) {
+  start(packet, summary, capture) {
     if (this.active) throw new Error('Recording already active')
     this.checkSpace(checkInterval + MAX_FRAME)
     const schema = this.api.schema
@@ -102,6 +102,7 @@ export class Recorder {
       id,
       game: summary.game,
       schema,
+      capture,
       started,
       stopped: null,
       samples: 0,
