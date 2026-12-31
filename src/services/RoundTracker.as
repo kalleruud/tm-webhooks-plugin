@@ -1,6 +1,7 @@
 class TrackedPlayer
 {
     CGamePlayer@ racer;
+    RoundEntry entry;
     bool throttled;
     bool finishEmitted;
     uint checkpointIndex;
@@ -15,8 +16,6 @@ class RoundTracker
     string roundKey;
     uint sequence;
     uint lastDurationMs;
-    array<PlayerSnapshot@> roster;
-    array<AttemptSnapshot@> attempts;
     array<TrackedPlayer@> tracked;
     MapSnapshot@ roundMap;
 
@@ -51,42 +50,36 @@ class RoundTracker
         sequence = 0;
         lastDurationMs = 0;
         // Value copies freeze metadata and ownership before the adapters observe another frame.
-        roster.Resize(0);
-        attempts.Resize(0);
         tracked.Resize(observation.playerStates.Length);
+        CapturedEvent@ event = NewEvent("start", 0);
         for (uint i = 0; i < tracked.Length; i++) {
             auto state = observation.playerStates[i];
             @tracked[i] = TrackedPlayer();
             @tracked[i].racer = state.racer;
-            PlayerSnapshot player = state.player;
-            player.playerIndex = i;
-            roster.InsertLast(player);
-            AttemptSnapshot attempt = state.attempt;
-            attempt.playerIndex = i;
-            attempt.attemptId = CreateUuidV4();
+            RoundEntry@ entry = tracked[i].entry;
+            entry.player = state.player;
+            entry.attempt = state.attempt;
+            entry.attempt.attemptId = CreateUuidV4();
             // A shared engine racer cannot identify unverified human handovers.
-            if (observation.sharedRacer && attempt.sessionId.Length == 0) {
-                attempt.participantId = CreateUuidV4();
+            if (observation.sharedRacer && entry.attempt.sessionId.Length == 0) {
+                entry.player.playerId = CreateUuidV4();
             }
-            attempts.InsertLast(attempt);
+            event.entries.InsertLast(entry);
         }
         @roundMap = observation.map;
         if (roundMap !is null) @roundMap.landmarks = ReadMapLandmarks();
-        CapturedEvent@ event = NewEvent("start", 0);
-        event.players = roster;
-        event.attempts = attempts;
         @event.map = observation.map;
         @event.mode = observation.mode;
         Enqueue(event);
     }
 
-    int RacerIndex(PlayerObservation@ state)
+    TrackedPlayer@ FindRacer(PlayerObservation@ state)
     {
-        if (state is null || state.racer is null) return -1;
+        if (state is null || state.racer is null) return null;
         for (uint i = 0; i < tracked.Length; i++) {
-            if (tracked[i].racer is state.racer) return int(i);
+            if (tracked[i].racer is state.racer) return tracked[i];
         }
-        return -1;
+        return null;
     }
 
     void CapturePlayers(GameObservation@ observation)
@@ -94,16 +87,13 @@ class RoundTracker
         auto states = observation.playerStates;
         for (uint i = 0; i < states.Length; i++) {
             PlayerObservation@ state = states[i];
-            int matched = RacerIndex(state);
-            // A compacted roster index is not evidence of the same participant.
-            // New/unmatched racers wait for the next captured round.
-            if (matched < 0) continue;
-            uint index = uint(matched);
+            // Roster positions can change when another player leaves.
+            auto previous = FindRacer(state);
+            if (previous is null) continue;
             lastDurationMs = Math::Max(lastDurationMs, state.durationMs);
-            TrackedPlayer@ previous = tracked[index];
             if (!previous.throttled && state.firstThrottleMs >= 0) {
                 previous.throttled = true;
-                EmitPlayerEvent("first_throttle", index, state, uint(state.firstThrottleMs));
+                EmitPlayerEvent("first_throttle", previous.entry, state, uint(state.firstThrottleMs));
             }
             if (!previous.finishEmitted && state.checkpointIndex > previous.checkpointIndex) {
                 string type = state.finished ? "finish" : (state.checkpointLapIndex == 0 ? "lap" : "checkpoint");
@@ -114,21 +104,20 @@ class RoundTracker
                 } else if (state.checkpointDurationMs >= 0) {
                     eventDurationMs = uint(state.checkpointDurationMs);
                 }
-                EmitPlayerEvent(type, index, state, eventDurationMs);
+                EmitPlayerEvent(type, previous.entry, state, eventDurationMs);
                 previous.finishEmitted = state.finished;
             }
             while (previous.respawnCount < state.respawnCount) {
                 previous.respawnCount++;
-                EmitPlayerEvent("respawn", index, state, state.durationMs);
+                EmitPlayerEvent("respawn", previous.entry, state, state.durationMs);
             }
         }
     }
 
-    void EmitPlayerEvent(const string &in type, uint index, PlayerObservation@ state, uint durationMs)
+    void EmitPlayerEvent(const string &in type, RoundEntry@ entry, PlayerObservation@ state, uint durationMs)
     {
         CapturedEvent@ event = NewEvent(type, durationMs);
-        @event.player = roster[index];
-        @event.attempt = attempts[index];
+        @event.entry = entry;
         event.checkpointIndex = state.checkpointIndex;
         if (type == "lap") {
             event.checkpointLapIndex = 0;
@@ -150,8 +139,6 @@ class RoundTracker
         event.endReason = NormalizeEndReason(reason);
         Enqueue(event);
         running = false;
-        roster.Resize(0);
-        attempts.Resize(0);
         tracked.Resize(0);
         @roundMap = null;
     }
@@ -161,7 +148,7 @@ class RoundTracker
         CapturedEvent@ event = CapturedEvent(type, sequence++);
         event.roundId = roundId;
         event.durationMs = durationMs;
-        event.totalPlayers = roster.Length;
+        event.totalPlayers = tracked.Length;
         return event;
     }
 

@@ -2,7 +2,8 @@
 
 **Receiver migration.** Read `round.roundId` and `round.totalPlayers` in place
 of `game.gameId` and `game.totalPlayers`. Use the `event-type` header instead of
-`event_type`. `source.game` still identifies the title.
+`event_type`. `source.game` still identifies the title. Read each player and
+attempt together in [`start.entries`](#entry). Match players by `player.playerId`.
 
 ## Transport
 
@@ -62,15 +63,15 @@ Deduplicate by `eventId` and sort by [sequence](#common-fields) within each stre
 ### Round
 
 A round is one timed race. Everyone who starts together shares the same
-`round.roundId`, roster size and race event sequence. Each participant has a
-separate [attempt](#attempt). A `finish` records one participant's result.
+`round.roundId`, roster size and race event sequence. Each player has a
+separate [attempt](#attempt). A `finish` records one player's result.
 The `end` event closes the round for everyone.
 
 | Example                                        | Rounds | Attempts |
 | ---------------------------------------------- | -----: | -------: |
 | One solo run                                   |      1 |        1 |
 | Four players starting together in split screen |      1 |        4 |
-| Two Hot Seat participants driving once each    |      2 |        2 |
+| Two Hot Seat players driving once each         |      2 |        2 |
 | One standard Arcade turn with three timed runs |      3 |        3 |
 
 A timer restart creates a new round and new attempts. A respawn while the
@@ -79,49 +80,30 @@ timer continues preserves both IDs.
 | Field          | Type             | Description                    | Rules                                                |
 | -------------- | ---------------- | ------------------------------ | ---------------------------------------------------- |
 | `roundId`      | UUID string      | Identity of the captured round | Required UUID v4, shared by all events in the round  |
-| `totalPlayers` | positive integer | Number of players in the round | Required and constant; equals `start.players.length` |
+| `totalPlayers` | positive integer | Number of players in the round | Required and constant; equals `start.entries.length` |
+
+### Entry
+
+`start.entries` lists players in starting order. Each entry pairs a
+[`player`](#player) with one [`attempt`](#attempt). Later race events for that
+player repeat both objects at the event root, even if another player leaves.
 
 ### Player
 
-| Field         | Type                 | Description                          | Rules                                         |
-| ------------- | -------------------- | ------------------------------------ | --------------------------------------------- |
-| `playerIndex` | non-negative integer | Position of the player in the roster | Required, zero-based, stable within the round |
-| `name`        | string               | Display name of the player           | Optional; omitted when unavailable            |
-| `login`       | string               | Game login of the player             | Optional; omitted when not exposed            |
-| `localId`     | string               | Decimal engine-local login ID        | Optional; Next-only                           |
-| `accountId`   | string               | Ubisoft/Nadeo WebServices account ID | Optional; Next-only                           |
+| Field       | Type        | Description                          | Rules                                                                  |
+| ----------- | ----------- | ------------------------------------ | ---------------------------------------------------------------------- |
+| `playerId`  | UUID string | Local player identity                | Required UUID v4, with a [mode-specific lifetime](#player-id-lifetime) |
+| `name`      | string      | Display name of the player           | Optional; omitted when unavailable                                     |
+| `login`     | string      | Game login of the player             | Optional; omitted when not exposed                                     |
+| `localId`   | string      | Decimal engine-local login ID        | Optional; Next-only                                                    |
+| `accountId` | string      | Ubisoft/Nadeo WebServices account ID | Optional; Next-only                                                    |
 
-`start.players` contains metadata in roster order (`players[i].playerIndex == i`).
 Next reads login, login MwId and WebServices user ID from MLFeed.
 Turbo reads name and login from `CTrackManiaPlayer`.
 
-### Attempt
+#### Player ID lifetime
 
-An attempt is one participant's run within a round. Use `attemptId` to follow
-that run and `participantId` to connect runs by the same local participant
-within the [identity lifetime](#participant-lifetime).
-
-| Field           | Type                 | Description                                | Rules                                                     |
-| --------------- | -------------------- | ------------------------------------------ | --------------------------------------------------------- |
-| `playerIndex`   | non-negative integer | Joins the reference to player metadata     | Required; equals the corresponding player's index         |
-| `attemptId`     | UUID string          | Identity of one captured run               | Required UUID v4; fresh per run, retained across respawns |
-| `participantId` | UUID string          | Local participant associated with this run | Required UUID v4; lifetime depends on the observed mode   |
-| `sessionId`     | UUID string          | Local session containing the run           | Optional; verified standard Turbo arcade or Hot Seat      |
-| `turnId`        | UUID string          | Arcade turn containing the run             | Optional; verified standard Turbo arcade only             |
-
-Join `start.attempts[i]` to `start.players[i]`. Each player event repeats the
-same `attempt` through checkpoints, laps and respawns. `end` closes the round.
-
-#### Sessions and turns
-
-Standard Turbo Arcade and Hot Seat sessions span rounds. A session resets
-on exit, map/script/UI replacement or roster reset. Arcade groups runs by
-the observed turn boundary, regardless of how many attempts finish.
-Hot Seat scores refer to a single attempt.
-
-#### Participant lifetime
-
-| Mode                                                | How long `participantId` identifies the same participant        |
+| Mode                                                | How long `playerId` identifies the same player                  |
 | --------------------------------------------------- | --------------------------------------------------------------- |
 | Ordinary play in either game                        | While the engine racer remains present on the same map and mode |
 | Standard Turbo Arcade                               | One turn                                                        |
@@ -130,6 +112,24 @@ Hot Seat scores refer to a single attempt.
 
 Plugin reload clears all identities. Join results by ID. Names, accounts and
 times can repeat, and a controller can change hands without a game signal.
+
+### Attempt
+
+Use `attempt.attemptId` to follow one run and `player.playerId` to connect
+runs by the same player.
+
+| Field       | Type        | Description                      | Rules                                                     |
+| ----------- | ----------- | -------------------------------- | --------------------------------------------------------- |
+| `attemptId` | UUID string | Identity of one captured run     | Required UUID v4; fresh per run, retained across respawns |
+| `sessionId` | UUID string | Local session containing the run | Optional; verified standard Turbo arcade or Hot Seat      |
+| `turnId`    | UUID string | Arcade turn containing the run   | Optional; verified standard Turbo arcade only             |
+
+#### Sessions and turns
+
+Standard Turbo Arcade and Hot Seat sessions span rounds. A session resets
+on exit, map/script/UI replacement or roster reset. Arcade groups runs by
+the observed turn boundary, regardless of how many attempts finish.
+Hot Seat scores refer to a single attempt.
 
 ### Map
 
@@ -268,12 +268,11 @@ The race examples show one Turbo round. Next uses `source.game: "next"`.
 
 Emitted exactly once when a fully captured round begins.
 
-| Additional field | Type      | Description                        | Rules                                                    |
-| ---------------- | --------- | ---------------------------------- | -------------------------------------------------------- |
-| `players`        | Player[]  | Players participating in the round | Required; ordered and length equals `round.totalPlayers` |
-| `attempts`       | Attempt[] | Attempt and participant references | Required; same indices and length as `players`           |
-| `map`            | Map       | Map played during the round        | Nullable;                                                |
-| `mode`           | Mode      | Game mode used during the round    | Nullable;                                                |
+| Additional field | Type              | Description                      | Rules                                                          |
+| ---------------- | ----------------- | -------------------------------- | -------------------------------------------------------------- |
+| `entries`        | [Entry](#entry)[] | One player and attempt per entry | Required in starting order, length equals `round.totalPlayers` |
+| `map`            | Map               | Map played during the round      | Nullable                                                       |
+| `mode`           | Mode              | Game mode used during the round  | Nullable                                                       |
 
 ```json
 {
@@ -292,11 +291,16 @@ Emitted exactly once when a fully captured round begins.
     "pluginVersion": "<version>",
     "game": "turbo"
   },
-  "players": [
+  "entries": [
     {
-      "playerIndex": 0,
-      "name": "Player One",
-      "login": "player-one"
+      "player": {
+        "playerId": "91852b93-8e35-4567-a049-2b7e16a04187",
+        "name": "Player One",
+        "login": "player-one"
+      },
+      "attempt": {
+        "attemptId": "657ac0da-d1d5-4071-94f8-99dc0917636b"
+      }
     }
   ],
   "map": {
@@ -317,14 +321,7 @@ Emitted exactly once when a fully captured round begins.
   },
   "mode": {
     "name": "campaign"
-  },
-  "attempts": [
-    {
-      "playerIndex": 0,
-      "attemptId": "657ac0da-d1d5-4071-94f8-99dc0917636b",
-      "participantId": "91852b93-8e35-4567-a049-2b7e16a04187"
-    }
-  ]
+  }
 }
 ```
 
@@ -334,10 +331,10 @@ Emitted once per player on the first positive throttle reading of the race
 unless the last valid countdown sample or first valid race sample was
 positive. A restart re-arms it. Laps and respawns do not.
 
-| Additional field | Type    | Description                         | Rules                                                  |
-| ---------------- | ------- | ----------------------------------- | ------------------------------------------------------ |
-| `player`         | Player  | Full snapshot of the event's player | Required; matches `start.players[player.playerIndex]`  |
-| `attempt`        | Attempt | Run and participant reference       | Required; matches `start.attempts[player.playerIndex]` |
+| Additional field | Type    | Description                         | Rules                                              |
+| ---------------- | ------- | ----------------------------------- | -------------------------------------------------- |
+| `player`         | Player  | Full snapshot of the event's player | Required, matches the player in the starting entry |
+| `attempt`        | Attempt | Run and session context             | Required, matches the attempt in the same entry    |
 
 ```json
 {
@@ -357,14 +354,12 @@ positive. A restart re-arms it. Laps and respawns do not.
     "game": "turbo"
   },
   "player": {
-    "playerIndex": 0,
+    "playerId": "91852b93-8e35-4567-a049-2b7e16a04187",
     "name": "Player One",
     "login": "player-one"
   },
   "attempt": {
-    "playerIndex": 0,
-    "attemptId": "657ac0da-d1d5-4071-94f8-99dc0917636b",
-    "participantId": "91852b93-8e35-4567-a049-2b7e16a04187"
+    "attemptId": "657ac0da-d1d5-4071-94f8-99dc0917636b"
   }
 }
 ```
@@ -380,11 +375,11 @@ These event types share one contract:
 | `respawn`    | A respawn action is detected for a player                | Indices identify the destination and are both `0` at start   |
 | `finish`     | A player finishes the round                              | Once per finisher, with the final `durationMs`               |
 
-| Additional field | Type       | Description                         | Rules                                                  |
-| ---------------- | ---------- | ----------------------------------- | ------------------------------------------------------ |
-| `player`         | Player     | Full snapshot of the event's player | Required; matches `start.players[player.playerIndex]`  |
-| `attempt`        | Attempt    | Run and participant reference       | Required; matches `start.attempts[player.playerIndex]` |
-| `checkpoint`     | Checkpoint | Checkpoint state for the event      | Required                                               |
+| Additional field | Type       | Description                         | Rules                                              |
+| ---------------- | ---------- | ----------------------------------- | -------------------------------------------------- |
+| `player`         | Player     | Full snapshot of the event's player | Required, matches the player in the starting entry |
+| `attempt`        | Attempt    | Run and session context             | Required, matches the attempt in the same entry    |
+| `checkpoint`     | Checkpoint | Checkpoint state for the event      | Required                                           |
 
 #### Example
 
@@ -406,7 +401,7 @@ These event types share one contract:
     "game": "turbo"
   },
   "player": {
-    "playerIndex": 0,
+    "playerId": "91852b93-8e35-4567-a049-2b7e16a04187",
     "name": "Player One",
     "login": "player-one"
   },
@@ -416,9 +411,7 @@ These event types share one contract:
     "lapNumber": 1
   },
   "attempt": {
-    "playerIndex": 0,
-    "attemptId": "657ac0da-d1d5-4071-94f8-99dc0917636b",
-    "participantId": "91852b93-8e35-4567-a049-2b7e16a04187"
+    "attemptId": "657ac0da-d1d5-4071-94f8-99dc0917636b"
   }
 }
 ```
@@ -463,21 +456,24 @@ player fields.
 
 ### `score` (standard Turbo arcade)
 
-| Additional field  | Type        | Description                                       | Rules                                                                |
-| ----------------- | ----------- | ------------------------------------------------- | -------------------------------------------------------------------- |
-| `sessionId`       | UUID string | Local arcade session                              | Required                                                             |
-| `turnId`          | UUID string | Turn whose name was confirmed                     | Required                                                             |
-| `mode`            | string      | Score variant                                     | Required; `arcade`                                                   |
-| `mapUid`          | string      | Map identifier                                    | Required; nonempty                                                   |
-| `player`          | object      | Entered player metadata                           | Required; nonempty `name`                                            |
-| `attemptIds`      | UUID[]      | Captured attempts belonging to this turn          | Required; unique, in capture order; may be empty for partial capture |
-| `participantIds`  | UUID[]      | Participants associated with captured turn racers | Required; unique, in first-capture order                             |
-| `captureComplete` | boolean     | Whether the whole turn was captured               | Required; false for missing lifecycle/attempt observations           |
+| Additional field  | Type        | Description                                    | Rules                                                                |
+| ----------------- | ----------- | ---------------------------------------------- | -------------------------------------------------------------------- |
+| `sessionId`       | UUID string | Local arcade session                           | Required                                                             |
+| `turnId`          | UUID string | Turn whose name was confirmed                  | Required                                                             |
+| `mode`            | string      | Score variant                                  | Required; `arcade`                                                   |
+| `mapUid`          | string      | Map identifier                                 | Required; nonempty                                                   |
+| `player`          | object      | Entered player metadata                        | Required; nonempty `name`                                            |
+| `attemptIds`      | UUID[]      | Captured attempts belonging to this turn       | Required; unique, in capture order; may be empty for partial capture |
+| `playerIds`       | UUID[]      | Distinct player IDs from the captured attempts | Required; unique, in first-capture order                             |
+| `captureComplete` | boolean     | Whether the whole turn was captured            | Required; false for missing lifecycle/attempt observations           |
 
 A score follows explicit name confirmation and commit, even if the name
 matches a previous turn. Stale triggers, defaults and timeouts emit nothing.
 The score can arrive after the referenced rounds end. Rank, time and best
 attempt are omitted because the leaderboard match is unverified.
+
+A player can have several attempts. Match each `attemptId` to its starting entry
+to find the player. The two ID lists can have different lengths.
 
 `captureComplete` measures coverage. An aborted run can be fully captured.
 Late attachment or gaps can leave a partial list. A new turn clears pending
@@ -510,7 +506,7 @@ associations. More than 256 attempts suppresses the score.
     "b019acd8-ed7f-439c-8596-d5a5f78a92e3"
   ],
   "captureComplete": true,
-  "participantIds": ["35340a39-0348-405f-85ba-d6e35ea8075d"]
+  "playerIds": ["35340a39-0348-405f-85ba-d6e35ea8075d"]
 }
 ```
 
@@ -519,15 +515,16 @@ associations. More than 256 attempts suppresses the score.
 | Additional field | Type        | Description                         | Rules                                          |
 | ---------------- | ----------- | ----------------------------------- | ---------------------------------------------- |
 | `sessionId`      | UUID string | Local Hot Seat session              | Required                                       |
-| `participantId`  | UUID string | Human slot whose name was confirmed | Required; stable across renames in the session |
+| `playerId`       | UUID string | Human slot whose name was confirmed | Required; stable across renames in the session |
 | `name`           | string      | Explicitly confirmed name           | Required; nonempty                             |
 
 The first explicit confirmation and each confirmed change emit a name,
 even before a round starts. Typing, cancellation, unchanged names, default
 labels, stale triggers and ambiguous slot switches emit nothing.
 
-Apply the latest name by session sequence to that participant's earlier
-attempts. Previously serialized events stay unchanged.
+Match `playerId` to `player.playerId` in the race entry. Apply the latest name
+by session sequence to that player's earlier attempts. Previously serialized
+events stay unchanged.
 
 #### Example
 
@@ -544,30 +541,30 @@ attempts. Previously serialized events stay unchanged.
     "game": "turbo"
   },
   "sessionId": "0e4cb220-49d7-4c84-a42b-e4d21c212947",
-  "participantId": "d2d1593a-ae5b-4fcf-9cdc-ecfd2530bce2",
+  "playerId": "d2d1593a-ae5b-4fcf-9cdc-ecfd2530bce2",
   "name": "7777"
 }
 ```
 
 ### `score` (standard Turbo Hot Seat)
 
-| Additional field | Type                 | Description                              | Rules                                                    |
-| ---------------- | -------------------- | ---------------------------------------- | -------------------------------------------------------- |
-| `sessionId`      | UUID string          | Local Hot Seat session                   | Required                                                 |
-| `participantId`  | UUID string          | Human slot that owns the attempt         | Required                                                 |
-| `mode`           | string               | Score variant                            | Required; `hot-seat`                                     |
-| `mapUid`         | string               | Map identifier                           | Required; nonempty                                       |
-| `attemptId`      | UUID string          | Completed captured attempt               | Required; matches the race's `attempt.attemptId`         |
-| `result`         | object               | Completed-attempt result                 | Required; fields below                                   |
-| `result.status`  | string               | Result status                            | Required; `finished`                                     |
-| `result.timeMs`  | non-negative integer | Authoritative final time in milliseconds | Required                                                 |
-| `player`         | object               | Entered player metadata                  | Optional; contains nonempty `name`; omitted when unknown |
+| Additional field | Type                 | Description                                | Rules                                                    |
+| ---------------- | -------------------- | ------------------------------------------ | -------------------------------------------------------- |
+| `sessionId`      | UUID string          | Local Hot Seat session                     | Required                                                 |
+| `playerId`       | UUID string          | Matches the race entry’s `player.playerId` | Required                                                 |
+| `mode`           | string               | Score variant                              | Required; `hot-seat`                                     |
+| `mapUid`         | string               | Map identifier                             | Required; nonempty                                       |
+| `attemptId`      | UUID string          | Completed captured attempt                 | Required; matches the race's `attempt.attemptId`         |
+| `result`         | object               | Completed-attempt result                   | Required; fields below                                   |
+| `result.status`  | string               | Result status                              | Required; `finished`                                     |
+| `result.timeMs`  | non-negative integer | Authoritative final time in milliseconds   | Required                                                 |
+| `player`         | object               | Entered player metadata                    | Optional; contains nonempty `name`; omitted when unknown |
 
 A completed attempt with an authoritative finish time emits one score after
 `finish` in capture order. Aborts and restarts emit none. The time belongs to
 that run, even if the player has a faster personal best.
 
-`player` is omitted until the participant confirms a name. A later
+`player` is omitted until the player confirms a name. A later
 [`player_name`](#player_name-standard-turbo-hot-seat) can resolve earlier
 scores. Handing the controller back to a known slot preserves its ID.
 
@@ -586,7 +583,7 @@ scores. Handing the controller back to a known slot preserves its ID.
     "game": "turbo"
   },
   "sessionId": "0e4cb220-49d7-4c84-a42b-e4d21c212947",
-  "participantId": "d2d1593a-ae5b-4fcf-9cdc-ecfd2530bce2",
+  "playerId": "d2d1593a-ae5b-4fcf-9cdc-ecfd2530bce2",
   "mode": "hot-seat",
   "mapUid": "ExampleMapUid",
   "attemptId": "8d11a937-9e19-4382-97b7-0fcea4f1b10b",

@@ -23,7 +23,7 @@
       "b019acd8-ed7f-439c-8596-d5a5f78a92e3"
     ],
     "captureComplete": true,
-    "participantIds": ["35340a39-0348-405f-85ba-d6e35ea8075d"]
+    "playerIds": ["35340a39-0348-405f-85ba-d6e35ea8075d"]
   },
   {
     "schemaVersion": "1.1.0",
@@ -37,7 +37,7 @@
       "game": "turbo"
     },
     "sessionId": "0e4cb220-49d7-4c84-a42b-e4d21c212947",
-    "participantId": "d2d1593a-ae5b-4fcf-9cdc-ecfd2530bce2",
+    "playerId": "d2d1593a-ae5b-4fcf-9cdc-ecfd2530bce2",
     "name": "7777"
   },
   {
@@ -52,7 +52,7 @@
       "game": "turbo"
     },
     "sessionId": "0e4cb220-49d7-4c84-a42b-e4d21c212947",
-    "participantId": "d2d1593a-ae5b-4fcf-9cdc-ecfd2530bce2",
+    "playerId": "d2d1593a-ae5b-4fcf-9cdc-ecfd2530bce2",
     "mode": "hot-seat",
     "mapUid": "ExampleMapUid",
     "attemptId": "8d11a937-9e19-4382-97b7-0fcea4f1b10b",

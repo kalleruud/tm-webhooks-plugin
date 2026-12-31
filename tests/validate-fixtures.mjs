@@ -23,10 +23,14 @@ function assertNoEmptyStrings(value, path = '$') {
   }
 }
 
-function assertPlayer(player, index) {
-  assert.ok(player)
-  assert.equal(player.playerIndex, index)
-  for (const key of ['attemptId', 'participantId', 'sessionId', 'turnId'])
+function assertEntry({ player, attempt }) {
+  assert.match(player.playerId, uuid)
+  assert.match(attempt.attemptId, uuid)
+  for (const key of ['playerIndex', 'participantId']) {
+    assert.ok(!(key in player) && !(key in attempt))
+  }
+  assert.ok(!('playerId' in attempt))
+  for (const key of ['attemptId', 'sessionId', 'turnId'])
     assert.ok(!(key in player))
   for (const key of ['name', 'login', 'localId', 'accountId']) {
     if (key in player) assert.equal(typeof player[key], 'string', key)
@@ -80,19 +84,18 @@ function validateFixture(events, expectedEventTypes) {
     )
 
     if (event.type === 'start') {
-      assert.equal(event.players.length, event.round.totalPlayers)
-      assert.equal(event.attempts.length, event.players.length)
-      for (const key of ['participantId', 'attemptId']) {
-        const ids = event.attempts.map(attempt => attempt[key])
-        assert.equal(new Set(ids).size, event.players.length, key)
+      assert.ok(!('players' in event) && !('attempts' in event))
+      assert.equal(event.entries.length, event.round.totalPlayers)
+      const players = new Set()
+      const attempts = new Set()
+      for (const entry of event.entries) {
+        assertEntry(entry)
+        assert.notEqual(entry.attempt.attemptId, event.round.roundId)
+        players.add(entry.player.playerId)
+        attempts.add(entry.attempt.attemptId)
       }
-      event.attempts.forEach((attempt, index) => {
-        assert.notEqual(attempt.attemptId, event.round.roundId)
-        assert.equal(attempt.playerIndex, index)
-        assert.match(attempt.attemptId, uuid)
-        assert.match(attempt.participantId, uuid)
-      })
-      event.players.forEach((player, index) => assertPlayer(player, index))
+      assert.equal(players.size, event.entries.length)
+      assert.equal(attempts.size, event.entries.length)
       assert.ok('map' in event)
       assert.ok(event.mode)
       if (event.map !== null) {
@@ -143,8 +146,11 @@ function validateFixture(events, expectedEventTypes) {
         )
       )
     } else {
-      assertPlayer(event.player, event.player.playerIndex)
-      assert.deepEqual(event.attempt, start.attempts[event.player.playerIndex])
+      const { player, attempt } = event
+      const entry = start.entries.find(
+        e => e.player.playerId === player.playerId
+      )
+      assert.deepEqual({ player, attempt }, entry)
       if (event.type !== 'first_throttle') assert.ok(event.checkpoint)
     }
   }
@@ -171,9 +177,9 @@ validateFixture(turboEvents, [
   'finish',
   'end',
 ])
-assert.equal(turboEvents[0].players[0].login, 'player-one')
-assert.ok(!('localId' in turboEvents[0].players[0]))
-assert.ok(!('accountId' in turboEvents[0].players[0]))
+assert.equal(turboEvents[0].entries[0].player.login, 'player-one')
+assert.ok(!('localId' in turboEvents[0].entries[0].player))
+assert.ok(!('accountId' in turboEvents[0].entries[0].player))
 
 const nextEvents = await readFixture('events.next.json')
 validateFixture(nextEvents, [
@@ -183,8 +189,8 @@ validateFixture(nextEvents, [
   'finish',
   'end',
 ])
-assert.equal(nextEvents[0].players[0].localId, '123456789')
-assert.match(nextEvents[0].players[0].accountId, uuid)
+assert.equal(nextEvents[0].entries[0].player.localId, '123456789')
+assert.match(nextEvents[0].entries[0].player.accountId, uuid)
 assert.equal(nextEvents[2].player.name, 'Driver Two')
 assert.ok(!('login' in nextEvents[2].player))
 assert.ok(!('localId' in nextEvents[2].player))
@@ -247,14 +253,14 @@ for (const event of [arcade, name, score]) {
 assert.equal(arcade.type, 'score')
 assert.equal(arcade.mode, 'arcade')
 assert.match(arcade.turnId, uuid)
-arcade.participantIds.forEach(id => assert.match(id, uuid))
+arcade.playerIds.forEach(id => assert.match(id, uuid))
 arcade.attemptIds.forEach(id => assert.match(id, uuid))
 assert.equal(typeof arcade.captureComplete, 'boolean')
 assert.equal(name.type, 'player_name')
-assert.match(name.participantId, uuid)
+assert.match(name.playerId, uuid)
 assert.equal(score.mode, 'hot-seat')
 assert.equal(score.sessionId, name.sessionId)
-assert.equal(score.participantId, name.participantId)
+assert.equal(score.playerId, name.playerId)
 assert.equal(score.player.name, name.name)
 assert.equal(score.sequence, name.sequence + 1)
 assert.match(score.attemptId, uuid)

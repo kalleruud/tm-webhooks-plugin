@@ -2,7 +2,7 @@ const string PLUGIN_NAME = "TM Webhooks";
 
 class PlayerSnapshot
 {
-    uint playerIndex;
+    string playerId;
     string name;
     string login;
     string localId;
@@ -17,14 +17,17 @@ class MapLandmarks
     array<vec3> finishes;
 }
 
-// Correlation is separate from display/account metadata.
 class AttemptSnapshot
 {
-    uint playerIndex;
     string attemptId;
-    string participantId;
     string sessionId;
     string turnId;
+}
+
+class RoundEntry
+{
+    PlayerSnapshot player;
+    AttemptSnapshot attempt;
 }
 
 class MapSnapshot
@@ -81,11 +84,11 @@ class GameObservation
     MapSnapshot@ map;
     ModeSnapshot@ mode;
 
-    PlayerObservation@ AddPlayer(CGamePlayer@ racer, const string &in participantId)
+    PlayerObservation@ AddPlayer(CGamePlayer@ racer, const string &in playerId)
     {
         PlayerObservation@ state = PlayerObservation();
         @state.racer = racer;
-        state.attempt.participantId = participantId;
+        state.player.playerId = playerId;
         playerStates.InsertLast(state);
         return state;
     }
@@ -100,10 +103,8 @@ class CapturedEvent
     string occurredAt;
     uint durationMs;
     uint totalPlayers;
-    PlayerSnapshot@ player;
-    AttemptSnapshot@ attempt;
-    array<PlayerSnapshot@> players;
-    array<AttemptSnapshot@> attempts;
+    RoundEntry@ entry;
+    array<RoundEntry@> entries;
     MapSnapshot@ map;
     ModeSnapshot@ mode;
     uint checkpointIndex;
@@ -116,10 +117,10 @@ class CapturedEvent
     string turnId;
     string mapUid;
     array<string> attemptIds;
-    array<string> participantIds;
+    array<string> playerIds;
     string attemptId;
     bool captureComplete;
-    string participantId;
+    string playerId;
     string scoreMode;
     string confirmedName;
     int timeMs = -1;

@@ -183,13 +183,6 @@ components:
           type: string
           format: date-time
           description: RFC 3339 UTC timestamp with millisecond precision.
-        durationMs:
-          type: integer
-          format: int64
-          minimum: 0
-          description: In-game race timer when the event occurred.
-        round:
-          $ref: '#/components/schemas/Round'
         source:
           $ref: '#/components/schemas/Source'
     RaceEvent:
@@ -197,6 +190,14 @@ components:
         - $ref: '#/components/schemas/BaseEvent'
         - type: object
           required: [round, durationMs]
+          properties:
+            round:
+              $ref: '#/components/schemas/Round'
+            durationMs:
+              type: integer
+              format: int64
+              minimum: 0
+              description: In-game race timer when the event occurred.
     Source:
       type: object
       additionalProperties: true
@@ -234,21 +235,19 @@ components:
         totalPlayers:
           type: integer
           minimum: 1
-          description: >-
-            Roster size fixed at round start. Equals both start.players.length
-            and start.attempts.length.
+          description: Fixed at round start and equal to start.entries.length.
     Player:
       type: object
       additionalProperties: true
-      required: [playerIndex]
+      required: [playerId]
       properties:
         attemptId: false
-        participantId: false
         sessionId: false
         turnId: false
-        playerIndex:
-          type: integer
-          minimum: 0
+        playerId:
+          type: string
+          format: uuid
+          description: Local player UUID. Follows the engine racer in ordinary play, a Hot Seat slot for a session or an Arcade player for one turn. Unverified shared racers get a fresh ID per attempt.
         name:
           type: string
           description: Display name from the game API; not necessarily the human name entered in local multiplayer.
@@ -266,23 +265,15 @@ components:
             Ubisoft/Nadeo WebServices account ID. Available in Trackmania Next;
             omitted when the runtime does not expose it.
     Attempt:
-      description: One participant’s run within a round. A respawn preserves the attempt. A timer restart creates a new round and new attempts.
+      description: One player’s run within a round. A respawn preserves the attempt. A timer restart creates a new round and new attempts.
       type: object
       additionalProperties: false
-      required: [playerIndex, attemptId, participantId]
+      required: [attemptId]
       properties:
-        playerIndex:
-          type: integer
-          minimum: 0
-          description: Joins this attempt to the race player metadata at the same index.
         attemptId:
           type: string
           format: uuid
-          description: Fresh run UUID; retained across respawns, replaced on a new run.
-        participantId:
-          type: string
-          format: uuid
-          description: Local participant UUID independent of names and accounts. Ordinary modes track the observed engine racer; verified Hot Seat tracks the human slot and arcade tracks the participant within its turn. Not a permanent person identity.
+          description: Fresh run UUID, retained across respawns and replaced on a new run.
         sessionId:
           type: string
           format: uuid
@@ -291,18 +282,18 @@ components:
           type: string
           format: uuid
           description: Standard Turbo Arcade turn grouping the rounds played before one score submission, when available.
+    Entry:
+      type: object
+      required: [player, attempt]
+      properties:
+        player:
+          $ref: '#/components/schemas/Player'
+        attempt:
+          $ref: '#/components/schemas/Attempt'
     PlayerEvent:
       allOf:
         - $ref: '#/components/schemas/RaceEvent'
-        - type: object
-          additionalProperties: true
-          required: [player, attempt]
-          properties:
-            attempt:
-              $ref: '#/components/schemas/Attempt'
-            player:
-              $ref: '#/components/schemas/Player'
-              description: Full snapshot of the player associated with the event.
+        - $ref: '#/components/schemas/Entry'
     Checkpoint:
       type: object
       additionalProperties: true
@@ -491,25 +482,19 @@ components:
         - $ref: '#/components/schemas/RaceEvent'
         - type: object
           additionalProperties: true
-          required: [type, players, attempts, map, mode]
+          required: [type, entries, map, mode]
           properties:
             type:
               type: string
               minLength: 1
               enum: [start]
               description: The start event is emitted when a fully captured round begins.
-            players:
+            entries:
               type: array
               minItems: 1
               items:
-                $ref: '#/components/schemas/Player'
-              description: Ordered so players[i].playerIndex equals i.
-            attempts:
-              type: array
-              minItems: 1
-              items:
-                $ref: '#/components/schemas/Attempt'
-              description: One attempt per player; attempts[i].playerIndex equals players[i].playerIndex.
+                $ref: '#/components/schemas/Entry'
+              description: One entry per player in starting order. Later player events repeat the same player and attempt.
             map:
               oneOf:
                 - $ref: '#/components/schemas/Map'
@@ -608,30 +593,32 @@ components:
       allOf:
         - $ref: '#/components/schemas/SessionEvent'
         - type: object
-          required: [participantId, name]
+          required: [playerId, name]
           properties:
             type:
               type: string
               enum: [player_name]
-            participantId:
+            playerId:
               type: string
               format: uuid
+              description: The same local UUID as player.playerId in the race entry.
             name:
               type: string
               minLength: 1
-              description: First explicitly confirmed name or a confirmed change; identical already-confirmed edits and participant switches emit nothing.
+              description: First explicitly confirmed name or a confirmed change; identical already-confirmed edits and slot switches emit nothing.
     HotSeatScoreEvent:
       allOf:
         - $ref: '#/components/schemas/SessionEvent'
         - type: object
-          required: [participantId, mode, mapUid, attemptId, result]
+          required: [playerId, mode, mapUid, attemptId, result]
           properties:
             type:
               type: string
               enum: [score]
-            participantId:
+            playerId:
               type: string
               format: uuid
+              description: The same local UUID as player.playerId in the race entry.
             mode:
               type: string
               enum: [hot-seat]
@@ -648,7 +635,7 @@ components:
                 name:
                   type: string
                   minLength: 1
-              description: Omitted entirely until a name is explicitly confirmed for this participant.
+              description: Omitted entirely until a name is explicitly confirmed for this player.
             result:
               type: object
               required: [status, timeMs]
@@ -660,7 +647,7 @@ components:
                   type: integer
                   format: int64
                   minimum: 0
-                  description: Authoritative completed-attempt time, not the participant's historical best.
+                  description: Authoritative completed-attempt time, not the player's historical best.
     ArcadeScoreEvent:
       allOf:
         - $ref: '#/components/schemas/SessionEvent'
@@ -672,17 +659,17 @@ components:
               mapUid,
               player,
               attemptIds,
-              participantIds,
+              playerIds,
               captureComplete,
             ]
           properties:
-            participantIds:
+            playerIds:
               type: array
               uniqueItems: true
               items:
                 type: string
                 format: uuid
-              description: Captured participants in this turn, in first-capture order.
+              description: Distinct player.playerId values from the captured attempts, in first-capture order.
             type:
               type: string
               enum: [score]

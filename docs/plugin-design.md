@@ -5,14 +5,14 @@ Standard Turbo Arcade and Hot Seat also report confirmed names and scores.
 
 ## Glossary
 
-| Term         | Definition                                             | Example                                          |
-| ------------ | ------------------------------------------------------ | ------------------------------------------------ |
-| Session      | A series of rounds in Turbo Arcade or Hot Seat.        | Two friends alternate runs in Hot Seat.          |
-| Turn         | The rounds that count toward one Arcade score.         | Three runs, one leaderboard entry.               |
-| Round        | One timed race shared by all starting players.         | Four split-screen players share one round.       |
-| Attempt      | One participant's run in a round.                      | Four split-screen players make four attempts.    |
-| Participant  | A local racer or human player slot.                    | A Hot Seat player keeps their ID after a rename. |
-| Player index | A player's zero-based position in the starting roster. | The second player has index `1`.                 |
+| Term    | Definition                                       | Example                                          |
+| ------- | ------------------------------------------------ | ------------------------------------------------ |
+| Session | A series of rounds in Turbo Arcade or Hot Seat.  | Two friends alternate runs in Hot Seat.          |
+| Turn    | The rounds that count toward one Arcade score.   | Three runs, one leaderboard entry.               |
+| Round   | One timed race shared by all starting players.   | Four split-screen players share one round.       |
+| Attempt | One player's run in a round.                     | Four split-screen players make four attempts.    |
+| Player  | A local racer or human player slot.              | A Hot Seat player keeps their ID after a rename. |
+| Entry   | One player paired with their attempt in a round. | A two-player start has two entries.              |
 
 ## Supported Games and Modes
 
@@ -27,12 +27,12 @@ Next checks its [dependencies](../README.md#dependencies) at startup.
 game-specific detection behind adapter interfaces and guard integration
 points with the appropriate game define.
 
-### Participant identity
+### Player identity
 
-Both adapters use `ParticipantRegistry` to assign local UUIDs to engine
-players. `RoundTracker` freezes player metadata and attempts at start, then
-matches engine handles even when the roster shrinks. See [participant
-lifetimes](webhook-contract.md#participant-lifetime) for the mode-specific rules.
+Both adapters use `PlayerRegistry` to assign local UUIDs to engine
+players. `RoundTracker` freezes each player and attempt as one entry, then
+matches engine handles even when the roster shrinks. See [player ID
+lifetimes](webhook-contract.md#player-id-lifetime) for the mode-specific rules.
 
 ### Turbo session events
 
@@ -43,7 +43,7 @@ exception disables the affected service until reload. Race capture continues.
 - **Arcade** tracks phases and credits across rounds. A changed name trigger
   followed by a cleared insertion index confirms a score. The transient
   `ScoreWritten` flag alone is insufficient. A lifecycle gap clears pending
-  associations. Overflow beyond 256 attempts or 16 participants suppresses
+  associations. Overflow beyond 256 attempts or 16 players suppresses
   the score.
 - **Hot Seat** uses `Net_NbPlayer` for up to 16 human slots sharing one engine
   player (`Net_NbPlayers`). Roster selection, restart, generation or size

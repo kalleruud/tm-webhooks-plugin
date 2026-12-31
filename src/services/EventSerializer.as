@@ -6,7 +6,7 @@ void PutNonEmptyString(Json::Value@ json, const string &in key, const string &in
 Json::Value@ SerializePlayer(PlayerSnapshot@ player)
 {
     Json::Value@ json = Json::Object();
-    json["playerIndex"] = player.playerIndex;
+    json["playerId"] = player.playerId;
     PutNonEmptyString(json, "name", player.name);
     PutNonEmptyString(json, "login", player.login);
     PutNonEmptyString(json, "localId", player.localId);
@@ -44,12 +44,16 @@ void PutPositions(Json::Value@ json, const string &in key, const array<vec3> &in
 Json::Value@ SerializeAttempt(AttemptSnapshot@ attempt)
 {
     Json::Value@ json = Json::Object();
-    json["playerIndex"] = attempt.playerIndex;
     json["attemptId"] = attempt.attemptId;
-    json["participantId"] = attempt.participantId;
     PutNonEmptyString(json, "sessionId", attempt.sessionId);
     PutNonEmptyString(json, "turnId", attempt.turnId);
     return json;
+}
+
+void PutEntry(Json::Value@ json, RoundEntry@ entry)
+{
+    json["player"] = SerializePlayer(entry.player);
+    json["attempt"] = SerializeAttempt(entry.attempt);
 }
 
 Json::Value@ SerializeMap(MapSnapshot@ map)
@@ -116,7 +120,7 @@ string SerializeEvent(CapturedEvent@ event)
 
     if (event.eventType == "player_name") {
         json["sessionId"] = event.sessionId;
-        json["participantId"] = event.participantId;
+        json["playerId"] = event.playerId;
         json["name"] = event.confirmedName;
     } else if (event.eventType == "score") {
         json["sessionId"] = event.sessionId;
@@ -133,11 +137,11 @@ string SerializeEvent(CapturedEvent@ event)
             for (uint i = 0; i < event.attemptIds.Length; i++) attempts.Add(event.attemptIds[i]);
             json["attemptIds"] = attempts;
             json["captureComplete"] = event.captureComplete;
-            Json::Value@ participants = Json::Array();
-            for (uint i = 0; i < event.participantIds.Length; i++) participants.Add(event.participantIds[i]);
-            json["participantIds"] = participants;
+            Json::Value@ players = Json::Array();
+            for (uint i = 0; i < event.playerIds.Length; i++) players.Add(event.playerIds[i]);
+            json["playerIds"] = players;
         } else if (event.scoreMode == "hot-seat") {
-            json["participantId"] = event.participantId;
+            json["playerId"] = event.playerId;
             json["attemptId"] = event.attemptId;
             Json::Value@ result = Json::Object();
             result["status"] = "finished";
@@ -145,19 +149,19 @@ string SerializeEvent(CapturedEvent@ event)
             json["result"] = result;
         }
     } else if (event.eventType == "start") {
-        Json::Value@ players = Json::Array();
-        for (uint i = 0; i < event.players.Length; i++) players.Add(SerializePlayer(event.players[i]));
-        json["players"] = players;
-        Json::Value@ attempts = Json::Array();
-        for (uint i = 0; i < event.attempts.Length; i++) attempts.Add(SerializeAttempt(event.attempts[i]));
-        json["attempts"] = attempts;
+        Json::Value@ entries = Json::Array();
+        for (uint i = 0; i < event.entries.Length; i++) {
+            Json::Value@ item = Json::Object();
+            PutEntry(item, event.entries[i]);
+            entries.Add(item);
+        }
+        json["entries"] = entries;
         json["map"] = SerializeMap(event.map);
         json["mode"] = SerializeMode(event.mode);
     } else if (event.eventType == "end") {
         PutNonEmptyString(json, "endReason", event.endReason);
     } else {
-        json["player"] = SerializePlayer(event.player);
-        json["attempt"] = SerializeAttempt(event.attempt);
+        PutEntry(json, event.entry);
         if (event.eventType != "first_throttle") {
             Json::Value@ checkpoint = Json::Object();
             checkpoint["checkpointIndex"] = event.checkpointIndex;

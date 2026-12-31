@@ -15,7 +15,7 @@ class TurboGameAdapter : GameAdapter
     bool restartCandidate;
     uint endPendingSince;
 
-    ParticipantRegistry participants;
+    PlayerRegistry playerRegistry;
 
     GameObservation@ Observe()
     {
@@ -28,7 +28,7 @@ class TurboGameAdapter : GameAdapter
             pendingEndReason = "";
         }
         if (!observation.local) {
-            participants.Clear();
+            playerRegistry.Clear();
             startArmed = false;
         }
         return observation;
@@ -56,14 +56,14 @@ class TurboGameAdapter : GameAdapter
             return observation;
         }
         auto playground = app.CurrentPlayground;
-        participants.RetainPresent(playground);
+        playerRegistry.RetainPresent(playground);
         observation.local = playground.GameTerminals.Length > 0;
         if (!observation.local) {
             LogTurboState("local", "Turbo capture paused: no local game terminal was detected.");
             return observation;
         }
         if (lastMap != app.Challenge.IdName) {
-            participants.Clear();
+            playerRegistry.Clear();
             lastMap = app.Challenge.IdName;
             throttles.Resize(0);
             activeRoundKey = "";
@@ -118,7 +118,7 @@ class TurboGameAdapter : GameAdapter
             if (candidateRoundKey != activeRoundKey) continue;
             auto racer = playground.Players[i];
             string scope = app.PlaygroundScript.ServerModeName + ":" + playground.GameTerminals.Length;
-            auto state = observation.AddPlayer(racer, participants.ParticipantId(racer, scope));
+            auto state = observation.AddPlayer(racer, playerRegistry.PlayerId(racer, scope));
             auto player = state.player;
             player.name = tmPlayer.Name;
             player.login = tmPlayer.Login;

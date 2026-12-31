@@ -1,5 +1,5 @@
 #if TURBO
-class HotSeatParticipant
+class HotSeatPlayer
 {
     string id;
     string name;
@@ -19,7 +19,7 @@ class TurboHotSeatCapture
     int previousHandover;
     bool disabled;
     string scoredAttempt;
-    array<HotSeatParticipant@> participants;
+    array<HotSeatPlayer@> players;
 
     TurboHotSeatCapture(WebhookDelivery@ sender) { @delivery = sender; }
 
@@ -36,7 +36,7 @@ class TurboHotSeatCapture
         sessionId = "";
         mapUid = "";
         generation = -1;
-        participants.Resize(0);
+        players.Resize(0);
         previousSlot = -1;
         scoredAttempt = "";
     }
@@ -79,7 +79,7 @@ class TurboHotSeatCapture
             return;
         }
         if (scopeScript !is app.PlaygroundScript || scopeUI !is ui || mapUid != app.Challenge.IdName ||
-            generation != rosterGeneration || participants.Length != uint(count)) {
+            generation != rosterGeneration || players.Length != uint(count)) {
             Reset();
             @scopeScript = app.PlaygroundScript;
             @scopeUI = ui;
@@ -87,21 +87,21 @@ class TurboHotSeatCapture
             generation = rosterGeneration;
             sessionId = CreateUuidV4();
             sequence = 0;
-            participants.Resize(count);
-            for (uint i = 0; i < participants.Length; i++) {
-                @participants[i] = HotSeatParticipant();
-                participants[i].id = CreateUuidV4();
+            players.Resize(count);
+            for (uint i = 0; i < players.Length; i++) {
+                @players[i] = HotSeatPlayer();
+                players[i].id = CreateUuidV4();
             }
         }
-        auto participant = participants[currentSlot];
+        auto player = players[currentSlot];
         // Ignore stale initial names and ambiguous confirmation/slot switches.
         // The script confirms the name for the current slot before starting it.
         if (currentSlot == previousSlot && handover == previousHandover &&
             trigger > 0 && trigger != previousTrigger && (phase == 0 || phase == 1)) {
             string name;
-            if (ReadTurboUiText(dump, "netwrite", "LibTMC_ScoresTable_NewName", name) && name.Length > 0 && name != participant.name) {
-                participant.name = name;
-                CapturedEvent@ event = NewEvent("player_name", participant.id);
+            if (ReadTurboUiText(dump, "netwrite", "LibTMC_ScoresTable_NewName", name) && name.Length > 0 && name != player.name) {
+                player.name = name;
+                CapturedEvent@ event = NewEvent("player_name", player.id);
                 event.confirmedName = name;
                 delivery.Enqueue(event);
             }
@@ -110,9 +110,9 @@ class TurboHotSeatCapture
         previousHandover = handover;
         previousTrigger = trigger;
         for (uint i = 0; i < observation.playerStates.Length; i++) {
-            auto attempt = observation.playerStates[i].attempt;
-            attempt.sessionId = sessionId;
-            attempt.participantId = participant.id;
+            auto state = observation.playerStates[i];
+            state.attempt.sessionId = sessionId;
+            state.player.playerId = player.id;
         }
     }
 
@@ -121,14 +121,14 @@ class TurboHotSeatCapture
         if (previousSlot < 0 || !round.running || observation is null || !observation.active || round.roundKey != observation.roundKey) return;
         for (uint i = 0; i < observation.playerStates.Length; i++) {
             auto state = observation.playerStates[i];
-            int index = round.RacerIndex(state);
-            if (index < 0 || !state.finished || state.finishDurationMs < 0) continue;
-            auto snapshot = round.attempts[index];
-            if (snapshot.sessionId != sessionId || snapshot.attemptId == scoredAttempt ||
-                !round.tracked[index].finishEmitted) continue;
-            HotSeatParticipant@ owner;
-            for (uint p = 0; p < participants.Length; p++) {
-                if (participants[p].id == snapshot.participantId) { @owner = participants[p]; break; }
+            if (!state.finished || state.finishDurationMs < 0) continue;
+            auto tracked = round.FindRacer(state);
+            if (tracked is null || !tracked.finishEmitted) continue;
+            AttemptSnapshot@ attempt = tracked.entry.attempt;
+            if (attempt.sessionId != sessionId || attempt.attemptId == scoredAttempt) continue;
+            HotSeatPlayer@ owner;
+            for (uint p = 0; p < players.Length; p++) {
+                if (players[p].id == tracked.entry.player.playerId) { @owner = players[p]; break; }
             }
             if (owner is null) continue;
             // The frozen attempt identity, not engine name/login or finish time,
@@ -137,18 +137,18 @@ class TurboHotSeatCapture
             event.scoreMode = "hot-seat";
             event.mapUid = mapUid;
             event.timeMs = state.finishDurationMs;
-            event.attemptId = snapshot.attemptId;
+            event.attemptId = attempt.attemptId;
             event.confirmedName = owner.name;
-            scoredAttempt = snapshot.attemptId;
+            scoredAttempt = attempt.attemptId;
             delivery.Enqueue(event);
         }
     }
 
-    CapturedEvent@ NewEvent(const string &in type, const string &in participantId)
+    CapturedEvent@ NewEvent(const string &in type, const string &in playerId)
     {
         CapturedEvent@ event = CapturedEvent(type, sequence++);
         event.sessionId = sessionId;
-        event.participantId = participantId;
+        event.playerId = playerId;
         return event;
     }
 }

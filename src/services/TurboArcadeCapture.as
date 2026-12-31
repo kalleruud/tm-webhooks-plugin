@@ -21,9 +21,9 @@ class TurboArcadeCapture
     string submittedName;
     string lastRoundId;
     array<string> attempts;
-    array<string> participantIds;
-    array<string> participantSources;
-    array<string> capturedParticipantIds;
+    array<string> playerIds;
+    array<string> playerSources;
+    array<string> capturedPlayerIds;
 
     TurboArcadeCapture(WebhookDelivery@ sender) { @delivery = sender; }
 
@@ -31,9 +31,9 @@ class TurboArcadeCapture
     {
         turnId = "";
         attempts.Resize(0);
-        participantIds.Resize(0);
-        participantSources.Resize(0);
-        capturedParticipantIds.Resize(0);
+        playerIds.Resize(0);
+        playerSources.Resize(0);
+        capturedPlayerIds.Resize(0);
         submittedName = "";
         pendingIndex = -1;
         complete = false;
@@ -150,17 +150,17 @@ class TurboArcadeCapture
         if (phase == -1 && submittedName.Length == 0) ClearTurn();
         if (turnId.Length == 0) return;
         for (uint i = 0; i < observation.playerStates.Length; i++) {
-            auto attempt = observation.playerStates[i].attempt;
-            int participant = participantSources.Find(attempt.participantId);
-            if (participant < 0) {
-                if (participantIds.Length >= 16) { complete = false; overflow = true; continue; }
-                participant = int(participantIds.Length);
-                participantSources.InsertLast(attempt.participantId);
-                participantIds.InsertLast(CreateUuidV4());
+            auto state = observation.playerStates[i];
+            int slot = playerSources.Find(state.player.playerId);
+            if (slot < 0) {
+                if (playerIds.Length >= 16) { complete = false; overflow = true; continue; }
+                slot = int(playerIds.Length);
+                playerSources.InsertLast(state.player.playerId);
+                playerIds.InsertLast(CreateUuidV4());
             }
-            attempt.sessionId = sessionId;
-            attempt.turnId = turnId;
-            attempt.participantId = participantIds[participant];
+            state.attempt.sessionId = sessionId;
+            state.attempt.turnId = turnId;
+            state.player.playerId = playerIds[slot];
         }
     }
 
@@ -168,8 +168,9 @@ class TurboArcadeCapture
     {
         if (turnId.Length == 0 || !round.running || round.roundId == lastRoundId) return;
         lastRoundId = round.roundId;
-        for (uint i = 0; i < round.attempts.Length; i++) {
-            auto attempt = round.attempts[i];
+        for (uint i = 0; i < round.tracked.Length; i++) {
+            RoundEntry@ entry = round.tracked[i].entry;
+            AttemptSnapshot@ attempt = entry.attempt;
             if (attempt.sessionId != sessionId || attempt.turnId != turnId) { complete = false; continue; }
             if (attempts.Length >= 256) {
                 if (!overflow) warn("[arcade] Turn exceeded 256 captured attempts; score suppressed.");
@@ -177,8 +178,8 @@ class TurboArcadeCapture
                 continue;
             }
             attempts.InsertLast(attempt.attemptId);
-            if (capturedParticipantIds.Find(attempt.participantId) < 0) {
-                capturedParticipantIds.InsertLast(attempt.participantId);
+            if (capturedPlayerIds.Find(entry.player.playerId) < 0) {
+                capturedPlayerIds.InsertLast(entry.player.playerId);
             }
         }
     }
@@ -191,7 +192,7 @@ class TurboArcadeCapture
         event.turnId = turnId;
         event.mapUid = mapUid;
         event.attemptIds = attempts;
-        event.participantIds = capturedParticipantIds;
+        event.playerIds = capturedPlayerIds;
         event.captureComplete = complete;
         event.confirmedName = submittedName;
         delivery.Enqueue(event);

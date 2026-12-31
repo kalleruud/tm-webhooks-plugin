@@ -4,7 +4,7 @@ interface GameAdapter
 }
 
 // Both games expose the same engine player handles, even in shared-profile modes.
-class ParticipantRegistry
+class PlayerRegistry
 {
     array<CGamePlayer@> racers;
     array<string> ids;
@@ -30,7 +30,7 @@ class ParticipantRegistry
         }
     }
 
-    string ParticipantId(CGamePlayer@ racer, const string &in mode)
+    string PlayerId(CGamePlayer@ racer, const string &in mode)
     {
         if (scope != mode) {
             Clear();
@@ -50,10 +50,10 @@ class ParticipantRegistry
 LaunchThrottle@ ThrottleFor(array<LaunchThrottle@>@ players, uint id)
 {
     for (uint i = 0; i < players.Length; i++) {
-        if (players[i].playerId == id) return players[i];
+        if (players[i].enginePlayerId == id) return players[i];
     }
     LaunchThrottle@ input = LaunchThrottle();
-    input.playerId = id;
+    input.enginePlayerId = id;
     players.InsertLast(input);
     return input;
 }

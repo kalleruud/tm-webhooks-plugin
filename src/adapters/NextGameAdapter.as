@@ -11,7 +11,7 @@ class NextGameAdapter : GameAdapter
     uint replacementSpawnIndex;
     array<LaunchThrottle@> throttles;
 
-    ParticipantRegistry participants;
+    PlayerRegistry playerRegistry;
 
     GameObservation@ Observe()
     {
@@ -19,13 +19,13 @@ class NextGameAdapter : GameAdapter
         GameObservation@ observation = GameObservation();
         CTrackMania@ app = cast<CTrackMania>(GetApp());
         if (app is null || app.CurrentPlayground is null || app.RootMap is null) {
-            participants.Clear();
+            playerRegistry.Clear();
             EndInterruptedRound(observation);
             return observation;
         }
         if (lastMap != app.RootMap.IdName) {
             bool mapChangedDuringRound = lastMap.Length > 0 && roundActive;
-            participants.Clear();
+            playerRegistry.Clear();
             lastMap = app.RootMap.IdName;
             throttles.Resize(0);
             ResetRound();
@@ -42,7 +42,7 @@ class NextGameAdapter : GameAdapter
             return observation;
         }
         if (!app.Network.PlaygroundClientScriptAPI.IsServerOrSolo) {
-            participants.Clear();
+            playerRegistry.Clear();
             throttles.Resize(0);
             EndInterruptedRound(observation);
             return observation;
@@ -50,7 +50,7 @@ class NextGameAdapter : GameAdapter
         observation.local = true;
         @observation.map = ReadNextMap(app);
         auto playground = app.CurrentPlayground;
-        participants.RetainPresent(playground);
+        playerRegistry.RetainPresent(playground);
         bool playerDriving;
         for (uint i = 0; i < playground.GameTerminals.Length; i++) {
             auto terminal = playground.GameTerminals[i];
@@ -91,7 +91,7 @@ class NextGameAdapter : GameAdapter
             if (!roundActive || feedPlayer.SpawnIndex != activeSpawnIndex) continue;
             auto racer = playground.Players[i];
             string scope = NextServerModeName(app) + ":" + playground.GameTerminals.Length;
-            auto state = observation.AddPlayer(racer, participants.ParticipantId(racer, scope));
+            auto state = observation.AddPlayer(racer, playerRegistry.PlayerId(racer, scope));
             auto player = state.player;
             player.name = smPlayer.User.Name;
             player.login = feedPlayer.Login;
