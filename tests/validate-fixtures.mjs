@@ -257,8 +257,14 @@ for (const event of [arcade, score]) {
   assert.equal(event.type, 'score')
   assert.match(event.player.playerId, uuid)
   event.attemptIds.forEach(id => assert.match(id, uuid))
-  assert.equal(typeof event.captureComplete, 'boolean')
-  for (const key of ['playerId', 'playerIds', 'attemptId'])
+  assert.ok(event.attemptIds.length > 0)
+  for (const key of [
+    'playerId',
+    'playerIds',
+    'attemptId',
+    'mapUid',
+    'captureComplete',
+  ])
     assert.ok(!(key in event))
 }
 assert.match(arcade.turnId, uuid)
@@ -270,7 +276,6 @@ assert.equal(score.player.playerId, name.playerId)
 assert.equal(score.player.name, name.name)
 assert.equal(score.sequence, name.sequence + 1)
 assert.equal(score.attemptIds.length, 1)
-assert.equal(score.captureComplete, true)
 assert.equal(score.result.status, 'finished')
 assert.ok(Number.isInteger(score.result.timeMs) && score.result.timeMs >= 0)
 console.log('Validated arcade score and Hot Seat name/score payloads.')

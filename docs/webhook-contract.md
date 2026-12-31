@@ -456,18 +456,16 @@ player fields.
 
 ### `score`
 
-Every score belongs to one player. Match `player.playerId` and each ID in
-`attemptIds` to the corresponding [start entry](#entry). Read the game mode
-from `start.mode`.
+Every score belongs to one player and references at least one captured attempt.
+Match `player.playerId` and each ID in `attemptIds` to a [start entry](#entry).
+Read the map and mode from `start.map` and `start.mode`.
 
 | Additional field  | Type                 | Description                     | Rules                                   |
 | ----------------- | -------------------- | ------------------------------- | --------------------------------------- |
 | `sessionId`       | UUID string          | Local session                   | Required                                |
-| `mapUid`          | string               | Map identifier                  | Required, nonempty                      |
 | `player.playerId` | UUID string          | Score owner                     | Required, even before name confirmation |
 | `player.name`     | string               | Confirmed name                  | Omitted until confirmed in Hot Seat     |
 | `attemptIds`      | UUID[]               | This player's captured attempts | Required, unique, in capture order      |
-| `captureComplete` | boolean              | All attempts were captured      | Required, always true in Hot Seat       |
 | `turnId`          | UUID string          | Arcade turn                     | Required only in Arcade                 |
 | `result.status`   | string               | `finished`                      | Required only in Hot Seat               |
 | `result.timeMs`   | non-negative integer | Finish time in milliseconds     | Required only in Hot Seat               |
@@ -479,10 +477,9 @@ even if it repeats. Defaults, timeouts and stale triggers emit nothing.
 The turn can span several rounds. Rank, time and best attempt are omitted
 because the leaderboard match is unverified.
 
-Ending a turn after one attempt can give `captureComplete: true`. Missing an
-earlier attempt sets it to false, even if the only recorded attempt finished.
-A late capture can leave `attemptIds` empty.
-A new turn gets a fresh player ID. More than 256 attempts suppress the score.
+Each turn gets a fresh player ID. If capture starts late, the score lists only
+the attempts observed in that turn. Zero or more than 256 captured attempts
+suppress the score.
 
 ```json
 {
@@ -498,7 +495,6 @@ A new turn gets a fresh player ID. More than 256 attempts suppress the score.
   },
   "sessionId": "08b71b17-dfa7-421b-895c-b28c2e55dbe3",
   "turnId": "1367e330-058b-4a5c-b816-c1ffd437d9a9",
-  "mapUid": "ExampleMapUid",
   "player": {
     "playerId": "35340a39-0348-405f-85ba-d6e35ea8075d",
     "name": "2222"
@@ -507,8 +503,7 @@ A new turn gets a fresh player ID. More than 256 attempts suppress the score.
     "57ef73e9-9407-4219-a08f-f4dd8e79c558",
     "bc2d8fa8-2f06-4753-b102-62df6c17b543",
     "b019acd8-ed7f-439c-8596-d5a5f78a92e3"
-  ],
-  "captureComplete": true
+  ]
 }
 ```
 
@@ -532,13 +527,11 @@ name. The same slot keeps its ID through handovers and renames.
     "game": "turbo"
   },
   "sessionId": "0e4cb220-49d7-4c84-a42b-e4d21c212947",
-  "mapUid": "ExampleMapUid",
   "player": {
     "playerId": "d2d1593a-ae5b-4fcf-9cdc-ecfd2530bce2",
     "name": "7777"
   },
   "attemptIds": ["8d11a937-9e19-4382-97b7-0fcea4f1b10b"],
-  "captureComplete": true,
   "result": {
     "status": "finished",
     "timeMs": 26398

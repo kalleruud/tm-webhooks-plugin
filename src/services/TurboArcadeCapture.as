@@ -14,9 +14,7 @@ class TurboArcadeCapture
     int scopePlayers = -1;
     bool baseline;
     bool disabled;
-    bool complete;
     bool overflow;
-    uint attemptsAtCreditChange;
     int pendingIndex = -1;
     string submittedName;
     string lastRoundId;
@@ -32,9 +30,7 @@ class TurboArcadeCapture
         playerId = "";
         submittedName = "";
         pendingIndex = -1;
-        complete = false;
         overflow = false;
-        attemptsAtCreditChange = 0;
         lastRoundId = "";
     }
 
@@ -57,13 +53,12 @@ class TurboArcadeCapture
         scopePlayers = -1;
     }
 
-    void BeginTurn(bool full)
+    void BeginTurn()
     {
         ClearTurn();
         turnId = CreateUuidV4();
         // The same player owns every attempt, even if the engine recreates the racer.
         playerId = CreateUuidV4();
-        complete = full;
     }
 
     void BeforeRound(GameObservation@ observation)
@@ -125,14 +120,8 @@ class TurboArcadeCapture
         scopePlayers = players;
         bool replaced = baseline && ((previousPhase == -1 && phase >= 0) ||
             (credits > previousCredits && credits == 2 && phase <= 1));
-        if (replaced) BeginTurn(previousPhase == -1 && phase == 0 && credits == 2);
-        else if (turnId.Length == 0 && phase >= 0) BeginTurn(false);
+        if (replaced || (turnId.Length == 0 && phase >= 0)) BeginTurn();
 
-        if (!replaced && baseline && credits >= 0 && credits < previousCredits) {
-            if (previousCredits - credits != 1 || attempts.Length <= attemptsAtCreditChange) complete = false;
-            attemptsAtCreditChange = attempts.Length;
-        }
-        if (baseline && previousPhase != 3 && phase == 3 && attempts.Length <= attemptsAtCreditChange) complete = false;
         if (index >= 0 && turnId.Length > 0) pendingIndex = index;
         if (baseline && trigger != previousTrigger && trigger > 0 && pendingIndex >= 0 && turnId.Length > 0) {
             submittedName = "";
@@ -144,8 +133,10 @@ class TurboArcadeCapture
         baseline = true;
         // Commit is observed separately from the transient ScoreWritten boolean.
         // WriteName clears the insertion index; a timeout never advances trigger.
-        if (submittedName.Length > 0 && index == -1 && (phase == 3 || phase == -1) && !overflow) EmitScore();
-        if (phase == -1 && submittedName.Length == 0) ClearTurn();
+        if (submittedName.Length > 0 && index == -1 && (phase == 3 || phase == -1)) {
+            if (attempts.Length > 0 && !overflow) EmitScore();
+            ClearTurn();
+        } else if (phase == -1 && submittedName.Length == 0) ClearTurn();
         if (turnId.Length == 0 || observation.playerStates.Length != 1) return;
         auto state = observation.playerStates[0];
         state.attempt.sessionId = sessionId;
@@ -157,12 +148,9 @@ class TurboArcadeCapture
     {
         if (turnId.Length == 0 || !round.running || round.roundId == lastRoundId) return;
         lastRoundId = round.roundId;
-        if (round.tracked.Length != 1) { complete = false; return; }
+        if (round.tracked.Length != 1) return;
         RoundEntry@ entry = round.tracked[0].entry;
-        if (entry.player.playerId != playerId || entry.attempt.sessionId != sessionId || entry.attempt.turnId != turnId) {
-            complete = false;
-            return;
-        }
+        if (entry.player.playerId != playerId || entry.attempt.sessionId != sessionId || entry.attempt.turnId != turnId) return;
         if (attempts.Length >= 256) {
             if (!overflow) warn("[arcade] Turn exceeded 256 captured attempts; score suppressed.");
             overflow = true;
@@ -176,13 +164,10 @@ class TurboArcadeCapture
         CapturedEvent@ event = CapturedEvent("score", sequence++);
         event.sessionId = sessionId;
         event.turnId = turnId;
-        event.mapUid = mapUid;
         event.attemptIds = attempts;
         event.playerId = playerId;
-        event.captureComplete = complete && attempts.Length > 0;
         event.confirmedName = submittedName;
         delivery.Enqueue(event);
-        ClearTurn();
     }
 }
 #endif

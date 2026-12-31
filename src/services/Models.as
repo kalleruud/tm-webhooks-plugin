@@ -115,9 +115,7 @@ class CapturedEvent
     string endReason;
     string sessionId;
     string turnId;
-    string mapUid;
     array<string> attemptIds;
-    bool captureComplete;
     string playerId;
     string confirmedName;
     int timeMs = -1;

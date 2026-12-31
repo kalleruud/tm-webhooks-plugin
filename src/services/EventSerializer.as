@@ -124,7 +124,6 @@ string SerializeEvent(CapturedEvent@ event)
         json["name"] = event.confirmedName;
     } else if (event.eventType == "score") {
         json["sessionId"] = event.sessionId;
-        json["mapUid"] = event.mapUid;
         PutNonEmptyString(json, "turnId", event.turnId);
         Json::Value@ player = Json::Object();
         player["playerId"] = event.playerId;
@@ -133,7 +132,6 @@ string SerializeEvent(CapturedEvent@ event)
         Json::Value@ attempts = Json::Array();
         for (uint i = 0; i < event.attemptIds.Length; i++) attempts.Add(event.attemptIds[i]);
         json["attemptIds"] = attempts;
-        json["captureComplete"] = event.captureComplete;
         if (event.timeMs >= 0) {
             Json::Value@ result = Json::Object();
             result["status"] = "finished";

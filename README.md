@@ -21,7 +21,7 @@ Capture requires a verified local playground. All modes emit race events
 Two standard Turbo modes also emit session events.
 
 - **Arcade** sends a [score](docs/webhook-contract.md#score)
-  when the player confirms a leaderboard name and the game saves it.
+  when the game saves a confirmed name for a turn with captured attempts.
 - **Hot Seat** sends [name changes](docs/webhook-contract.md#player_name-standard-turbo-hot-seat)
   and a [score](docs/webhook-contract.md#score) for each completed attempt.
 

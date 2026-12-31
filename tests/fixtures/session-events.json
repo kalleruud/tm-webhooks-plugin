@@ -12,7 +12,6 @@
     },
     "sessionId": "08b71b17-dfa7-421b-895c-b28c2e55dbe3",
     "turnId": "1367e330-058b-4a5c-b816-c1ffd437d9a9",
-    "mapUid": "ExampleMapUid",
     "player": {
       "playerId": "35340a39-0348-405f-85ba-d6e35ea8075d",
       "name": "2222"
@@ -21,8 +20,7 @@
       "57ef73e9-9407-4219-a08f-f4dd8e79c558",
       "bc2d8fa8-2f06-4753-b102-62df6c17b543",
       "b019acd8-ed7f-439c-8596-d5a5f78a92e3"
-    ],
-    "captureComplete": true
+    ]
   },
   {
     "schemaVersion": "1.1.0",
@@ -51,13 +49,11 @@
       "game": "turbo"
     },
     "sessionId": "0e4cb220-49d7-4c84-a42b-e4d21c212947",
-    "mapUid": "ExampleMapUid",
     "player": {
       "playerId": "d2d1593a-ae5b-4fcf-9cdc-ecfd2530bce2",
       "name": "7777"
     },
     "attemptIds": ["8d11a937-9e19-4382-97b7-0fcea4f1b10b"],
-    "captureComplete": true,
     "result": {
       "status": "finished",
       "timeMs": 26398
