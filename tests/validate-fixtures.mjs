@@ -23,14 +23,16 @@ function assertNoEmptyStrings(value, path = '$') {
   }
 }
 
-function assertEntry({ player, attempt }) {
+function assertEntry({ player, attemptId }) {
   assert.match(player.playerId, uuid)
-  assert.match(attempt.attemptId, uuid)
-  for (const key of ['playerIndex', 'participantId']) {
-    assert.ok(!(key in player) && !(key in attempt))
-  }
-  assert.ok(!('playerId' in attempt) && !('sessionId' in attempt))
-  for (const key of ['attemptId', 'sessionId', 'turnId'])
+  assert.match(attemptId, uuid)
+  for (const key of [
+    'playerIndex',
+    'participantId',
+    'attemptId',
+    'sessionId',
+    'turnId',
+  ])
     assert.ok(!(key in player))
   for (const key of ['name', 'login', 'localId', 'accountId']) {
     if (key in player) assert.equal(typeof player[key], 'string', key)
@@ -73,6 +75,8 @@ function validateFixture(events, expectedEventTypes) {
     assert.ok(!('game' in event))
     assert.match(event.round.roundId, uuid)
     assert.deepEqual(event.round, start.round)
+    assert.equal(event.turnId, start.turnId)
+    assert.ok(!('attempt' in event))
     assert.ok(Number.isInteger(event.durationMs) && event.durationMs >= 0)
 
     if (event.type === 'start') {
@@ -82,9 +86,10 @@ function validateFixture(events, expectedEventTypes) {
       const attempts = new Set()
       for (const entry of event.entries) {
         assertEntry(entry)
-        assert.notEqual(entry.attempt.attemptId, event.round.roundId)
+        assert.ok(!('attempt' in entry) && !('turnId' in entry))
+        assert.notEqual(entry.attemptId, event.round.roundId)
         players.add(entry.player.playerId)
-        attempts.add(entry.attempt.attemptId)
+        attempts.add(entry.attemptId)
       }
       assert.equal(players.size, event.entries.length)
       assert.equal(attempts.size, event.entries.length)
@@ -138,11 +143,11 @@ function validateFixture(events, expectedEventTypes) {
         )
       )
     } else {
-      const { player, attempt } = event
+      const { player, attemptId } = event
       const entry = start.entries.find(
         e => e.player.playerId === player.playerId
       )
-      assert.deepEqual({ player, attempt }, entry)
+      assert.deepEqual({ player, attemptId }, entry)
       if (event.type !== 'first_throttle') assert.ok(event.checkpoint)
     }
   }
@@ -253,12 +258,13 @@ assert.equal(name.type, 'player_name')
 assert.ok(name.player.name)
 assert.deepEqual(score.player, name.player)
 const finish = turboEvents.at(-2)
-assert.deepEqual(score.attemptIds, [finish.attempt.attemptId])
+assert.deepEqual(score.attemptIds, [finish.attemptId])
 assert.equal(score.player.playerId, finish.player.playerId)
 assert.equal(score.durationMs, finish.durationMs)
 const hotSeat = [name, ...turboEvents.slice(0, -1), score, turboEvents.at(-1)]
 for (const events of [hotSeat, nextEvents]) {
   events.forEach((event, index) => {
+    assert.ok(!('turnId' in event))
     assert.equal(event.sessionId, events[0].sessionId)
     assert.equal(event.sequence, index)
   })

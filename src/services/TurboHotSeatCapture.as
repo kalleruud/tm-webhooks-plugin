@@ -118,8 +118,7 @@ class TurboHotSeatCapture
             if (!state.finished || state.finishDurationMs < 0) continue;
             auto tracked = round.FindRacer(state);
             if (tracked is null || !tracked.finishEmitted) continue;
-            AttemptSnapshot@ attempt = tracked.entry.attempt;
-            if (attempt.attemptId == scoredAttempt) continue;
+            if (tracked.entry.attemptId == scoredAttempt) continue;
             HotSeatPlayer@ owner;
             for (uint p = 0; p < players.Length; p++) {
                 if (players[p].id == tracked.entry.player.playerId) { @owner = players[p]; break; }
@@ -129,9 +128,9 @@ class TurboHotSeatCapture
             // owns this result. Do not relabel earlier serialized payloads.
             CapturedEvent@ event = NewEvent("score", owner.id);
             event.durationMs = uint(state.finishDurationMs);
-            event.attemptIds.InsertLast(attempt.attemptId);
+            event.attemptIds.InsertLast(tracked.entry.attemptId);
             event.confirmedName = owner.name;
-            scoredAttempt = attempt.attemptId;
+            scoredAttempt = tracked.entry.attemptId;
             delivery.Enqueue(event);
         }
     }

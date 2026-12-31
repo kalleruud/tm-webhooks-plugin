@@ -4,8 +4,8 @@
 by `sequence` within that session, including events from different rounds.
 Read `round.roundId` and `round.totalPlayers` in place
 of `game.gameId` and `game.totalPlayers`. Use the `event-type` header instead of
-`event_type`. `source.game` still identifies the title. Read each player and
-attempt together in [`start.entries`](#entry). Match players by `player.playerId`.
+`event_type`. `source.game` still identifies the title. Read `attemptId` beside
+`player` and `turnId` at the event root for verified Arcade turns.
 
 ## Transport
 
@@ -86,9 +86,13 @@ timer continues preserves both IDs.
 
 ### Entry
 
-`start.entries` lists players in starting order. Each entry pairs a
-[`player`](#player) with one [`attempt`](#attempt). Later race events for that
-player repeat both objects at the event root, even if another player leaves.
+`start.entries` lists players in starting order. Later race events for a
+player repeat both fields at the event root, even if another player leaves.
+
+| Field       | Type              | Description                            | Rules                           |
+| ----------- | ----------------- | -------------------------------------- | ------------------------------- |
+| `player`    | [Player](#player) | Player at round start                  | Required, frozen for the round  |
+| `attemptId` | UUID string       | One [attempt](#attempt) by this player | Required UUID v4, fresh per run |
 
 ### Player
 
@@ -117,13 +121,9 @@ times can repeat, and a controller can change hands without a game signal.
 
 ### Attempt
 
-Use `attempt.attemptId` to follow one run and `player.playerId` to connect
-runs by the same player.
-
-| Field       | Type        | Description                    | Rules                                                     |
-| ----------- | ----------- | ------------------------------ | --------------------------------------------------------- |
-| `attemptId` | UUID string | Identity of one captured run   | Required UUID v4; fresh per run, retained across respawns |
-| `turnId`    | UUID string | Arcade turn containing the run | Optional; verified standard Turbo arcade only             |
+An attempt is one player's run. A respawn keeps the same `attemptId`.
+A timer restart gives each player a new `attemptId`. Use `player.playerId`
+to connect runs by the same player.
 
 ### Map
 
@@ -253,8 +253,11 @@ new session on the next capture.
 | `source`        | Source               | Metadata describing the event producer | Required producer metadata                                   |
 
 Race events also include [`round`](#round) and `durationMs` (elapsed race
-time in milliseconds). A name can precede the first `start`. An Arcade turn
-can span several rounds. Only Hot Seat scores include a finish time.
+time in milliseconds). A name can precede the first `start`.
+
+For a verified Turbo Arcade turn, every race event from `start` through `end`
+and the resulting `score` share one top-level `turnId` (UUID v4). It stays the
+same across rounds in the turn. Other events omit it.
 
 In the examples, `<version>` stands for the shared `schemaVersion` and
 `source.pluginVersion` from [the manifest](../info.toml) and [OpenAPI](../openapi.yaml).
@@ -264,11 +267,11 @@ The Hot Seat examples share one session. Next uses `source.game: "next"`.
 
 Emitted exactly once when a fully captured round begins.
 
-| Additional field | Type              | Description                      | Rules                                                          |
-| ---------------- | ----------------- | -------------------------------- | -------------------------------------------------------------- |
-| `entries`        | [Entry](#entry)[] | One player and attempt per entry | Required in starting order, length equals `round.totalPlayers` |
-| `map`            | Map               | Map played during the round      | Nullable                                                       |
-| `mode`           | Mode              | Game mode used during the round  | Nullable                                                       |
+| Additional field | Type              | Description                         | Rules                                                          |
+| ---------------- | ----------------- | ----------------------------------- | -------------------------------------------------------------- |
+| `entries`        | [Entry](#entry)[] | One player and attempt ID per entry | Required in starting order, length equals `round.totalPlayers` |
+| `map`            | Map               | Map played during the round         | Nullable                                                       |
+| `mode`           | Mode              | Game mode used during the round     | Nullable                                                       |
 
 ```json
 {
@@ -295,9 +298,7 @@ Emitted exactly once when a fully captured round begins.
         "name": "Player One",
         "login": "player-one"
       },
-      "attempt": {
-        "attemptId": "657ac0da-d1d5-4071-94f8-99dc0917636b"
-      }
+      "attemptId": "657ac0da-d1d5-4071-94f8-99dc0917636b"
     }
   ],
   "map": {
@@ -328,10 +329,10 @@ Emitted once per player on the first positive throttle reading of the race
 unless the last valid countdown sample or first valid race sample was
 positive. A restart re-arms it. Laps and respawns do not.
 
-| Additional field | Type    | Description                         | Rules                                              |
-| ---------------- | ------- | ----------------------------------- | -------------------------------------------------- |
-| `player`         | Player  | Full snapshot of the event's player | Required, matches the player in the starting entry |
-| `attempt`        | Attempt | Run and optional Arcade turn        | Required, matches the attempt in the same entry    |
+| Additional field | Type        | Description                         | Rules                                              |
+| ---------------- | ----------- | ----------------------------------- | -------------------------------------------------- |
+| `player`         | Player      | Full snapshot of the event's player | Required, matches the player in the starting entry |
+| `attemptId`      | UUID string | Run by this player                  | Required, matches the same starting entry          |
 
 ```json
 {
@@ -356,9 +357,7 @@ positive. A restart re-arms it. Laps and respawns do not.
     "name": "Player One",
     "login": "player-one"
   },
-  "attempt": {
-    "attemptId": "657ac0da-d1d5-4071-94f8-99dc0917636b"
-  }
+  "attemptId": "657ac0da-d1d5-4071-94f8-99dc0917636b"
 }
 ```
 
@@ -373,11 +372,11 @@ These event types share one contract:
 | `respawn`    | A respawn action is detected for a player                | Indices identify the destination and are both `0` at start   |
 | `finish`     | A player finishes the round                              | Once per finisher, with the final `durationMs`               |
 
-| Additional field | Type       | Description                         | Rules                                              |
-| ---------------- | ---------- | ----------------------------------- | -------------------------------------------------- |
-| `player`         | Player     | Full snapshot of the event's player | Required, matches the player in the starting entry |
-| `attempt`        | Attempt    | Run and optional Arcade turn        | Required, matches the attempt in the same entry    |
-| `checkpoint`     | Checkpoint | Checkpoint state for the event      | Required                                           |
+| Additional field | Type        | Description                         | Rules                                              |
+| ---------------- | ----------- | ----------------------------------- | -------------------------------------------------- |
+| `player`         | Player      | Full snapshot of the event's player | Required, matches the player in the starting entry |
+| `attemptId`      | UUID string | Run by this player                  | Required, matches the same starting entry          |
+| `checkpoint`     | Checkpoint  | Checkpoint state for the event      | Required                                           |
 
 #### Example
 
@@ -409,9 +408,7 @@ These event types share one contract:
     "checkpointLapIndex": 1,
     "lapNumber": 1
   },
-  "attempt": {
-    "attemptId": "657ac0da-d1d5-4071-94f8-99dc0917636b"
-  }
+  "attemptId": "657ac0da-d1d5-4071-94f8-99dc0917636b"
 }
 ```
 

@@ -12,6 +12,7 @@ class RoundTracker
 {
     WebhookDelivery@ delivery;
     bool running;
+    string turnId;
     string roundId;
     string roundKey;
     LocalSession@ session;
@@ -49,6 +50,7 @@ class RoundTracker
         roundId = CreateUuidV4();
         roundKey = observation.roundKey;
         @session = observation.session;
+        turnId = observation.turnId;
         lastDurationMs = 0;
         // Value copies freeze metadata and ownership before the adapters observe another frame.
         tracked.Resize(observation.playerStates.Length);
@@ -59,8 +61,7 @@ class RoundTracker
             @tracked[i].racer = state.racer;
             RoundEntry@ entry = tracked[i].entry;
             entry.player = state.player;
-            entry.attempt = state.attempt;
-            entry.attempt.attemptId = CreateUuidV4();
+            entry.attemptId = CreateUuidV4();
             // A shared engine racer cannot identify unverified human handovers.
             if (observation.unverifiedSharedRacer) {
                 entry.player.playerId = CreateUuidV4();
@@ -141,6 +142,7 @@ class RoundTracker
         Enqueue(event);
         running = false;
         @session = null;
+        turnId = "";
         tracked.Resize(0);
         @roundMap = null;
     }
@@ -148,6 +150,7 @@ class RoundTracker
     CapturedEvent@ NewEvent(const string &in type, uint durationMs)
     {
         CapturedEvent@ event = CapturedEvent(type, session);
+        event.turnId = turnId;
         event.roundId = roundId;
         event.durationMs = durationMs;
         event.totalPlayers = tracked.Length;

@@ -179,6 +179,10 @@ components:
           type: string
           format: uuid
           description: UUID v4 shared by all events in one continuous local game on the same map and mode.
+        turnId:
+          type: string
+          format: uuid
+          description: Shared by all race events and the score for a verified standard Turbo Arcade turn. Omitted otherwise.
         sequence:
           type: integer
           format: int64
@@ -269,28 +273,16 @@ components:
           description: >-
             Ubisoft/Nadeo WebServices account ID. Available in Trackmania Next;
             omitted when the runtime does not expose it.
-    Attempt:
-      description: One player’s run within a round. A respawn preserves the attempt. A timer restart creates a new round and new attempts.
-      type: object
-      additionalProperties: false
-      required: [attemptId]
-      properties:
-        attemptId:
-          type: string
-          format: uuid
-          description: Fresh run UUID, retained across respawns and replaced on a new run.
-        turnId:
-          type: string
-          format: uuid
-          description: Standard Turbo Arcade turn grouping the rounds played before one score submission, when available.
     Entry:
       type: object
-      required: [player, attempt]
+      required: [player, attemptId]
       properties:
         player:
           $ref: '#/components/schemas/Player'
-        attempt:
-          $ref: '#/components/schemas/Attempt'
+        attemptId:
+          type: string
+          format: uuid
+          description: One run by this player. Respawns keep the ID and a new run gets a fresh UUID.
     PlayerEvent:
       allOf:
         - $ref: '#/components/schemas/RaceEvent'
@@ -495,7 +487,7 @@ components:
               minItems: 1
               items:
                 $ref: '#/components/schemas/Entry'
-              description: One entry per player in starting order. Later player events repeat the same player and attempt.
+              description: One entry per player in starting order. Later player events repeat the same player and attemptId at the event root.
             map:
               oneOf:
                 - $ref: '#/components/schemas/Map'
@@ -599,6 +591,7 @@ components:
             type:
               type: string
               enum: [player_name]
+            turnId: false
             durationMs: false
             player:
               required: [name]
@@ -621,10 +614,6 @@ components:
                 type: string
                 format: uuid
               description: Captured attempts for this player in order. One or more in Arcade, exactly one finish in Hot Seat.
-            turnId:
-              type: string
-              format: uuid
-              description: Arcade turn whose name was confirmed.
             durationMs:
               type: integer
               format: int64

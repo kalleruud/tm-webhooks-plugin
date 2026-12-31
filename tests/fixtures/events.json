@@ -23,9 +23,7 @@
           "name": "Player One",
           "login": "player-one"
         },
-        "attempt": {
-          "attemptId": "657ac0da-d1d5-4071-94f8-99dc0917636b"
-        }
+        "attemptId": "657ac0da-d1d5-4071-94f8-99dc0917636b"
       }
     ],
     "map": {
@@ -71,9 +69,7 @@
       "name": "Player One",
       "login": "player-one"
     },
-    "attempt": {
-      "attemptId": "657ac0da-d1d5-4071-94f8-99dc0917636b"
-    }
+    "attemptId": "657ac0da-d1d5-4071-94f8-99dc0917636b"
   },
   {
     "schemaVersion": "1.1.0",
@@ -102,9 +98,7 @@
       "checkpointLapIndex": 1,
       "lapNumber": 1
     },
-    "attempt": {
-      "attemptId": "657ac0da-d1d5-4071-94f8-99dc0917636b"
-    }
+    "attemptId": "657ac0da-d1d5-4071-94f8-99dc0917636b"
   },
   {
     "schemaVersion": "1.1.0",
@@ -133,9 +127,7 @@
       "checkpointLapIndex": 0,
       "lapNumber": 2
     },
-    "attempt": {
-      "attemptId": "657ac0da-d1d5-4071-94f8-99dc0917636b"
-    }
+    "attemptId": "657ac0da-d1d5-4071-94f8-99dc0917636b"
   },
   {
     "schemaVersion": "1.1.0",
@@ -164,9 +156,7 @@
       "checkpointLapIndex": 0,
       "lapNumber": 2
     },
-    "attempt": {
-      "attemptId": "657ac0da-d1d5-4071-94f8-99dc0917636b"
-    }
+    "attemptId": "657ac0da-d1d5-4071-94f8-99dc0917636b"
   },
   {
     "schemaVersion": "1.1.0",
@@ -195,9 +185,7 @@
       "checkpointLapIndex": 4,
       "lapNumber": 2
     },
-    "attempt": {
-      "attemptId": "657ac0da-d1d5-4071-94f8-99dc0917636b"
-    }
+    "attemptId": "657ac0da-d1d5-4071-94f8-99dc0917636b"
   },
   {
     "schemaVersion": "1.1.0",

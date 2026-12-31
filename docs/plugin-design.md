@@ -5,14 +5,14 @@ Standard Turbo Arcade and Hot Seat also report confirmed names and scores.
 
 ## Glossary
 
-| Term    | Definition                                       | Example                                          |
-| ------- | ------------------------------------------------ | ------------------------------------------------ |
-| Session | Continuous local play on one map in one mode.    | Two friends alternate runs in Hot Seat.          |
-| Turn    | The rounds that count toward one Arcade score.   | Three runs, one leaderboard entry.               |
-| Round   | One timed race shared by all starting players.   | Four split-screen players share one round.       |
-| Attempt | One player's run in a round.                     | Four split-screen players make four attempts.    |
-| Player  | A local racer or human player slot.              | A Hot Seat player keeps their ID after a rename. |
-| Entry   | One player paired with their attempt in a round. | A two-player start has two entries.              |
+| Term    | Definition                                     | Example                                          |
+| ------- | ---------------------------------------------- | ------------------------------------------------ |
+| Session | Continuous local play on one map in one mode.  | Two friends alternate runs in Hot Seat.          |
+| Turn    | The rounds that count toward one Arcade score. | Three runs, one leaderboard entry.               |
+| Round   | One timed race shared by all starting players. | Four split-screen players share one round.       |
+| Attempt | One player's run in a round.                   | Four split-screen players make four attempts.    |
+| Player  | A local racer or human player slot.            | A Hot Seat player keeps their ID after a rename. |
+| Entry   | A player and their attempt ID for one round.   | A two-player start has two entries.              |
 
 ## Supported Games and Modes
 
@@ -65,7 +65,7 @@ follow the in-game timer, including pauses. Delivery delays affect neither.
 
 ## Round Lifecycle
 
-- At timer zero, freeze the roster and emit `start` before any player events.
+- At timer zero, freeze the entries and any Arcade `turnId` through `end`. Emit `start` first.
 - Emit [`first_throttle`](webhook-contract.md#first_throttle) once per eligible attempt.
 - Emit [checkpoint and lap events](webhook-contract.md#checkpoint-lap-respawn-and-finish)
   only on validation changes. Use the [checkpoint indices](webhook-contract.md#checkpoint)

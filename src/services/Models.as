@@ -17,16 +17,10 @@ class MapLandmarks
     array<vec3> finishes;
 }
 
-class AttemptSnapshot
-{
-    string attemptId;
-    string turnId;
-}
-
 class RoundEntry
 {
     PlayerSnapshot player;
-    AttemptSnapshot attempt;
+    string attemptId;
 }
 
 class MapSnapshot
@@ -57,7 +51,6 @@ class PlayerObservation
 {
     CGamePlayer@ racer;
     PlayerSnapshot@ player = PlayerSnapshot();
-    AttemptSnapshot@ attempt = AttemptSnapshot();
     uint durationMs;
     int checkpointDurationMs = -1;
     int finishDurationMs = -1;
@@ -74,6 +67,7 @@ class PlayerObservation
 class GameObservation
 {
     LocalSession@ session;
+    string turnId;
     bool active;
     bool pendingEnd;
     bool unverifiedSharedRacer;
@@ -98,6 +92,7 @@ class CapturedEvent
     string eventType;
     string eventId;
     string sessionId;
+    string turnId;
     string roundId;
     uint sequence;
     string occurredAt;
@@ -113,7 +108,6 @@ class CapturedEvent
     int theoreticalDurationMs = -1;
     int lostMs = -1;
     string endReason;
-    string turnId;
     array<string> attemptIds;
     string playerId;
     string confirmedName;

@@ -41,18 +41,10 @@ void PutPositions(Json::Value@ json, const string &in key, const array<vec3> &in
     json[key] = list;
 }
 
-Json::Value@ SerializeAttempt(AttemptSnapshot@ attempt)
-{
-    Json::Value@ json = Json::Object();
-    json["attemptId"] = attempt.attemptId;
-    PutNonEmptyString(json, "turnId", attempt.turnId);
-    return json;
-}
-
 void PutEntry(Json::Value@ json, RoundEntry@ entry)
 {
     json["player"] = SerializePlayer(entry.player);
-    json["attempt"] = SerializeAttempt(entry.attempt);
+    json["attemptId"] = entry.attemptId;
 }
 
 Json::Value@ SerializeMap(MapSnapshot@ map)
@@ -103,6 +95,7 @@ string SerializeEvent(CapturedEvent@ event)
     PutNonEmptyString(json, "type", event.eventType);
     PutNonEmptyString(json, "eventId", event.eventId);
     json["sessionId"] = event.sessionId;
+    PutNonEmptyString(json, "turnId", event.turnId);
     json["sequence"] = event.sequence;
     PutNonEmptyString(json, "occurredAt", event.occurredAt);
     Json::Value@ source = Json::Object();
@@ -118,8 +111,7 @@ string SerializeEvent(CapturedEvent@ event)
         json["player"] = player;
         if (event.eventType == "player_name") return Json::Write(json);
 
-        if (event.turnId.Length > 0) json["turnId"] = event.turnId;
-        else json["durationMs"] = event.durationMs;
+        if (event.turnId.Length == 0) json["durationMs"] = event.durationMs;
         Json::Value@ attempts = Json::Array();
         for (uint i = 0; i < event.attemptIds.Length; i++) attempts.Add(event.attemptIds[i]);
         json["attemptIds"] = attempts;

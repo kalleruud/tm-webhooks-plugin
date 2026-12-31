@@ -131,25 +131,24 @@ class TurboArcadeCapture
             ClearTurn();
         } else if (phase == -1 && submittedName.Length == 0) ClearTurn();
         if (turnId.Length == 0 || observation.playerStates.Length != 1) return;
-        auto state = observation.playerStates[0];
         observation.unverifiedSharedRacer = false;
-        state.attempt.turnId = turnId;
-        state.player.playerId = playerId;
+        observation.turnId = turnId;
+        observation.playerStates[0].player.playerId = playerId;
     }
 
     void AfterRound(RoundTracker@ round)
     {
-        if (turnId.Length == 0 || round.session !is session || round.roundId == lastRoundId) return;
+        if (turnId.Length == 0 || round.session !is session || round.turnId != turnId || round.roundId == lastRoundId) return;
         lastRoundId = round.roundId;
         if (round.tracked.Length != 1) return;
         RoundEntry@ entry = round.tracked[0].entry;
-        if (entry.player.playerId != playerId || entry.attempt.turnId != turnId) return;
+        if (entry.player.playerId != playerId) return;
         if (attempts.Length >= 256) {
             if (!overflow) warn("[arcade] Turn exceeded 256 captured attempts; score suppressed.");
             overflow = true;
             return;
         }
-        attempts.InsertLast(entry.attempt.attemptId);
+        attempts.InsertLast(entry.attemptId);
     }
 
     void EmitScore()

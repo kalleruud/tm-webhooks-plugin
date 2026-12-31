@@ -29,9 +29,9 @@ Two standard Turbo modes also emit names and scores.
 
 One [round](docs/webhook-contract.md#round) is a timed race. Four split-screen
 players share one round and have four [attempts](docs/webhook-contract.md#attempt).
-Three solo runs in one Arcade turn have three rounds and three attempts.
+Three solo runs in one Arcade turn share a top-level `turnId` with the score.
 Each [`start.entries`](docs/webhook-contract.md#entry) item pairs a `player`
-with an `attempt`. Follow a run by `attempt.attemptId` and a
+with an `attemptId`. Follow a run by `attemptId` and a
 [local player](docs/webhook-contract.md#player-id-lifetime) by `player.playerId`.
 
 Events can arrive out of order or more than once. Deduplicate by `eventId` and
