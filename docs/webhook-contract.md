@@ -541,19 +541,18 @@ name. The same slot keeps its ID through handovers and renames.
 
 ### `player_name` (standard Turbo Hot Seat)
 
-| Additional field | Type        | Description                         | Rules                                          |
-| ---------------- | ----------- | ----------------------------------- | ---------------------------------------------- |
-| `sessionId`      | UUID string | Local Hot Seat session              | Required                                       |
-| `playerId`       | UUID string | Human slot whose name was confirmed | Required; stable across renames in the session |
-| `name`           | string      | Explicitly confirmed name           | Required; nonempty                             |
+| Additional field  | Type        | Description                         | Rules                                          |
+| ----------------- | ----------- | ----------------------------------- | ---------------------------------------------- |
+| `sessionId`       | UUID string | Local Hot Seat session              | Required                                       |
+| `player.playerId` | UUID string | Human slot whose name was confirmed | Required; stable across renames in the session |
+| `player.name`     | string      | Explicitly confirmed name           | Required; nonempty                             |
 
 The first explicit confirmation and each confirmed change emit a name,
 even before a round starts. Typing, cancellation, unchanged names, default
 labels, stale triggers and ambiguous slot switches emit nothing.
 
-Match `playerId` to `player.playerId` in the race entry. Apply the latest name
-by session sequence to that player's earlier attempts. Previously serialized
-events stay unchanged.
+Match `player.playerId` across names, scores and race entries. Use the latest
+confirmed name by session sequence for that player's earlier attempts.
 
 #### Example
 
@@ -570,7 +569,9 @@ events stay unchanged.
     "game": "turbo"
   },
   "sessionId": "0e4cb220-49d7-4c84-a42b-e4d21c212947",
-  "playerId": "d2d1593a-ae5b-4fcf-9cdc-ecfd2530bce2",
-  "name": "7777"
+  "player": {
+    "playerId": "d2d1593a-ae5b-4fcf-9cdc-ecfd2530bce2",
+    "name": "7777"
+  }
 }
 ```

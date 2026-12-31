@@ -34,8 +34,10 @@
       "game": "turbo"
     },
     "sessionId": "0e4cb220-49d7-4c84-a42b-e4d21c212947",
-    "playerId": "d2d1593a-ae5b-4fcf-9cdc-ecfd2530bce2",
-    "name": "7777"
+    "player": {
+      "playerId": "d2d1593a-ae5b-4fcf-9cdc-ecfd2530bce2",
+      "name": "7777"
+    }
   },
   {
     "schemaVersion": "1.1.0",

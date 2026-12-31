@@ -105,30 +105,21 @@ string SerializeEvent(CapturedEvent@ event)
     PutNonEmptyString(json, "eventId", event.eventId);
     json["sequence"] = event.sequence;
     PutNonEmptyString(json, "occurredAt", event.occurredAt);
-    if (event.eventType != "score" && event.eventType != "player_name") {
-        json["durationMs"] = event.durationMs;
-        Json::Value@ round = Json::Object();
-        PutNonEmptyString(round, "roundId", event.roundId);
-        round["totalPlayers"] = event.totalPlayers;
-        json["round"] = round;
-    }
     Json::Value@ source = Json::Object();
     PutNonEmptyString(source, "pluginName", PLUGIN_NAME);
     PutNonEmptyString(source, "pluginVersion", version);
     PutNonEmptyString(source, "game", AdapterGameName());
     json["source"] = source;
 
-    if (event.eventType == "player_name") {
+    if (event.eventType == "player_name" || event.eventType == "score") {
         json["sessionId"] = event.sessionId;
-        json["playerId"] = event.playerId;
-        json["name"] = event.confirmedName;
-    } else if (event.eventType == "score") {
-        json["sessionId"] = event.sessionId;
-        PutNonEmptyString(json, "turnId", event.turnId);
         Json::Value@ player = Json::Object();
         player["playerId"] = event.playerId;
         PutNonEmptyString(player, "name", event.confirmedName);
         json["player"] = player;
+        if (event.eventType == "player_name") return Json::Write(json);
+
+        PutNonEmptyString(json, "turnId", event.turnId);
         Json::Value@ attempts = Json::Array();
         for (uint i = 0; i < event.attemptIds.Length; i++) attempts.Add(event.attemptIds[i]);
         json["attemptIds"] = attempts;
@@ -138,7 +129,15 @@ string SerializeEvent(CapturedEvent@ event)
             result["timeMs"] = event.timeMs;
             json["result"] = result;
         }
-    } else if (event.eventType == "start") {
+        return Json::Write(json);
+    }
+
+    json["durationMs"] = event.durationMs;
+    Json::Value@ round = Json::Object();
+    PutNonEmptyString(round, "roundId", event.roundId);
+    round["totalPlayers"] = event.totalPlayers;
+    json["round"] = round;
+    if (event.eventType == "start") {
         Json::Value@ entries = Json::Array();
         for (uint i = 0; i < event.entries.Length; i++) {
             Json::Value@ item = Json::Object();

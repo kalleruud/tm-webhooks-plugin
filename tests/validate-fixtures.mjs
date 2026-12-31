@@ -246,34 +246,23 @@ for (const event of [arcade, name, score]) {
   assertNoEmptyStrings(event)
   assert.match(event.eventId, uuid)
   assert.match(event.sessionId, uuid)
-  assert.ok(
-    !('round' in event) &&
-      !('game' in event) &&
-      !('durationMs' in event) &&
-      !('mode' in event)
-  )
+  assert.match(event.player.playerId, uuid)
+  for (const key of ['round', 'game', 'durationMs', 'mode', 'playerId', 'name'])
+    assert.ok(!(key in event))
 }
 for (const event of [arcade, score]) {
   assert.equal(event.type, 'score')
-  assert.match(event.player.playerId, uuid)
-  event.attemptIds.forEach(id => assert.match(id, uuid))
   assert.ok(event.attemptIds.length > 0)
-  for (const key of [
-    'playerId',
-    'playerIds',
-    'attemptId',
-    'mapUid',
-    'captureComplete',
-  ])
+  event.attemptIds.forEach(id => assert.match(id, uuid))
+  for (const key of ['playerIds', 'attemptId', 'mapUid', 'captureComplete'])
     assert.ok(!(key in event))
 }
 assert.match(arcade.turnId, uuid)
 assert.ok(arcade.player.name)
 assert.equal(name.type, 'player_name')
-assert.match(name.playerId, uuid)
+assert.ok(name.player.name)
 assert.equal(score.sessionId, name.sessionId)
-assert.equal(score.player.playerId, name.playerId)
-assert.equal(score.player.name, name.name)
+assert.deepEqual(score.player, name.player)
 assert.equal(score.sequence, name.sequence + 1)
 assert.equal(score.attemptIds.length, 1)
 assert.equal(score.result.status, 'finished')

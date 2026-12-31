@@ -572,7 +572,7 @@ components:
       allOf:
         - $ref: '#/components/schemas/BaseEvent'
         - type: object
-          required: [sessionId]
+          required: [sessionId, player]
           properties:
             round: false
             durationMs: false
@@ -580,32 +580,6 @@ components:
             sessionId:
               type: string
               format: uuid
-    PlayerNameEvent:
-      allOf:
-        - $ref: '#/components/schemas/SessionEvent'
-        - type: object
-          required: [playerId, name]
-          properties:
-            type:
-              type: string
-              enum: [player_name]
-            playerId:
-              type: string
-              format: uuid
-              description: The same local UUID as player.playerId in the race entry.
-            name:
-              type: string
-              minLength: 1
-              description: First explicitly confirmed name or a confirmed change; identical already-confirmed edits and slot switches emit nothing.
-    ScoreEvent:
-      allOf:
-        - $ref: '#/components/schemas/SessionEvent'
-        - type: object
-          required: [player, attemptIds]
-          properties:
-            type:
-              type: string
-              enum: [score]
             player:
               type: object
               required: [playerId]
@@ -613,11 +587,34 @@ components:
                 playerId:
                   type: string
                   format: uuid
-                  description: Same local player ID as the referenced race entries.
+                  description: Local player ID shared by race entries, scores and confirmed names.
                 name:
                   type: string
                   minLength: 1
-                  description: Confirmed name. Omitted until confirmed in Hot Seat.
+                  description: Confirmed name. Omitted only on Hot Seat scores before confirmation.
+    PlayerNameEvent:
+      description: First confirmed Hot Seat name or a confirmed change for the same player.
+      allOf:
+        - $ref: '#/components/schemas/SessionEvent'
+        - type: object
+          required: [player]
+          properties:
+            type:
+              type: string
+              enum: [player_name]
+            player:
+              required: [name]
+              properties:
+                name: { type: string }
+    ScoreEvent:
+      allOf:
+        - $ref: '#/components/schemas/SessionEvent'
+        - type: object
+          required: [attemptIds]
+          properties:
+            type:
+              type: string
+              enum: [score]
             attemptIds:
               type: array
               minItems: 1
