@@ -43,8 +43,8 @@ exception disables the affected service until reload. Race capture continues.
 - **Arcade** tracks phases and credits across rounds. A changed name trigger
   followed by a cleared insertion index confirms a score. The transient
   `ScoreWritten` flag alone is insufficient. A lifecycle gap clears pending
-  associations. Overflow beyond 256 attempts or 16 players suppresses
-  the score.
+  associations. Each turn owns one player ID across engine racer changes.
+  More than 256 attempts suppress the score.
 - **Hot Seat** uses `Net_NbPlayer` for up to 16 human slots sharing one engine
   player (`Net_NbPlayers`). Roster selection, restart, generation or size
   changes reset the session. A name trigger requires stable slot and handover

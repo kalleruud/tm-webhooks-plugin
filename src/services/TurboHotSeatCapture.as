@@ -137,7 +137,8 @@ class TurboHotSeatCapture
             event.scoreMode = "hot-seat";
             event.mapUid = mapUid;
             event.timeMs = state.finishDurationMs;
-            event.attemptId = attempt.attemptId;
+            event.attemptIds.InsertLast(attempt.attemptId);
+            event.captureComplete = true;
             event.confirmedName = owner.name;
             scoredAttempt = attempt.attemptId;
             delivery.Enqueue(event);

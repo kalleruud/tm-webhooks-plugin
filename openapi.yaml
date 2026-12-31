@@ -568,16 +568,6 @@ components:
                 up to 250 ms for delayed phase/credit state before emitting end. Trackmania
                 Next uses completed for a captured finish, restarted for a stable
                 replacement spawn, and aborted for other exits.
-    ScoreEvent:
-      type: object
-      oneOf:
-        - $ref: '#/components/schemas/ArcadeScoreEvent'
-        - $ref: '#/components/schemas/HotSeatScoreEvent'
-      discriminator:
-        propertyName: mode
-        mapping:
-          arcade: '#/components/schemas/ArcadeScoreEvent'
-          hot-seat: '#/components/schemas/HotSeatScoreEvent'
     SessionEvent:
       allOf:
         - $ref: '#/components/schemas/BaseEvent'
@@ -606,36 +596,47 @@ components:
               type: string
               minLength: 1
               description: First explicitly confirmed name or a confirmed change; identical already-confirmed edits and slot switches emit nothing.
-    HotSeatScoreEvent:
+    ScoreEvent:
       allOf:
         - $ref: '#/components/schemas/SessionEvent'
         - type: object
-          required: [playerId, mode, mapUid, attemptId, result]
+          required: [mode, mapUid, player, attemptIds, captureComplete]
           properties:
             type:
               type: string
               enum: [score]
-            playerId:
-              type: string
-              format: uuid
-              description: The same local UUID as player.playerId in the race entry.
             mode:
               type: string
-              enum: [hot-seat]
+              enum: [arcade, hot-seat]
             mapUid:
               type: string
               minLength: 1
-            attemptId:
-              type: string
-              format: uuid
             player:
               type: object
-              required: [name]
+              required: [playerId]
               properties:
+                playerId:
+                  type: string
+                  format: uuid
+                  description: Same local player ID as the referenced race entries.
                 name:
                   type: string
                   minLength: 1
-              description: Omitted entirely until a name is explicitly confirmed for this player.
+                  description: Confirmed name. Omitted until confirmed in Hot Seat.
+            attemptIds:
+              type: array
+              uniqueItems: true
+              items:
+                type: string
+                format: uuid
+              description: Captured attempts for this player in order. One finish in Hot Seat, possibly none for a partial Arcade turn.
+            captureComplete:
+              type: boolean
+              description: True when all attempts contributing to this score were captured.
+            turnId:
+              type: string
+              format: uuid
+              description: Arcade turn whose name was confirmed.
             result:
               type: object
               required: [status, timeMs]
@@ -647,59 +648,29 @@ components:
                   type: integer
                   format: int64
                   minimum: 0
-                  description: Authoritative completed-attempt time, not the player's historical best.
-    ArcadeScoreEvent:
-      allOf:
-        - $ref: '#/components/schemas/SessionEvent'
-        - type: object
-          required:
-            [
-              turnId,
-              mode,
-              mapUid,
-              player,
-              attemptIds,
-              playerIds,
-              captureComplete,
-            ]
-          properties:
-            playerIds:
-              type: array
-              uniqueItems: true
-              items:
-                type: string
-                format: uuid
-              description: Distinct player.playerId values from the captured attempts, in first-capture order.
-            type:
-              type: string
-              enum: [score]
-            turnId:
-              type: string
-              format: uuid
-            mode:
-              type: string
-              enum: [arcade]
-            mapUid:
-              type: string
-              minLength: 1
-            player:
-              type: object
-              required: [name]
+                  description: Verified finish time for the Hot Seat attempt.
+          if:
+            properties:
+              mode: { const: arcade }
+          then:
+            required: [turnId]
+            properties:
+              turnId: true
+              player: { properties: { name: true }, required: [name] }
+              result: false
+            if:
               properties:
-                name:
-                  type: string
-                  minLength: 1
-                  description: Explicitly submitted name from the verified UI name trigger, not the engine profile name.
-            attemptIds:
-              type: array
-              uniqueItems: true
-              items:
-                type: string
-                format: uuid
-              description: Only captured attempt UUIDs, in capture order. May be empty for a late partial capture.
-            captureComplete:
-              type: boolean
-              description: True only when the turn's idle-to-preparation boundary and its attempts were observed without lifecycle gaps.
+                captureComplete: { const: true }
+            then:
+              properties:
+                attemptIds: { minItems: 1 }
+          else:
+            required: [result]
+            properties:
+              result: true
+              attemptIds: { minItems: 1, maxItems: 1 }
+              captureComplete: { const: true }
+              turnId: false
     ErrorResponse:
       type: object
       additionalProperties: true

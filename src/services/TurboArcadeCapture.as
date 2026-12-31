@@ -21,9 +21,7 @@ class TurboArcadeCapture
     string submittedName;
     string lastRoundId;
     array<string> attempts;
-    array<string> playerIds;
-    array<string> playerSources;
-    array<string> capturedPlayerIds;
+    string playerId;
 
     TurboArcadeCapture(WebhookDelivery@ sender) { @delivery = sender; }
 
@@ -31,9 +29,7 @@ class TurboArcadeCapture
     {
         turnId = "";
         attempts.Resize(0);
-        playerIds.Resize(0);
-        playerSources.Resize(0);
-        capturedPlayerIds.Resize(0);
+        playerId = "";
         submittedName = "";
         pendingIndex = -1;
         complete = false;
@@ -65,6 +61,8 @@ class TurboArcadeCapture
     {
         ClearTurn();
         turnId = CreateUuidV4();
+        // The same player owns every attempt, even if the engine recreates the racer.
+        playerId = CreateUuidV4();
         complete = full;
     }
 
@@ -148,40 +146,29 @@ class TurboArcadeCapture
         // WriteName clears the insertion index; a timeout never advances trigger.
         if (submittedName.Length > 0 && index == -1 && (phase == 3 || phase == -1) && !overflow) EmitScore();
         if (phase == -1 && submittedName.Length == 0) ClearTurn();
-        if (turnId.Length == 0) return;
-        for (uint i = 0; i < observation.playerStates.Length; i++) {
-            auto state = observation.playerStates[i];
-            int slot = playerSources.Find(state.player.playerId);
-            if (slot < 0) {
-                if (playerIds.Length >= 16) { complete = false; overflow = true; continue; }
-                slot = int(playerIds.Length);
-                playerSources.InsertLast(state.player.playerId);
-                playerIds.InsertLast(CreateUuidV4());
-            }
-            state.attempt.sessionId = sessionId;
-            state.attempt.turnId = turnId;
-            state.player.playerId = playerIds[slot];
-        }
+        if (turnId.Length == 0 || observation.playerStates.Length != 1) return;
+        auto state = observation.playerStates[0];
+        state.attempt.sessionId = sessionId;
+        state.attempt.turnId = turnId;
+        state.player.playerId = playerId;
     }
 
     void AfterRound(RoundTracker@ round)
     {
         if (turnId.Length == 0 || !round.running || round.roundId == lastRoundId) return;
         lastRoundId = round.roundId;
-        for (uint i = 0; i < round.tracked.Length; i++) {
-            RoundEntry@ entry = round.tracked[i].entry;
-            AttemptSnapshot@ attempt = entry.attempt;
-            if (attempt.sessionId != sessionId || attempt.turnId != turnId) { complete = false; continue; }
-            if (attempts.Length >= 256) {
-                if (!overflow) warn("[arcade] Turn exceeded 256 captured attempts; score suppressed.");
-                overflow = true;
-                continue;
-            }
-            attempts.InsertLast(attempt.attemptId);
-            if (capturedPlayerIds.Find(entry.player.playerId) < 0) {
-                capturedPlayerIds.InsertLast(entry.player.playerId);
-            }
+        if (round.tracked.Length != 1) { complete = false; return; }
+        RoundEntry@ entry = round.tracked[0].entry;
+        if (entry.player.playerId != playerId || entry.attempt.sessionId != sessionId || entry.attempt.turnId != turnId) {
+            complete = false;
+            return;
         }
+        if (attempts.Length >= 256) {
+            if (!overflow) warn("[arcade] Turn exceeded 256 captured attempts; score suppressed.");
+            overflow = true;
+            return;
+        }
+        attempts.InsertLast(entry.attempt.attemptId);
     }
 
     void EmitScore()
@@ -192,8 +179,8 @@ class TurboArcadeCapture
         event.turnId = turnId;
         event.mapUid = mapUid;
         event.attemptIds = attempts;
-        event.playerIds = capturedPlayerIds;
-        event.captureComplete = complete;
+        event.playerId = playerId;
+        event.captureComplete = complete && attempts.Length > 0;
         event.confirmedName = submittedName;
         delivery.Enqueue(event);
         ClearTurn();

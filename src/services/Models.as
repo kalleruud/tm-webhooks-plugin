@@ -117,8 +117,6 @@ class CapturedEvent
     string turnId;
     string mapUid;
     array<string> attemptIds;
-    array<string> playerIds;
-    string attemptId;
     bool captureComplete;
     string playerId;
     string scoreMode;

@@ -454,32 +454,34 @@ player fields.
 }
 ```
 
-### `score` (standard Turbo arcade)
+### `score`
 
-| Additional field  | Type        | Description                                    | Rules                                                                |
-| ----------------- | ----------- | ---------------------------------------------- | -------------------------------------------------------------------- |
-| `sessionId`       | UUID string | Local arcade session                           | Required                                                             |
-| `turnId`          | UUID string | Turn whose name was confirmed                  | Required                                                             |
-| `mode`            | string      | Score variant                                  | Required; `arcade`                                                   |
-| `mapUid`          | string      | Map identifier                                 | Required; nonempty                                                   |
-| `player`          | object      | Entered player metadata                        | Required; nonempty `name`                                            |
-| `attemptIds`      | UUID[]      | Captured attempts belonging to this turn       | Required; unique, in capture order; may be empty for partial capture |
-| `playerIds`       | UUID[]      | Distinct player IDs from the captured attempts | Required; unique, in first-capture order                             |
-| `captureComplete` | boolean     | Whether the whole turn was captured            | Required; false for missing lifecycle/attempt observations           |
+Every score belongs to one player. Match `player.playerId` and each ID in
+`attemptIds` to the corresponding [start entry](#entry).
 
-A score follows explicit name confirmation and commit, even if the name
-matches a previous turn. Stale triggers, defaults and timeouts emit nothing.
-The score can arrive after the referenced rounds end. Rank, time and best
-attempt are omitted because the leaderboard match is unverified.
+| Additional field  | Type                 | Description                     | Rules                                   |
+| ----------------- | -------------------- | ------------------------------- | --------------------------------------- |
+| `sessionId`       | UUID string          | Local session                   | Required                                |
+| `mode`            | string               | Scoring mode                    | Required, `arcade` or `hot-seat`        |
+| `mapUid`          | string               | Map identifier                  | Required, nonempty                      |
+| `player.playerId` | UUID string          | Score owner                     | Required, even before name confirmation |
+| `player.name`     | string               | Confirmed name                  | Omitted until confirmed in Hot Seat     |
+| `attemptIds`      | UUID[]               | This player's captured attempts | Required, unique, in capture order      |
+| `captureComplete` | boolean              | All attempts were captured      | Required, always true in Hot Seat       |
+| `turnId`          | UUID string          | Arcade turn                     | Required only in Arcade                 |
+| `result.status`   | string               | `finished`                      | Required only in Hot Seat               |
+| `result.timeMs`   | non-negative integer | Finish time in milliseconds     | Required only in Hot Seat               |
 
-A player can have several attempts. Match each `attemptId` to its starting entry
-to find the player. The two ID lists can have different lengths.
+#### Arcade example
 
-`captureComplete` measures coverage. An aborted run can be fully captured.
-Late attachment or gaps can leave a partial list. A new turn clears pending
-associations. More than 256 attempts suppresses the score.
+Standard Turbo Arcade emits one score when the game saves a confirmed name,
+even if it repeats. Defaults, timeouts and stale triggers emit nothing.
+The turn can span several rounds. Rank, time and best attempt are omitted
+because the leaderboard match is unverified.
 
-#### Example
+An aborted attempt still counts as captured. Late attachment or gaps can
+leave `attemptIds` empty or incomplete and set `captureComplete` to false.
+A new turn gets a fresh player ID. More than 256 attempts suppress the score.
 
 ```json
 {
@@ -498,6 +500,7 @@ associations. More than 256 attempts suppresses the score.
   "mode": "arcade",
   "mapUid": "ExampleMapUid",
   "player": {
+    "playerId": "35340a39-0348-405f-85ba-d6e35ea8075d",
     "name": "2222"
   },
   "attemptIds": [
@@ -505,8 +508,42 @@ associations. More than 256 attempts suppresses the score.
     "bc2d8fa8-2f06-4753-b102-62df6c17b543",
     "b019acd8-ed7f-439c-8596-d5a5f78a92e3"
   ],
+  "captureComplete": true
+}
+```
+
+#### Hot Seat example
+
+Standard Turbo Hot Seat emits a score after `finish` for one completed attempt
+with a verified time. Aborts and restarts emit none. A later
+[`player_name`](#player_name-standard-turbo-hot-seat) can supply a missing
+name. The same slot keeps its ID through handovers and renames.
+
+```json
+{
+  "schemaVersion": "<version>",
+  "type": "score",
+  "eventId": "908e2de4-61dc-40e5-86c4-799a9a2175b4",
+  "sequence": 1,
+  "occurredAt": "2026-11-09T19:20:00.000Z",
+  "source": {
+    "pluginName": "TM Webhooks",
+    "pluginVersion": "<version>",
+    "game": "turbo"
+  },
+  "sessionId": "0e4cb220-49d7-4c84-a42b-e4d21c212947",
+  "mode": "hot-seat",
+  "mapUid": "ExampleMapUid",
+  "player": {
+    "playerId": "d2d1593a-ae5b-4fcf-9cdc-ecfd2530bce2",
+    "name": "7777"
+  },
+  "attemptIds": ["8d11a937-9e19-4382-97b7-0fcea4f1b10b"],
   "captureComplete": true,
-  "playerIds": ["35340a39-0348-405f-85ba-d6e35ea8075d"]
+  "result": {
+    "status": "finished",
+    "timeMs": 26398
+  }
 }
 ```
 
@@ -543,56 +580,5 @@ events stay unchanged.
   "sessionId": "0e4cb220-49d7-4c84-a42b-e4d21c212947",
   "playerId": "d2d1593a-ae5b-4fcf-9cdc-ecfd2530bce2",
   "name": "7777"
-}
-```
-
-### `score` (standard Turbo Hot Seat)
-
-| Additional field | Type                 | Description                                | Rules                                                    |
-| ---------------- | -------------------- | ------------------------------------------ | -------------------------------------------------------- |
-| `sessionId`      | UUID string          | Local Hot Seat session                     | Required                                                 |
-| `playerId`       | UUID string          | Matches the race entry’s `player.playerId` | Required                                                 |
-| `mode`           | string               | Score variant                              | Required; `hot-seat`                                     |
-| `mapUid`         | string               | Map identifier                             | Required; nonempty                                       |
-| `attemptId`      | UUID string          | Completed captured attempt                 | Required; matches the race's `attempt.attemptId`         |
-| `result`         | object               | Completed-attempt result                   | Required; fields below                                   |
-| `result.status`  | string               | Result status                              | Required; `finished`                                     |
-| `result.timeMs`  | non-negative integer | Authoritative final time in milliseconds   | Required                                                 |
-| `player`         | object               | Entered player metadata                    | Optional; contains nonempty `name`; omitted when unknown |
-
-A completed attempt with an authoritative finish time emits one score after
-`finish` in capture order. Aborts and restarts emit none. The time belongs to
-that run, even if the player has a faster personal best.
-
-`player` is omitted until the player confirms a name. A later
-[`player_name`](#player_name-standard-turbo-hot-seat) can resolve earlier
-scores. Handing the controller back to a known slot preserves its ID.
-
-#### Example
-
-```json
-{
-  "schemaVersion": "<version>",
-  "type": "score",
-  "eventId": "908e2de4-61dc-40e5-86c4-799a9a2175b4",
-  "sequence": 1,
-  "occurredAt": "2026-11-09T19:20:00.000Z",
-  "source": {
-    "pluginName": "TM Webhooks",
-    "pluginVersion": "<version>",
-    "game": "turbo"
-  },
-  "sessionId": "0e4cb220-49d7-4c84-a42b-e4d21c212947",
-  "playerId": "d2d1593a-ae5b-4fcf-9cdc-ecfd2530bce2",
-  "mode": "hot-seat",
-  "mapUid": "ExampleMapUid",
-  "attemptId": "8d11a937-9e19-4382-97b7-0fcea4f1b10b",
-  "result": {
-    "status": "finished",
-    "timeMs": 26398
-  },
-  "player": {
-    "name": "7777"
-  }
 }
 ```
