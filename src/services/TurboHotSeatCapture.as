@@ -134,7 +134,6 @@ class TurboHotSeatCapture
             // The frozen attempt identity, not engine name/login or finish time,
             // owns this result. Do not relabel earlier serialized payloads.
             CapturedEvent@ event = NewEvent("score", owner.id);
-            event.scoreMode = "hot-seat";
             event.mapUid = mapUid;
             event.timeMs = state.finishDurationMs;
             event.attemptIds.InsertLast(attempt.attemptId);

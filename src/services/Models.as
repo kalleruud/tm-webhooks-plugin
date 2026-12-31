@@ -119,7 +119,6 @@ class CapturedEvent
     array<string> attemptIds;
     bool captureComplete;
     string playerId;
-    string scoreMode;
     string confirmedName;
     int timeMs = -1;
 

@@ -576,6 +576,7 @@ components:
           properties:
             round: false
             durationMs: false
+            mode: false
             sessionId:
               type: string
               format: uuid
@@ -600,14 +601,11 @@ components:
       allOf:
         - $ref: '#/components/schemas/SessionEvent'
         - type: object
-          required: [mode, mapUid, player, attemptIds, captureComplete]
+          required: [mapUid, player, attemptIds, captureComplete]
           properties:
             type:
               type: string
               enum: [score]
-            mode:
-              type: string
-              enum: [arcade, hot-seat]
             mapUid:
               type: string
               minLength: 1
@@ -632,7 +630,7 @@ components:
               description: Captured attempts for this player in order. One finish in Hot Seat, possibly none for a partial Arcade turn.
             captureComplete:
               type: boolean
-              description: True when all attempts contributing to this score were captured.
+              description: True when the plugin observed the full set of attempts for this score. Independent of how many finished.
             turnId:
               type: string
               format: uuid
@@ -650,12 +648,10 @@ components:
                   minimum: 0
                   description: Verified finish time for the Hot Seat attempt.
           if:
-            properties:
-              mode: { const: arcade }
-          then:
+            properties: { turnId: true }
             required: [turnId]
+          then:
             properties:
-              turnId: true
               player: { properties: { name: true }, required: [name] }
               result: false
             if:
@@ -670,7 +666,6 @@ components:
               result: true
               attemptIds: { minItems: 1, maxItems: 1 }
               captureComplete: { const: true }
-              turnId: false
     ErrorResponse:
       type: object
       additionalProperties: true

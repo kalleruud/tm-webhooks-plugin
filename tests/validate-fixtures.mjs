@@ -247,7 +247,10 @@ for (const event of [arcade, name, score]) {
   assert.match(event.eventId, uuid)
   assert.match(event.sessionId, uuid)
   assert.ok(
-    !('round' in event) && !('game' in event) && !('durationMs' in event)
+    !('round' in event) &&
+      !('game' in event) &&
+      !('durationMs' in event) &&
+      !('mode' in event)
   )
 }
 for (const event of [arcade, score]) {
@@ -258,12 +261,10 @@ for (const event of [arcade, score]) {
   for (const key of ['playerId', 'playerIds', 'attemptId'])
     assert.ok(!(key in event))
 }
-assert.equal(arcade.mode, 'arcade')
 assert.match(arcade.turnId, uuid)
 assert.ok(arcade.player.name)
 assert.equal(name.type, 'player_name')
 assert.match(name.playerId, uuid)
-assert.equal(score.mode, 'hot-seat')
 assert.equal(score.sessionId, name.sessionId)
 assert.equal(score.player.playerId, name.playerId)
 assert.equal(score.player.name, name.name)

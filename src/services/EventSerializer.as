@@ -125,7 +125,6 @@ string SerializeEvent(CapturedEvent@ event)
     } else if (event.eventType == "score") {
         json["sessionId"] = event.sessionId;
         json["mapUid"] = event.mapUid;
-        json["mode"] = event.scoreMode;
         PutNonEmptyString(json, "turnId", event.turnId);
         Json::Value@ player = Json::Object();
         player["playerId"] = event.playerId;

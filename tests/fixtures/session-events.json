@@ -12,7 +12,6 @@
     },
     "sessionId": "08b71b17-dfa7-421b-895c-b28c2e55dbe3",
     "turnId": "1367e330-058b-4a5c-b816-c1ffd437d9a9",
-    "mode": "arcade",
     "mapUid": "ExampleMapUid",
     "player": {
       "playerId": "35340a39-0348-405f-85ba-d6e35ea8075d",
@@ -52,7 +51,6 @@
       "game": "turbo"
     },
     "sessionId": "0e4cb220-49d7-4c84-a42b-e4d21c212947",
-    "mode": "hot-seat",
     "mapUid": "ExampleMapUid",
     "player": {
       "playerId": "d2d1593a-ae5b-4fcf-9cdc-ecfd2530bce2",

@@ -174,7 +174,6 @@ class TurboArcadeCapture
     void EmitScore()
     {
         CapturedEvent@ event = CapturedEvent("score", sequence++);
-        event.scoreMode = "arcade";
         event.sessionId = sessionId;
         event.turnId = turnId;
         event.mapUid = mapUid;

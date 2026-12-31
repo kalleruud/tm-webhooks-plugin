@@ -457,12 +457,12 @@ player fields.
 ### `score`
 
 Every score belongs to one player. Match `player.playerId` and each ID in
-`attemptIds` to the corresponding [start entry](#entry).
+`attemptIds` to the corresponding [start entry](#entry). Read the game mode
+from `start.mode`.
 
 | Additional field  | Type                 | Description                     | Rules                                   |
 | ----------------- | -------------------- | ------------------------------- | --------------------------------------- |
 | `sessionId`       | UUID string          | Local session                   | Required                                |
-| `mode`            | string               | Scoring mode                    | Required, `arcade` or `hot-seat`        |
 | `mapUid`          | string               | Map identifier                  | Required, nonempty                      |
 | `player.playerId` | UUID string          | Score owner                     | Required, even before name confirmation |
 | `player.name`     | string               | Confirmed name                  | Omitted until confirmed in Hot Seat     |
@@ -479,8 +479,9 @@ even if it repeats. Defaults, timeouts and stale triggers emit nothing.
 The turn can span several rounds. Rank, time and best attempt are omitted
 because the leaderboard match is unverified.
 
-An aborted attempt still counts as captured. Late attachment or gaps can
-leave `attemptIds` empty or incomplete and set `captureComplete` to false.
+Ending a turn after one attempt can give `captureComplete: true`. Missing an
+earlier attempt sets it to false, even if the only recorded attempt finished.
+A late capture can leave `attemptIds` empty.
 A new turn gets a fresh player ID. More than 256 attempts suppress the score.
 
 ```json
@@ -497,7 +498,6 @@ A new turn gets a fresh player ID. More than 256 attempts suppress the score.
   },
   "sessionId": "08b71b17-dfa7-421b-895c-b28c2e55dbe3",
   "turnId": "1367e330-058b-4a5c-b816-c1ffd437d9a9",
-  "mode": "arcade",
   "mapUid": "ExampleMapUid",
   "player": {
     "playerId": "35340a39-0348-405f-85ba-d6e35ea8075d",
@@ -532,7 +532,6 @@ name. The same slot keeps its ID through handovers and renames.
     "game": "turbo"
   },
   "sessionId": "0e4cb220-49d7-4c84-a42b-e4d21c212947",
-  "mode": "hot-seat",
   "mapUid": "ExampleMapUid",
   "player": {
     "playerId": "d2d1593a-ae5b-4fcf-9cdc-ecfd2530bce2",
