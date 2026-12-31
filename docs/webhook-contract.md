@@ -243,22 +243,26 @@ start-checkpoint-finish map with one intermediate checkpoint finishes at index
 
 ### Common Fields
 
-All events include the fields below except that session events (`player_name`
-and `score`) replace `round` and `durationMs` with `sessionId`.
+Every event includes these six fields.
 
-| Field           | Type                 | Description                             | Rules                                                    |
-| --------------- | -------------------- | --------------------------------------- | -------------------------------------------------------- |
-| `schemaVersion` | string               | Version of the webhook payload schema   | Required SemVer                                          |
-| `type`          | string               | Kind of event represented               | Required event discriminator                             |
-| `eventId`       | UUID string          | Unique identity of the captured event   | Globally unique UUID v4; immutable across retries        |
-| `sequence`      | non-negative integer | Event position in the stream            | Zero-based capture order within a round or session       |
-| `occurredAt`    | RFC 3339 string      | Wall-clock time of capture              | UTC with millisecond precision; immutable across retries |
-| `durationMs`    | non-negative integer | Race-clock time of capture              | Race events only                                         |
-| `round`         | Round                | Identity and player count for the round | Race events only                                         |
-| `source`        | Source               | Metadata describing the event producer  | Required producer metadata                               |
+| Field           | Type                 | Description                            | Rules                                                    |
+| --------------- | -------------------- | -------------------------------------- | -------------------------------------------------------- |
+| `schemaVersion` | string               | Version of the webhook payload schema  | Required SemVer                                          |
+| `type`          | string               | Kind of event represented              | Required event discriminator                             |
+| `eventId`       | UUID string          | Unique identity of the captured event  | Globally unique UUID v4; immutable across retries        |
+| `sequence`      | non-negative integer | Event position in the stream           | Zero-based capture order within a round or session       |
+| `occurredAt`    | RFC 3339 string      | Wall-clock time of capture             | UTC with millisecond precision; immutable across retries |
+| `source`        | Source               | Metadata describing the event producer | Required producer metadata                               |
 
-Each `round.roundId` has its own sequence, starting at zero even for partial
-captures. Name and score events share a separate sequence per `sessionId`.
+### Race and session fields
+
+| Events                    | Sequence scope  | Additional fields                                                           |
+| ------------------------- | --------------- | --------------------------------------------------------------------------- |
+| Race events               | `round.roundId` | [`round`](#round) and `durationMs` (non-negative race time in milliseconds) |
+| `player_name` and `score` | `sessionId`     | `sessionId` and `player`, plus `durationMs` for Hot Seat scores             |
+
+Names and scores share a session sequence because a name can be confirmed
+before a race starts and an Arcade score can span several rounds.
 
 In the examples, `<version>` stands for the shared `schemaVersion` and
 `source.pluginVersion` from [the manifest](../info.toml) and [OpenAPI](../openapi.yaml).
@@ -467,8 +471,7 @@ Read the map and mode from `start.map` and `start.mode`.
 | `player.name`     | string               | Confirmed name                  | Omitted until confirmed in Hot Seat     |
 | `attemptIds`      | UUID[]               | This player's captured attempts | Required, unique, in capture order      |
 | `turnId`          | UUID string          | Arcade turn                     | Required only in Arcade                 |
-| `result.status`   | string               | `finished`                      | Required only in Hot Seat               |
-| `result.timeMs`   | non-negative integer | Finish time in milliseconds     | Required only in Hot Seat               |
+| `durationMs`      | non-negative integer | Finish time in milliseconds     | Required only in Hot Seat               |
 
 #### Arcade example
 
@@ -532,10 +535,7 @@ name. The same slot keeps its ID through handovers and renames.
     "name": "7777"
   },
   "attemptIds": ["8d11a937-9e19-4382-97b7-0fcea4f1b10b"],
-  "result": {
-    "status": "finished",
-    "timeMs": 26398
-  }
+  "durationMs": 26398
 }
 ```
 

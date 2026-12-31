@@ -118,7 +118,6 @@ class CapturedEvent
     array<string> attemptIds;
     string playerId;
     string confirmedName;
-    int timeMs = -1;
 
     CapturedEvent(const string &in type, uint index)
     {

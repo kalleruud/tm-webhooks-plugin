@@ -41,7 +41,7 @@ the game discards pending events.
 
 ## Timing precision
 
-Race events use the in-game clock for `durationMs`.
+Race events and Hot Seat scores use the in-game clock for `durationMs`.
 
 - `start` uses zero. `end` uses the last observed race time.
 - `first_throttle` and `respawn` use the first frame showing the change. Missing
@@ -49,6 +49,7 @@ Race events use the in-game clock for `durationMs`.
   `first_throttle` for that attempt.
 - `checkpoint`, `lap`, and `finish` use stored game times, even when detected
   later. Turbo reads `CurCheckpointRaceTime` and `CurRace.Time`. Next uses MLFeed.
+- Hot Seat scores use the verified finish time for the referenced attempt.
 
 ## Configuration
 

@@ -70,18 +70,10 @@ function validateFixture(events, expectedEventTypes) {
 
   for (const event of events) {
     assertNoEmptyStrings(event)
-    assert.match(event.eventId, uuid)
     assert.ok(!('game' in event))
     assert.match(event.round.roundId, uuid)
     assert.deepEqual(event.round, start.round)
-    assert.equal(event.source.pluginName, 'TM Webhooks')
-    assert.ok(['turbo', 'next'].includes(event.source.game))
-    assert.ok(Number.isInteger(event.sequence) && event.sequence >= 0)
     assert.ok(Number.isInteger(event.durationMs) && event.durationMs >= 0)
-    assert.match(
-      event.occurredAt,
-      /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/
-    )
 
     if (event.type === 'start') {
       assert.ok(!('players' in event) && !('attempts' in event))
@@ -244,10 +236,9 @@ for (const events of [turboEvents, nextEvents]) {
 const [arcade, name, score] = await readFixture('session-events.json')
 for (const event of [arcade, name, score]) {
   assertNoEmptyStrings(event)
-  assert.match(event.eventId, uuid)
   assert.match(event.sessionId, uuid)
   assert.match(event.player.playerId, uuid)
-  for (const key of ['round', 'game', 'durationMs', 'mode', 'playerId', 'name'])
+  for (const key of ['round', 'game', 'mode', 'playerId', 'name'])
     assert.ok(!(key in event))
 }
 for (const event of [arcade, score]) {
@@ -265,8 +256,9 @@ assert.equal(score.sessionId, name.sessionId)
 assert.deepEqual(score.player, name.player)
 assert.equal(score.sequence, name.sequence + 1)
 assert.equal(score.attemptIds.length, 1)
-assert.equal(score.result.status, 'finished')
-assert.ok(Number.isInteger(score.result.timeMs) && score.result.timeMs >= 0)
+assert.ok(!('durationMs' in name) && !('durationMs' in arcade))
+assert.ok(!('result' in score) && !('timeMs' in score))
+assert.ok(Number.isInteger(score.durationMs) && score.durationMs >= 0)
 console.log('Validated arcade score and Hot Seat name/score payloads.')
 // Validate every recognized level and omission, using complete event fixtures
 // from each game. Invalid strings and null must fail rather than imply a level.
@@ -309,6 +301,14 @@ const discriminatorTypes = [...mapping[1].matchAll(/^ {10}(\w+):/gm)].map(
 )
 assert.deepEqual([...headerTypes].sort(), [...discriminatorTypes].sort())
 for (const event of [...turboEvents, ...nextEvents, arcade, name, score]) {
+  assert.match(event.eventId, uuid)
+  assert.equal(event.source.pluginName, 'TM Webhooks')
+  assert.ok(['turbo', 'next'].includes(event.source.game))
+  assert.ok(Number.isInteger(event.sequence) && event.sequence >= 0)
+  assert.match(
+    event.occurredAt,
+    /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/
+  )
   assert.match(event.schemaVersion, version, 'schemaVersion')
   assert.match(event.source.pluginVersion, version, 'pluginVersion')
   assert.ok(headerTypes.includes(event.type))

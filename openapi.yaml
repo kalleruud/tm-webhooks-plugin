@@ -575,7 +575,6 @@ components:
           required: [sessionId, player]
           properties:
             round: false
-            durationMs: false
             mode: false
             sessionId:
               type: string
@@ -602,6 +601,7 @@ components:
             type:
               type: string
               enum: [player_name]
+            durationMs: false
             player:
               required: [name]
               properties:
@@ -627,29 +627,22 @@ components:
               type: string
               format: uuid
               description: Arcade turn whose name was confirmed.
-            result:
-              type: object
-              required: [status, timeMs]
-              properties:
-                status:
-                  type: string
-                  enum: [finished]
-                timeMs:
-                  type: integer
-                  format: int64
-                  minimum: 0
-                  description: Verified finish time for the Hot Seat attempt.
+            durationMs:
+              type: integer
+              format: int64
+              minimum: 0
+              description: Verified finish time in milliseconds for the single Hot Seat attempt.
           if:
             properties: { turnId: true }
             required: [turnId]
           then:
             properties:
               player: { properties: { name: true }, required: [name] }
-              result: false
+              durationMs: false
           else:
-            required: [result]
+            required: [durationMs]
             properties:
-              result: true
+              durationMs: true
               attemptIds: { maxItems: 1 }
     ErrorResponse:
       type: object

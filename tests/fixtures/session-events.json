@@ -56,9 +56,6 @@
       "name": "7777"
     },
     "attemptIds": ["8d11a937-9e19-4382-97b7-0fcea4f1b10b"],
-    "result": {
-      "status": "finished",
-      "timeMs": 26398
-    }
+    "durationMs": 26398
   }
 ]

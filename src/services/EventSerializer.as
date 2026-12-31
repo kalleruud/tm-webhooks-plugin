@@ -119,16 +119,11 @@ string SerializeEvent(CapturedEvent@ event)
         json["player"] = player;
         if (event.eventType == "player_name") return Json::Write(json);
 
-        PutNonEmptyString(json, "turnId", event.turnId);
+        if (event.turnId.Length > 0) json["turnId"] = event.turnId;
+        else json["durationMs"] = event.durationMs;
         Json::Value@ attempts = Json::Array();
         for (uint i = 0; i < event.attemptIds.Length; i++) attempts.Add(event.attemptIds[i]);
         json["attemptIds"] = attempts;
-        if (event.timeMs >= 0) {
-            Json::Value@ result = Json::Object();
-            result["status"] = "finished";
-            result["timeMs"] = event.timeMs;
-            json["result"] = result;
-        }
         return Json::Write(json);
     }
 
