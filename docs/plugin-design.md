@@ -7,7 +7,7 @@ Standard Turbo Arcade and Hot Seat also report confirmed names and scores.
 
 | Term    | Definition                                       | Example                                          |
 | ------- | ------------------------------------------------ | ------------------------------------------------ |
-| Session | A series of rounds in Turbo Arcade or Hot Seat.  | Two friends alternate runs in Hot Seat.          |
+| Session | Continuous local play on one map in one mode.    | Two friends alternate runs in Hot Seat.          |
 | Turn    | The rounds that count toward one Arcade score.   | Three runs, one leaderboard entry.               |
 | Round   | One timed race shared by all starting players.   | Four split-screen players share one round.       |
 | Attempt | One player's run in a round.                     | Four split-screen players make four attempts.    |
@@ -27,17 +27,17 @@ Next checks its [dependencies](../README.md#dependencies) at startup.
 game-specific detection behind adapter interfaces and guard integration
 points with the appropriate game define.
 
-### Player identity
+### Session and player identity
 
-Both adapters use `PlayerRegistry` to assign local UUIDs to engine
-players. `RoundTracker` freezes each player and attempt as one entry, then
-matches engine handles even when the roster shrinks. See [player ID
-lifetimes](webhook-contract.md#player-id-lifetime) for the mode-specific rules.
+Both adapters share a `LocalSession` across rounds until the local game,
+map or mode changes. It assigns [player IDs](webhook-contract.md#player-id-lifetime)
+and sequences every event. `RoundTracker` keeps the original session and
+matches entries by engine handle even when the roster shrinks.
 
-### Turbo session events
+### Turbo names and scores
 
 The standard modes below read UI state before the tracker freezes attempts.
-Secret and unverified multi-racer variants skip session capture. A read
+Secret and unverified multi-racer variants skip name and score capture. A read
 exception disables the affected service until reload. Race capture continues.
 
 - **Arcade** tracks phases and credits across rounds. A changed name trigger
@@ -47,7 +47,7 @@ exception disables the affected service until reload. Race capture continues.
   Only turns with 1 to 256 captured attempts emit a score.
 - **Hot Seat** uses `Net_NbPlayer` for up to 16 human slots sharing one engine
   player (`Net_NbPlayers`). Roster selection, restart, generation or size
-  changes reset the session. A name trigger requires stable slot and handover
+  changes reset the slot IDs. A name trigger requires stable slot and handover
   counters. Scores use the frozen owner and finish time after `finish`.
 
 ## Configuration

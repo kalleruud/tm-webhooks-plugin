@@ -4,10 +4,8 @@ class TurboArcadeCapture
     WebhookDelivery@ delivery;
     CGamePlaygroundScript@ scopeScript;
     CGamePlaygroundUIConfig@ scopeUI;
-    string mapUid;
-    string sessionId;
+    LocalSession@ session;
     string turnId;
-    uint sequence;
     int previousPhase = -2;
     int previousCredits = -1;
     int previousTrigger;
@@ -43,8 +41,7 @@ class TurboArcadeCapture
     void Reset()
     {
         ClearTurn();
-        sessionId = "";
-        mapUid = "";
+        @session = null;
         @scopeScript = null;
         @scopeUI = null;
         baseline = false;
@@ -65,7 +62,7 @@ class TurboArcadeCapture
     {
         if (disabled) return;
         auto app = cast<CGameManiaPlanet>(GetApp());
-        if (observation is null || !observation.local || observation.mode is null || observation.mode.name != "arcade" ||
+        if (observation is null || observation.session is null || observation.mode is null || observation.mode.name != "arcade" ||
             !CaptureEnabled() || app is null || app.CurrentPlayground is null || app.Challenge is null ||
             app.PlaygroundScript is null ||
             app.Challenge.IdName.Length == 0 || app.CurrentPlayground.GameTerminals.Length != 1 || app.PlaygroundScript.ServerModeName != "TMC_LocalArcade") {
@@ -83,13 +80,11 @@ class TurboArcadeCapture
             baseline = false;
             return;
         }
-        if (scopeScript !is app.PlaygroundScript || scopeUI !is ui || mapUid != app.Challenge.IdName) {
+        if (scopeScript !is app.PlaygroundScript || scopeUI !is ui || session !is observation.session) {
             Reset();
             @scopeScript = app.PlaygroundScript;
             @scopeUI = ui;
-            mapUid = app.Challenge.IdName;
-            sessionId = CreateUuidV4();
-            sequence = 0;
+            @session = observation.session;
         }
         string dump = app.PlaygroundScript.Dbg_DumpDeclareForVariables(ui, false);
         int phase, trigger, index, players;
@@ -112,8 +107,6 @@ class TurboArcadeCapture
         if (scopePlayers >= 0 && players != scopePlayers) {
             ClearTurn();
             baseline = false;
-            sessionId = CreateUuidV4();
-            sequence = 0;
             previousPhase = -2;
             previousCredits = -1;
         }
@@ -139,18 +132,18 @@ class TurboArcadeCapture
         } else if (phase == -1 && submittedName.Length == 0) ClearTurn();
         if (turnId.Length == 0 || observation.playerStates.Length != 1) return;
         auto state = observation.playerStates[0];
-        state.attempt.sessionId = sessionId;
+        observation.unverifiedSharedRacer = false;
         state.attempt.turnId = turnId;
         state.player.playerId = playerId;
     }
 
     void AfterRound(RoundTracker@ round)
     {
-        if (turnId.Length == 0 || !round.running || round.roundId == lastRoundId) return;
+        if (turnId.Length == 0 || round.session !is session || round.roundId == lastRoundId) return;
         lastRoundId = round.roundId;
         if (round.tracked.Length != 1) return;
         RoundEntry@ entry = round.tracked[0].entry;
-        if (entry.player.playerId != playerId || entry.attempt.sessionId != sessionId || entry.attempt.turnId != turnId) return;
+        if (entry.player.playerId != playerId || entry.attempt.turnId != turnId) return;
         if (attempts.Length >= 256) {
             if (!overflow) warn("[arcade] Turn exceeded 256 captured attempts; score suppressed.");
             overflow = true;
@@ -161,8 +154,7 @@ class TurboArcadeCapture
 
     void EmitScore()
     {
-        CapturedEvent@ event = CapturedEvent("score", sequence++);
-        event.sessionId = sessionId;
+        CapturedEvent@ event = CapturedEvent("score", session);
         event.turnId = turnId;
         event.attemptIds = attempts;
         event.playerId = playerId;

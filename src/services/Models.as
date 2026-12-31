@@ -20,7 +20,6 @@ class MapLandmarks
 class AttemptSnapshot
 {
     string attemptId;
-    string sessionId;
     string turnId;
 }
 
@@ -74,21 +73,21 @@ class PlayerObservation
 
 class GameObservation
 {
-    bool local;
+    LocalSession@ session;
     bool active;
     bool pendingEnd;
-    bool sharedRacer;
+    bool unverifiedSharedRacer;
     string roundKey; // Adapter timer or spawn key used to detect a new round.
     string endReason = "unknown";
     array<PlayerObservation@> playerStates;
     MapSnapshot@ map;
     ModeSnapshot@ mode;
 
-    PlayerObservation@ AddPlayer(CGamePlayer@ racer, const string &in playerId)
+    PlayerObservation@ AddPlayer(CGamePlayer@ racer)
     {
         PlayerObservation@ state = PlayerObservation();
         @state.racer = racer;
-        state.player.playerId = playerId;
+        state.player.playerId = session.PlayerId(racer);
         playerStates.InsertLast(state);
         return state;
     }
@@ -98,6 +97,7 @@ class CapturedEvent
 {
     string eventType;
     string eventId;
+    string sessionId;
     string roundId;
     uint sequence;
     string occurredAt;
@@ -113,18 +113,18 @@ class CapturedEvent
     int theoreticalDurationMs = -1;
     int lostMs = -1;
     string endReason;
-    string sessionId;
     string turnId;
     array<string> attemptIds;
     string playerId;
     string confirmedName;
 
-    CapturedEvent(const string &in type, uint index)
+    CapturedEvent(const string &in type, LocalSession@ session)
     {
         eventType = type;
         eventId = CreateUuidV4();
         occurredAt = OccurredAtUtc();
-        sequence = index;
+        sessionId = session.sessionId;
+        sequence = session.nextSequence++;
     }
 }
 

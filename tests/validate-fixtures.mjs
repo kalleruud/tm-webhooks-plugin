@@ -29,7 +29,7 @@ function assertEntry({ player, attempt }) {
   for (const key of ['playerIndex', 'participantId']) {
     assert.ok(!(key in player) && !(key in attempt))
   }
-  assert.ok(!('playerId' in attempt))
+  assert.ok(!('playerId' in attempt) && !('sessionId' in attempt))
   for (const key of ['attemptId', 'sessionId', 'turnId'])
     assert.ok(!(key in player))
   for (const key of ['name', 'login', 'localId', 'accountId']) {
@@ -236,7 +236,6 @@ for (const events of [turboEvents, nextEvents]) {
 const [arcade, name, score] = await readFixture('session-events.json')
 for (const event of [arcade, name, score]) {
   assertNoEmptyStrings(event)
-  assert.match(event.sessionId, uuid)
   assert.match(event.player.playerId, uuid)
   for (const key of ['round', 'game', 'mode', 'playerId', 'name'])
     assert.ok(!(key in event))
@@ -252,10 +251,18 @@ assert.match(arcade.turnId, uuid)
 assert.ok(arcade.player.name)
 assert.equal(name.type, 'player_name')
 assert.ok(name.player.name)
-assert.equal(score.sessionId, name.sessionId)
 assert.deepEqual(score.player, name.player)
-assert.equal(score.sequence, name.sequence + 1)
-assert.equal(score.attemptIds.length, 1)
+const finish = turboEvents.at(-2)
+assert.deepEqual(score.attemptIds, [finish.attempt.attemptId])
+assert.equal(score.player.playerId, finish.player.playerId)
+assert.equal(score.durationMs, finish.durationMs)
+const hotSeat = [name, ...turboEvents.slice(0, -1), score, turboEvents.at(-1)]
+for (const events of [hotSeat, nextEvents]) {
+  events.forEach((event, index) => {
+    assert.equal(event.sessionId, events[0].sessionId)
+    assert.equal(event.sequence, index)
+  })
+}
 assert.ok(!('durationMs' in name) && !('durationMs' in arcade))
 assert.ok(!('result' in score) && !('timeMs' in score))
 assert.ok(Number.isInteger(score.durationMs) && score.durationMs >= 0)
@@ -302,6 +309,7 @@ const discriminatorTypes = [...mapping[1].matchAll(/^ {10}(\w+):/gm)].map(
 assert.deepEqual([...headerTypes].sort(), [...discriminatorTypes].sort())
 for (const event of [...turboEvents, ...nextEvents, arcade, name, score]) {
   assert.match(event.eventId, uuid)
+  assert.match(event.sessionId, uuid)
   assert.equal(event.source.pluginName, 'TM Webhooks')
   assert.ok(['turbo', 'next'].includes(event.source.game))
   assert.ok(Number.isInteger(event.sequence) && event.sequence >= 0)

@@ -45,7 +45,6 @@ Json::Value@ SerializeAttempt(AttemptSnapshot@ attempt)
 {
     Json::Value@ json = Json::Object();
     json["attemptId"] = attempt.attemptId;
-    PutNonEmptyString(json, "sessionId", attempt.sessionId);
     PutNonEmptyString(json, "turnId", attempt.turnId);
     return json;
 }
@@ -103,6 +102,7 @@ string SerializeEvent(CapturedEvent@ event)
     PutNonEmptyString(json, "schemaVersion", version);
     PutNonEmptyString(json, "type", event.eventType);
     PutNonEmptyString(json, "eventId", event.eventId);
+    json["sessionId"] = event.sessionId;
     json["sequence"] = event.sequence;
     PutNonEmptyString(json, "occurredAt", event.occurredAt);
     Json::Value@ source = Json::Object();
@@ -112,7 +112,6 @@ string SerializeEvent(CapturedEvent@ event)
     json["source"] = source;
 
     if (event.eventType == "player_name" || event.eventType == "score") {
-        json["sessionId"] = event.sessionId;
         Json::Value@ player = Json::Object();
         player["playerId"] = event.playerId;
         PutNonEmptyString(player, "name", event.confirmedName);

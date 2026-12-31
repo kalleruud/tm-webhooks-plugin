@@ -3,20 +3,18 @@ interface GameAdapter
     GameObservation@ Observe();
 }
 
-// Both games expose the same engine player handles, even in shared-profile modes.
-class PlayerRegistry
+// Keep a session alive across timer restarts and changes to the active racers.
+class LocalSession
 {
+    string sessionId = CreateUuidV4();
+    uint nextSequence;
+    CGamePlayground@ playground;
+    string mapUid;
+    string mode;
     array<CGamePlayer@> racers;
     array<string> ids;
-    string scope;
 
-    void Clear()
-    {
-        racers.Resize(0);
-        ids.Resize(0);
-    }
-
-    void RetainPresent(CGamePlayground@ playground)
+    void RetainPresent()
     {
         for (int i = int(racers.Length) - 1; i >= 0; i--) {
             bool present = false;
@@ -30,12 +28,8 @@ class PlayerRegistry
         }
     }
 
-    string PlayerId(CGamePlayer@ racer, const string &in mode)
+    string PlayerId(CGamePlayer@ racer)
     {
-        if (scope != mode) {
-            Clear();
-            scope = mode;
-        }
         for (uint i = 0; i < racers.Length; i++) {
             if (racers[i] is racer) return ids[i];
         }
@@ -44,6 +38,19 @@ class PlayerRegistry
         ids.InsertLast(id);
         return id;
     }
+}
+
+LocalSession@ ObserveSession(LocalSession@ current, CGamePlayground@ playground, const string &in mapUid, const string &in mode)
+{
+    if (current is null || current.playground !is playground || current.mapUid != mapUid ||
+        (mode.Length > 0 && current.mode.Length > 0 && current.mode != mode)) {
+        @current = LocalSession();
+        @current.playground = playground;
+        current.mapUid = mapUid;
+    }
+    if (mode.Length > 0) current.mode = mode;
+    current.RetainPresent();
+    return current;
 }
 
 // Countdown observations precede the round roster. Match them by game player ID.

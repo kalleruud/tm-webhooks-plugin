@@ -10,11 +10,11 @@ paths:
   /webhook:
     post:
       operationId: receiveTrackmaniaEvent
-      summary: Receive one Trackmania race or session name/score event
+      summary: Receive one Trackmania race, name or score event
       description: >-
         Events may arrive out of order and more than once. Deduplicate by eventId
-        and reconstruct capture order using round.roundId (race events) or sessionId (name/score events) and sequence, accepting
-        events before start. The plugin keeps events in memory and retries all
+        and sort by sequence within each sessionId, accepting events before start.
+        The plugin keeps events in memory and retries all
         unsuccessful deliveries until a 2xx response, with up to four concurrent
         requests. Retry-After is honored; otherwise retry delays increase by five
         seconds per failed attempt up to 60 seconds. There is no retry or queue
@@ -159,6 +159,7 @@ components:
         - schemaVersion
         - type
         - eventId
+        - sessionId
         - sequence
         - occurredAt
         - source
@@ -174,11 +175,15 @@ components:
           type: string
           format: uuid
           description: Globally unique UUID v4, retained across retries.
+        sessionId:
+          type: string
+          format: uuid
+          description: UUID v4 shared by all events in one continuous local game on the same map and mode.
         sequence:
           type: integer
           format: int64
           minimum: 0
-          description: Capture order within round.roundId for race events or the combined player_name/score stream within sessionId.
+          description: Zero-based capture order across all events in this session, including successive rounds.
         occurredAt:
           type: string
           format: date-time
@@ -274,10 +279,6 @@ components:
           type: string
           format: uuid
           description: Fresh run UUID, retained across respawns and replaced on a new run.
-        sessionId:
-          type: string
-          format: uuid
-          description: Verified Turbo arcade or Hot Seat session, when available.
         turnId:
           type: string
           format: uuid
@@ -568,17 +569,14 @@ components:
                 up to 250 ms for delayed phase/credit state before emitting end. Trackmania
                 Next uses completed for a captured finish, restarted for a stable
                 replacement spawn, and aborted for other exits.
-    SessionEvent:
+    NameOrScoreEvent:
       allOf:
         - $ref: '#/components/schemas/BaseEvent'
         - type: object
-          required: [sessionId, player]
+          required: [player]
           properties:
             round: false
             mode: false
-            sessionId:
-              type: string
-              format: uuid
             player:
               type: object
               required: [playerId]
@@ -594,7 +592,7 @@ components:
     PlayerNameEvent:
       description: First confirmed Hot Seat name or a confirmed change for the same player.
       allOf:
-        - $ref: '#/components/schemas/SessionEvent'
+        - $ref: '#/components/schemas/NameOrScoreEvent'
         - type: object
           required: [player]
           properties:
@@ -608,7 +606,7 @@ components:
                 name: { type: string }
     ScoreEvent:
       allOf:
-        - $ref: '#/components/schemas/SessionEvent'
+        - $ref: '#/components/schemas/NameOrScoreEvent'
         - type: object
           required: [attemptIds]
           properties:

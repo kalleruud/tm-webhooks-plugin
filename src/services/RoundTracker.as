@@ -14,7 +14,7 @@ class RoundTracker
     bool running;
     string roundId;
     string roundKey;
-    uint sequence;
+    LocalSession@ session;
     uint lastDurationMs;
     array<TrackedPlayer@> tracked;
     MapSnapshot@ roundMap;
@@ -23,10 +23,11 @@ class RoundTracker
 
     void Update(GameObservation@ observation)
     {
-        if (observation is null || !observation.local || !CaptureEnabled()) {
+        if (observation is null || observation.session is null || !CaptureEnabled()) {
             if (running && (observation is null || !observation.active)) Stop("aborted");
             return;
         }
+        if (running && session !is observation.session) Stop("aborted");
         // Turbo may need a few frames for its mode to publish an end reason.
         // Keep the frozen round without replaying stale player observations.
         if (observation.pendingEnd && running) return;
@@ -47,7 +48,7 @@ class RoundTracker
         running = true;
         roundId = CreateUuidV4();
         roundKey = observation.roundKey;
-        sequence = 0;
+        @session = observation.session;
         lastDurationMs = 0;
         // Value copies freeze metadata and ownership before the adapters observe another frame.
         tracked.Resize(observation.playerStates.Length);
@@ -61,7 +62,7 @@ class RoundTracker
             entry.attempt = state.attempt;
             entry.attempt.attemptId = CreateUuidV4();
             // A shared engine racer cannot identify unverified human handovers.
-            if (observation.sharedRacer && entry.attempt.sessionId.Length == 0) {
+            if (observation.unverifiedSharedRacer) {
                 entry.player.playerId = CreateUuidV4();
             }
             event.entries.InsertLast(entry);
@@ -139,13 +140,14 @@ class RoundTracker
         event.endReason = NormalizeEndReason(reason);
         Enqueue(event);
         running = false;
+        @session = null;
         tracked.Resize(0);
         @roundMap = null;
     }
 
     CapturedEvent@ NewEvent(const string &in type, uint durationMs)
     {
-        CapturedEvent@ event = CapturedEvent(type, sequence++);
+        CapturedEvent@ event = CapturedEvent(type, session);
         event.roundId = roundId;
         event.durationMs = durationMs;
         event.totalPlayers = tracked.Length;

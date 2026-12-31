@@ -18,7 +18,7 @@ examples, or use [OpenAPI](openapi.yaml) to generate receiver types.
 
 Capture requires a verified local playground. All modes emit race events
 (`start`, `first_throttle`, `checkpoint`, `lap`, `respawn`, `finish`, `end`).
-Two standard Turbo modes also emit session events.
+Two standard Turbo modes also emit names and scores.
 
 - **Arcade** sends a [score](docs/webhook-contract.md#score)
   when the game saves a confirmed name for a turn with captured attempts.
@@ -35,9 +35,9 @@ with an `attempt`. Follow a run by `attempt.attemptId` and a
 [local player](docs/webhook-contract.md#player-id-lifetime) by `player.playerId`.
 
 Events can arrive out of order or more than once. Deduplicate by `eventId` and
-sort by `sequence` within each `round.roundId` (race) or `sessionId` (name and
-score). Delivery retries until a `2xx` response. Unloading the plugin or exiting
-the game discards pending events.
+sort by `sequence` within each `sessionId`. Rounds, names and scores share
+one sequence until the local game, map or mode changes. Delivery retries
+until a `2xx` response. Unloading the plugin or exiting discards pending events.
 
 ## Timing precision
 

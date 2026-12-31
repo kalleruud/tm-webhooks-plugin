@@ -10,9 +10,7 @@ class TurboHotSeatCapture
     WebhookDelivery@ delivery;
     CGamePlaygroundScript@ scopeScript;
     CGamePlaygroundUIConfig@ scopeUI;
-    string mapUid;
-    string sessionId;
-    uint sequence;
+    LocalSession@ session;
     int generation = -1;
     int previousSlot = -1;
     int previousTrigger;
@@ -33,8 +31,7 @@ class TurboHotSeatCapture
     {
         @scopeScript = null;
         @scopeUI = null;
-        sessionId = "";
-        mapUid = "";
+        @session = null;
         generation = -1;
         players.Resize(0);
         previousSlot = -1;
@@ -45,7 +42,7 @@ class TurboHotSeatCapture
     {
         if (disabled) return;
         auto app = cast<CGameManiaPlanet>(GetApp());
-        if (observation is null || !observation.local || observation.mode is null || observation.mode.name != "hot-seat" ||
+        if (observation is null || observation.session is null || observation.mode is null || observation.mode.name != "hot-seat" ||
             !CaptureEnabled() || app is null || app.Challenge is null ||
             app.Challenge.IdName.Length == 0 || app.CurrentPlayground is null ||
             app.CurrentPlayground.GameTerminals.Length != 1 || app.PlaygroundScript is null ||
@@ -78,15 +75,13 @@ class TurboHotSeatCapture
             previousSlot = -1;
             return;
         }
-        if (scopeScript !is app.PlaygroundScript || scopeUI !is ui || mapUid != app.Challenge.IdName ||
+        if (scopeScript !is app.PlaygroundScript || scopeUI !is ui || session !is observation.session ||
             generation != rosterGeneration || players.Length != uint(count)) {
             Reset();
             @scopeScript = app.PlaygroundScript;
             @scopeUI = ui;
-            mapUid = app.Challenge.IdName;
+            @session = observation.session;
             generation = rosterGeneration;
-            sessionId = CreateUuidV4();
-            sequence = 0;
             players.Resize(count);
             for (uint i = 0; i < players.Length; i++) {
                 @players[i] = HotSeatPlayer();
@@ -109,23 +104,22 @@ class TurboHotSeatCapture
         previousSlot = currentSlot;
         previousHandover = handover;
         previousTrigger = trigger;
+        observation.unverifiedSharedRacer = false;
         for (uint i = 0; i < observation.playerStates.Length; i++) {
-            auto state = observation.playerStates[i];
-            state.attempt.sessionId = sessionId;
-            state.player.playerId = player.id;
+            observation.playerStates[i].player.playerId = player.id;
         }
     }
 
     void AfterRound(RoundTracker@ round, GameObservation@ observation)
     {
-        if (previousSlot < 0 || !round.running || observation is null || !observation.active || round.roundKey != observation.roundKey) return;
+        if (previousSlot < 0 || round.session !is session || observation is null || !observation.active || round.roundKey != observation.roundKey) return;
         for (uint i = 0; i < observation.playerStates.Length; i++) {
             auto state = observation.playerStates[i];
             if (!state.finished || state.finishDurationMs < 0) continue;
             auto tracked = round.FindRacer(state);
             if (tracked is null || !tracked.finishEmitted) continue;
             AttemptSnapshot@ attempt = tracked.entry.attempt;
-            if (attempt.sessionId != sessionId || attempt.attemptId == scoredAttempt) continue;
+            if (attempt.attemptId == scoredAttempt) continue;
             HotSeatPlayer@ owner;
             for (uint p = 0; p < players.Length; p++) {
                 if (players[p].id == tracked.entry.player.playerId) { @owner = players[p]; break; }
@@ -144,8 +138,7 @@ class TurboHotSeatCapture
 
     CapturedEvent@ NewEvent(const string &in type, const string &in playerId)
     {
-        CapturedEvent@ event = CapturedEvent(type, sequence++);
-        event.sessionId = sessionId;
+        CapturedEvent@ event = CapturedEvent(type, session);
         event.playerId = playerId;
         return event;
     }

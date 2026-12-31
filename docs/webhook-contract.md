@@ -1,6 +1,8 @@
 # Webhook Contract
 
-**Receiver migration.** Read `round.roundId` and `round.totalPlayers` in place
+**Receiver migration.** Read `sessionId` at the event root. Order all events
+by `sequence` within that session, including events from different rounds.
+Read `round.roundId` and `round.totalPlayers` in place
 of `game.gameId` and `game.totalPlayers`. Use the `event-type` header instead of
 `event_type`. `source.game` still identifies the title. Read each player and
 attempt together in [`start.entries`](#entry). Match players by `player.playerId`.
@@ -48,7 +50,7 @@ per failed attempt, capped at 60 seconds. There is no retry limit or queue size
 limit. Plugin unload or game exit discards pending events.
 
 Events may arrive before `start`, out of order or more than once.
-Deduplicate by `eventId` and sort by [sequence](#common-fields) within each stream.
+Deduplicate by `eventId`. Retries keep the same [sequence](#common-fields).
 
 ## Models
 
@@ -63,7 +65,7 @@ Deduplicate by `eventId` and sort by [sequence](#common-fields) within each stre
 ### Round
 
 A round is one timed race. Everyone who starts together shares the same
-`round.roundId`, roster size and race event sequence. Each player has a
+`round.roundId` and roster size. Each player has a
 separate [attempt](#attempt). A `finish` records one player's result.
 The `end` event closes the round for everyone.
 
@@ -107,7 +109,7 @@ Turbo reads name and login from `CTrackManiaPlayer`.
 | --------------------------------------------------- | --------------------------------------------------------------- |
 | Ordinary play in either game                        | While the engine racer remains present on the same map and mode |
 | Standard Turbo Arcade                               | One turn                                                        |
-| Standard Turbo Hot Seat                             | One human slot for the session, including handovers and renames |
+| Standard Turbo Hot Seat                             | One slot until roster reset, including handovers and renames    |
 | Unverified shared-racer Arcade or Hot Seat variants | One attempt                                                     |
 
 Plugin reload clears all identities. Join results by ID. Names, accounts and
@@ -118,18 +120,10 @@ times can repeat, and a controller can change hands without a game signal.
 Use `attempt.attemptId` to follow one run and `player.playerId` to connect
 runs by the same player.
 
-| Field       | Type        | Description                      | Rules                                                     |
-| ----------- | ----------- | -------------------------------- | --------------------------------------------------------- |
-| `attemptId` | UUID string | Identity of one captured run     | Required UUID v4; fresh per run, retained across respawns |
-| `sessionId` | UUID string | Local session containing the run | Optional; verified standard Turbo arcade or Hot Seat      |
-| `turnId`    | UUID string | Arcade turn containing the run   | Optional; verified standard Turbo arcade only             |
-
-#### Sessions and turns
-
-Standard Turbo Arcade and Hot Seat sessions span rounds. A session resets
-on exit, map/script/UI replacement or roster reset. Arcade groups runs by
-the observed turn boundary, regardless of how many attempts finish.
-Hot Seat scores refer to a single attempt.
+| Field       | Type        | Description                    | Rules                                                     |
+| ----------- | ----------- | ------------------------------ | --------------------------------------------------------- |
+| `attemptId` | UUID string | Identity of one captured run   | Required UUID v4; fresh per run, retained across respawns |
+| `turnId`    | UUID string | Arcade turn containing the run | Optional; verified standard Turbo arcade only             |
 
 ### Map
 
@@ -243,30 +237,28 @@ start-checkpoint-finish map with one intermediate checkpoint finishes at index
 
 ### Common Fields
 
-Every event includes these six fields.
+A session covers continuous local play on one map in one mode. Restarts,
+respawns, new Arcade turns and Hot Seat handovers keep the same `sessionId`.
+Leaving local play, changing map or mode, or reloading the plugin starts a
+new session on the next capture.
 
-| Field           | Type                 | Description                            | Rules                                                    |
-| --------------- | -------------------- | -------------------------------------- | -------------------------------------------------------- |
-| `schemaVersion` | string               | Version of the webhook payload schema  | Required SemVer                                          |
-| `type`          | string               | Kind of event represented              | Required event discriminator                             |
-| `eventId`       | UUID string          | Unique identity of the captured event  | Globally unique UUID v4; immutable across retries        |
-| `sequence`      | non-negative integer | Event position in the stream           | Zero-based capture order within a round or session       |
-| `occurredAt`    | RFC 3339 string      | Wall-clock time of capture             | UTC with millisecond precision; immutable across retries |
-| `source`        | Source               | Metadata describing the event producer | Required producer metadata                               |
+| Field           | Type                 | Description                            | Rules                                                        |
+| --------------- | -------------------- | -------------------------------------- | ------------------------------------------------------------ |
+| `schemaVersion` | string               | Version of the webhook payload schema  | Required SemVer                                              |
+| `type`          | string               | Kind of event represented              | Required event discriminator                                 |
+| `eventId`       | UUID string          | Unique identity of the captured event  | Globally unique UUID v4; immutable across retries            |
+| `sessionId`     | UUID string          | Local game session                     | Required on every event                                      |
+| `sequence`      | non-negative integer | Capture order within the session       | Starts at zero, increments across all event types and rounds |
+| `occurredAt`    | RFC 3339 string      | Wall-clock time of capture             | UTC with millisecond precision; immutable across retries     |
+| `source`        | Source               | Metadata describing the event producer | Required producer metadata                                   |
 
-### Race and session fields
-
-| Events                    | Sequence scope  | Additional fields                                                           |
-| ------------------------- | --------------- | --------------------------------------------------------------------------- |
-| Race events               | `round.roundId` | [`round`](#round) and `durationMs` (non-negative race time in milliseconds) |
-| `player_name` and `score` | `sessionId`     | `sessionId` and `player`, plus `durationMs` for Hot Seat scores             |
-
-Names and scores share a session sequence because a name can be confirmed
-before a race starts and an Arcade score can span several rounds.
+Race events also include [`round`](#round) and `durationMs` (elapsed race
+time in milliseconds). A name can precede the first `start`. An Arcade turn
+can span several rounds. Only Hot Seat scores include a finish time.
 
 In the examples, `<version>` stands for the shared `schemaVersion` and
 `source.pluginVersion` from [the manifest](../info.toml) and [OpenAPI](../openapi.yaml).
-The race examples show one Turbo round. Next uses `source.game: "next"`.
+The Hot Seat examples share one session. Next uses `source.game: "next"`.
 
 ### `start`
 
@@ -283,7 +275,8 @@ Emitted exactly once when a fully captured round begins.
   "schemaVersion": "<version>",
   "type": "start",
   "eventId": "4fda6f13-e003-47f6-a5df-32ec4e826749",
-  "sequence": 0,
+  "sessionId": "0e4cb220-49d7-4c84-a42b-e4d21c212947",
+  "sequence": 1,
   "occurredAt": "2026-06-21T12:34:56.789Z",
   "durationMs": 0,
   "round": {
@@ -298,7 +291,7 @@ Emitted exactly once when a fully captured round begins.
   "entries": [
     {
       "player": {
-        "playerId": "91852b93-8e35-4567-a049-2b7e16a04187",
+        "playerId": "6799a01b-238b-44a4-9cb3-f9df73d5f5c7",
         "name": "Player One",
         "login": "player-one"
       },
@@ -324,7 +317,7 @@ Emitted exactly once when a fully captured round begins.
     "checkpointsPerLap": 5
   },
   "mode": {
-    "name": "campaign"
+    "name": "hot-seat"
   }
 }
 ```
@@ -338,14 +331,15 @@ positive. A restart re-arms it. Laps and respawns do not.
 | Additional field | Type    | Description                         | Rules                                              |
 | ---------------- | ------- | ----------------------------------- | -------------------------------------------------- |
 | `player`         | Player  | Full snapshot of the event's player | Required, matches the player in the starting entry |
-| `attempt`        | Attempt | Run and session context             | Required, matches the attempt in the same entry    |
+| `attempt`        | Attempt | Run and optional Arcade turn        | Required, matches the attempt in the same entry    |
 
 ```json
 {
   "schemaVersion": "<version>",
   "type": "first_throttle",
   "eventId": "652d3844-9e57-4528-94e4-1bfe20c0b194",
-  "sequence": 1,
+  "sessionId": "0e4cb220-49d7-4c84-a42b-e4d21c212947",
+  "sequence": 2,
   "occurredAt": "2026-06-21T12:34:56.914Z",
   "durationMs": 125,
   "round": {
@@ -358,7 +352,7 @@ positive. A restart re-arms it. Laps and respawns do not.
     "game": "turbo"
   },
   "player": {
-    "playerId": "91852b93-8e35-4567-a049-2b7e16a04187",
+    "playerId": "6799a01b-238b-44a4-9cb3-f9df73d5f5c7",
     "name": "Player One",
     "login": "player-one"
   },
@@ -382,7 +376,7 @@ These event types share one contract:
 | Additional field | Type       | Description                         | Rules                                              |
 | ---------------- | ---------- | ----------------------------------- | -------------------------------------------------- |
 | `player`         | Player     | Full snapshot of the event's player | Required, matches the player in the starting entry |
-| `attempt`        | Attempt    | Run and session context             | Required, matches the attempt in the same entry    |
+| `attempt`        | Attempt    | Run and optional Arcade turn        | Required, matches the attempt in the same entry    |
 | `checkpoint`     | Checkpoint | Checkpoint state for the event      | Required                                           |
 
 #### Example
@@ -392,7 +386,8 @@ These event types share one contract:
   "schemaVersion": "<version>",
   "type": "checkpoint",
   "eventId": "a86f8d3d-7a36-4ec4-a9c9-60c69932bfd1",
-  "sequence": 2,
+  "sessionId": "0e4cb220-49d7-4c84-a42b-e4d21c212947",
+  "sequence": 3,
   "occurredAt": "2026-06-21T12:35:06.789Z",
   "durationMs": 10000,
   "round": {
@@ -405,7 +400,7 @@ These event types share one contract:
     "game": "turbo"
   },
   "player": {
-    "playerId": "91852b93-8e35-4567-a049-2b7e16a04187",
+    "playerId": "6799a01b-238b-44a4-9cb3-f9df73d5f5c7",
     "name": "Player One",
     "login": "player-one"
   },
@@ -442,9 +437,10 @@ player fields.
   "schemaVersion": "<version>",
   "type": "end",
   "eventId": "b0985c12-77ac-4f81-8f69-19e89f937df1",
-  "sequence": 6,
-  "occurredAt": "2026-06-21T12:36:46.789Z",
-  "durationMs": 110000,
+  "sessionId": "0e4cb220-49d7-4c84-a42b-e4d21c212947",
+  "sequence": 8,
+  "occurredAt": "2026-06-21T12:35:24.790Z",
+  "durationMs": 28000,
   "round": {
     "roundId": "b979cde4-2ef3-49b6-9ae8-c8231ba701f2",
     "totalPlayers": 1
@@ -466,7 +462,6 @@ Read the map and mode from `start.map` and `start.mode`.
 
 | Additional field  | Type                 | Description                     | Rules                                   |
 | ----------------- | -------------------- | ------------------------------- | --------------------------------------- |
-| `sessionId`       | UUID string          | Local session                   | Required                                |
 | `player.playerId` | UUID string          | Score owner                     | Required, even before name confirmation |
 | `player.name`     | string               | Confirmed name                  | Omitted until confirmed in Hot Seat     |
 | `attemptIds`      | UUID[]               | This player's captured attempts | Required, unique, in capture order      |
@@ -489,14 +484,14 @@ suppress the score.
   "schemaVersion": "<version>",
   "type": "score",
   "eventId": "e28f890d-eb39-4a70-8f69-ad139fe0e8f3",
-  "sequence": 0,
+  "sessionId": "08b71b17-dfa7-421b-895c-b28c2e55dbe3",
+  "sequence": 19,
   "occurredAt": "2026-11-09T17:43:33.750Z",
   "source": {
     "pluginName": "TM Webhooks",
     "pluginVersion": "<version>",
     "game": "turbo"
   },
-  "sessionId": "08b71b17-dfa7-421b-895c-b28c2e55dbe3",
   "turnId": "1367e330-058b-4a5c-b816-c1ffd437d9a9",
   "player": {
     "playerId": "35340a39-0348-405f-85ba-d6e35ea8075d",
@@ -522,20 +517,20 @@ name. The same slot keeps its ID through handovers and renames.
   "schemaVersion": "<version>",
   "type": "score",
   "eventId": "908e2de4-61dc-40e5-86c4-799a9a2175b4",
-  "sequence": 1,
-  "occurredAt": "2026-11-09T19:20:00.000Z",
+  "sessionId": "0e4cb220-49d7-4c84-a42b-e4d21c212947",
+  "sequence": 7,
+  "occurredAt": "2026-06-21T12:35:24.789Z",
   "source": {
     "pluginName": "TM Webhooks",
     "pluginVersion": "<version>",
     "game": "turbo"
   },
-  "sessionId": "0e4cb220-49d7-4c84-a42b-e4d21c212947",
   "player": {
-    "playerId": "d2d1593a-ae5b-4fcf-9cdc-ecfd2530bce2",
+    "playerId": "6799a01b-238b-44a4-9cb3-f9df73d5f5c7",
     "name": "7777"
   },
-  "attemptIds": ["8d11a937-9e19-4382-97b7-0fcea4f1b10b"],
-  "durationMs": 26398
+  "attemptIds": ["657ac0da-d1d5-4071-94f8-99dc0917636b"],
+  "durationMs": 28000
 }
 ```
 
@@ -543,7 +538,6 @@ name. The same slot keeps its ID through handovers and renames.
 
 | Additional field  | Type        | Description                         | Rules                                          |
 | ----------------- | ----------- | ----------------------------------- | ---------------------------------------------- |
-| `sessionId`       | UUID string | Local Hot Seat session              | Required                                       |
 | `player.playerId` | UUID string | Human slot whose name was confirmed | Required; stable across renames in the session |
 | `player.name`     | string      | Explicitly confirmed name           | Required; nonempty                             |
 
@@ -561,16 +555,16 @@ confirmed name by session sequence for that player's earlier attempts.
   "schemaVersion": "<version>",
   "type": "player_name",
   "eventId": "0b2b5412-9da6-4700-8343-c92f512ccf97",
+  "sessionId": "0e4cb220-49d7-4c84-a42b-e4d21c212947",
   "sequence": 0,
-  "occurredAt": "2026-11-09T19:20:00.000Z",
+  "occurredAt": "2026-06-21T12:34:54.000Z",
   "source": {
     "pluginName": "TM Webhooks",
     "pluginVersion": "<version>",
     "game": "turbo"
   },
-  "sessionId": "0e4cb220-49d7-4c84-a42b-e4d21c212947",
   "player": {
-    "playerId": "d2d1593a-ae5b-4fcf-9cdc-ecfd2530bce2",
+    "playerId": "6799a01b-238b-44a4-9cb3-f9df73d5f5c7",
     "name": "7777"
   }
 }

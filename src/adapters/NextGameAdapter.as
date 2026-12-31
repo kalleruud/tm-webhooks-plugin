@@ -1,7 +1,7 @@
 #if TMNEXT
 class NextGameAdapter : GameAdapter
 {
-    string lastMap;
+    LocalSession@ session;
     bool roundActive;
     bool roundCompleted;
     bool replacementSpawnPending;
@@ -11,29 +11,15 @@ class NextGameAdapter : GameAdapter
     uint replacementSpawnIndex;
     array<LaunchThrottle@> throttles;
 
-    PlayerRegistry playerRegistry;
-
     GameObservation@ Observe()
     {
         observationIndex++;
         GameObservation@ observation = GameObservation();
         CTrackMania@ app = cast<CTrackMania>(GetApp());
-        if (app is null || app.CurrentPlayground is null || app.RootMap is null) {
-            playerRegistry.Clear();
-            EndInterruptedRound(observation);
+        if (app is null || app.CurrentPlayground is null || app.RootMap is null ||
+            (roundActive && (session.playground !is app.CurrentPlayground || session.mapUid != app.RootMap.IdName))) {
+            LeaveSession();
             return observation;
-        }
-        if (lastMap != app.RootMap.IdName) {
-            bool mapChangedDuringRound = lastMap.Length > 0 && roundActive;
-            playerRegistry.Clear();
-            lastMap = app.RootMap.IdName;
-            throttles.Resize(0);
-            ResetRound();
-            if (mapChangedDuringRound) {
-                observation.local = true;
-                observation.endReason = "aborted";
-                return observation;
-            }
         }
         // A missing client API is inconclusive. Pause observation without
         // discarding the racer identities held by the active round.
@@ -42,15 +28,17 @@ class NextGameAdapter : GameAdapter
             return observation;
         }
         if (!app.Network.PlaygroundClientScriptAPI.IsServerOrSolo) {
-            playerRegistry.Clear();
-            throttles.Resize(0);
-            EndInterruptedRound(observation);
+            LeaveSession();
             return observation;
         }
-        observation.local = true;
-        @observation.map = ReadNextMap(app);
         auto playground = app.CurrentPlayground;
-        playerRegistry.RetainPresent(playground);
+        @observation.session = ObserveSession(session, playground, app.RootMap.IdName, NextServerModeName(app));
+        if (session !is observation.session) {
+            @session = observation.session;
+            throttles.Resize(0);
+            ResetRound();
+        }
+        @observation.map = ReadNextMap(app);
         bool playerDriving;
         for (uint i = 0; i < playground.GameTerminals.Length; i++) {
             auto terminal = playground.GameTerminals[i];
@@ -89,9 +77,7 @@ class NextGameAdapter : GameAdapter
                 replacementSpawnPending = false;
             }
             if (!roundActive || feedPlayer.SpawnIndex != activeSpawnIndex) continue;
-            auto racer = playground.Players[i];
-            string scope = NextServerModeName(app) + ":" + playground.GameTerminals.Length;
-            auto state = observation.AddPlayer(racer, playerRegistry.PlayerId(racer, scope));
+            auto state = observation.AddPlayer(playground.Players[i]);
             auto player = state.player;
             player.name = smPlayer.User.Name;
             player.login = feedPlayer.Login;
@@ -144,11 +130,10 @@ class NextGameAdapter : GameAdapter
         return playerDriving && replacementObservedAt < observationIndex;
     }
 
-    void EndInterruptedRound(GameObservation@ observation)
+    void LeaveSession()
     {
-        if (!roundActive) return;
-        observation.local = true;
-        observation.endReason = "aborted";
+        @session = null;
+        throttles.Resize(0);
         ResetRound();
     }
 

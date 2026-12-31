@@ -3,7 +3,8 @@
     "schemaVersion": "1.1.0",
     "type": "start",
     "eventId": "4fda6f13-e003-47f6-a5df-32ec4e826749",
-    "sequence": 0,
+    "sessionId": "0e4cb220-49d7-4c84-a42b-e4d21c212947",
+    "sequence": 1,
     "occurredAt": "2026-06-21T12:34:56.789Z",
     "durationMs": 0,
     "round": {
@@ -45,14 +46,15 @@
       "level": "white"
     },
     "mode": {
-      "name": "campaign"
+      "name": "hot-seat"
     }
   },
   {
     "schemaVersion": "1.1.0",
     "type": "first_throttle",
     "eventId": "652d3844-9e57-4528-94e4-1bfe20c0b194",
-    "sequence": 1,
+    "sessionId": "0e4cb220-49d7-4c84-a42b-e4d21c212947",
+    "sequence": 2,
     "occurredAt": "2026-06-21T12:34:56.914Z",
     "durationMs": 125,
     "round": {
@@ -77,7 +79,8 @@
     "schemaVersion": "1.1.0",
     "type": "checkpoint",
     "eventId": "60f3ac65-5b08-4510-b440-1089e171e836",
-    "sequence": 2,
+    "sessionId": "0e4cb220-49d7-4c84-a42b-e4d21c212947",
+    "sequence": 3,
     "occurredAt": "2026-06-21T12:35:01.789Z",
     "durationMs": 5000,
     "round": {
@@ -107,7 +110,8 @@
     "schemaVersion": "1.1.0",
     "type": "lap",
     "eventId": "c2de11c5-cfeb-43b0-9c2b-6047f1258078",
-    "sequence": 3,
+    "sessionId": "0e4cb220-49d7-4c84-a42b-e4d21c212947",
+    "sequence": 4,
     "occurredAt": "2026-06-21T12:35:10.789Z",
     "durationMs": 14000,
     "round": {
@@ -137,7 +141,8 @@
     "schemaVersion": "1.1.0",
     "type": "respawn",
     "eventId": "1a169f9d-522e-4934-a58c-3c59ee5982f8",
-    "sequence": 4,
+    "sessionId": "0e4cb220-49d7-4c84-a42b-e4d21c212947",
+    "sequence": 5,
     "occurredAt": "2026-06-21T12:35:11.789Z",
     "durationMs": 15000,
     "round": {
@@ -167,7 +172,8 @@
     "schemaVersion": "1.1.0",
     "type": "finish",
     "eventId": "e33e7e69-58a4-47db-a927-6ff7e5d29c14",
-    "sequence": 5,
+    "sessionId": "0e4cb220-49d7-4c84-a42b-e4d21c212947",
+    "sequence": 6,
     "occurredAt": "2026-06-21T12:35:24.789Z",
     "durationMs": 28000,
     "round": {
@@ -197,7 +203,8 @@
     "schemaVersion": "1.1.0",
     "type": "end",
     "eventId": "136c1d30-75ad-477a-b66f-6880cf62ce92",
-    "sequence": 6,
+    "sessionId": "0e4cb220-49d7-4c84-a42b-e4d21c212947",
+    "sequence": 8,
     "occurredAt": "2026-06-21T12:35:24.790Z",
     "durationMs": 28000,
     "round": {
