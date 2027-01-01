@@ -4,7 +4,7 @@ class TurboArcadeCapture
     WebhookDelivery@ delivery;
     CGamePlaygroundScript@ scopeScript;
     CGamePlaygroundUIConfig@ scopeUI;
-    LocalSession@ session;
+    EventSession@ session;
     string turnId;
     int previousPhase = -2;
     int previousCredits = -1;
@@ -60,10 +60,11 @@ class TurboArcadeCapture
 
     void BeforeRound(GameObservation@ observation)
     {
-        if (disabled) return;
+        bool capture = CaptureEnabled();
+        if (disabled || (!capture && session is null)) return;
         auto app = cast<CGameManiaPlanet>(GetApp());
         if (observation is null || observation.session is null || observation.mode is null || observation.mode.name != "arcade" ||
-            !CaptureEnabled() || app is null || app.CurrentPlayground is null || app.Challenge is null ||
+            (!capture && session !is observation.session.events) || app is null || app.CurrentPlayground is null || app.Challenge is null ||
             app.PlaygroundScript is null ||
             app.Challenge.IdName.Length == 0 || app.CurrentPlayground.GameTerminals.Length != 1 || app.PlaygroundScript.ServerModeName != "TMC_LocalArcade") {
             Reset();
@@ -80,11 +81,11 @@ class TurboArcadeCapture
             baseline = false;
             return;
         }
-        if (scopeScript !is app.PlaygroundScript || scopeUI !is ui || session !is observation.session) {
+        if (scopeScript !is app.PlaygroundScript || scopeUI !is ui || session !is observation.session.events) {
             Reset();
             @scopeScript = app.PlaygroundScript;
             @scopeUI = ui;
-            @session = observation.session;
+            @session = observation.session.events;
         }
         string dump = app.PlaygroundScript.Dbg_DumpDeclareForVariables(ui, false);
         int phase, trigger, index, players;
@@ -118,7 +119,7 @@ class TurboArcadeCapture
         if (index >= 0 && turnId.Length > 0) pendingIndex = index;
         if (baseline && trigger != previousTrigger && trigger > 0 && pendingIndex >= 0 && turnId.Length > 0) {
             submittedName = "";
-            if (phase == 3 || phase == -1) ReadTurboUiText(dump, "netwrite", "LibTMC_ScoresTable_NewName", submittedName);
+            if (capture && (phase == 3 || phase == -1)) ReadTurboUiText(dump, "netwrite", "LibTMC_ScoresTable_NewName", submittedName);
         }
         previousTrigger = trigger;
         previousPhase = phase;
@@ -127,7 +128,7 @@ class TurboArcadeCapture
         // Commit is observed separately from the transient ScoreWritten boolean.
         // WriteName clears the insertion index; a timeout never advances trigger.
         if (submittedName.Length > 0 && index == -1 && (phase == 3 || phase == -1)) {
-            if (attempts.Length > 0 && !overflow) EmitScore();
+            if (capture && attempts.Length > 0 && !overflow) EmitScore();
             ClearTurn();
         } else if (phase == -1 && submittedName.Length == 0) ClearTurn();
         if (turnId.Length == 0 || observation.playerStates.Length != 1) return;

@@ -10,13 +10,12 @@ class TurboHotSeatCapture
     WebhookDelivery@ delivery;
     CGamePlaygroundScript@ scopeScript;
     CGamePlaygroundUIConfig@ scopeUI;
-    LocalSession@ session;
+    EventSession@ session;
     int generation = -1;
     int previousSlot = -1;
     int previousTrigger;
     int previousHandover;
     bool disabled;
-    string scoredAttempt;
     array<HotSeatPlayer@> players;
 
     TurboHotSeatCapture(WebhookDelivery@ sender) { @delivery = sender; }
@@ -35,23 +34,29 @@ class TurboHotSeatCapture
         generation = -1;
         players.Resize(0);
         previousSlot = -1;
-        scoredAttempt = "";
     }
 
     void BeforeRound(GameObservation@ observation)
     {
-        if (disabled) return;
+        bool capture = CaptureEnabled();
+        if (disabled || (!capture && session is null)) return;
         auto app = cast<CGameManiaPlanet>(GetApp());
-        if (observation is null || observation.session is null || observation.mode is null || observation.mode.name != "hot-seat" ||
-            !CaptureEnabled() || app is null || app.Challenge is null ||
+        if (observation is null || observation.session is null || (!capture && session !is observation.session.events) ||
+            app is null || app.Challenge is null ||
             app.Challenge.IdName.Length == 0 || app.CurrentPlayground is null ||
-            app.CurrentPlayground.GameTerminals.Length != 1 || app.PlaygroundScript is null ||
-            app.PlaygroundScript.ServerModeName != "TMC_HotSeat") {
+            app.CurrentPlayground.GameTerminals.Length != 1) {
             Reset();
             return;
         }
         auto network = cast<CTrackManiaNetwork>(app.Network);
-        if (network is null || network.TmRaceRules is null || TurboSecretModeType(network.TmRaceRules, "hot-seat").Length > 0) {
+        // A metadata gap invalidates the name trigger baseline, not the frozen slot.
+        if (app.PlaygroundScript is null || app.PlaygroundScript.ServerModeName.Length == 0 ||
+            observation.mode is null || network is null || network.TmRaceRules is null) {
+            previousSlot = -1;
+            return;
+        }
+        if (app.PlaygroundScript.ServerModeName != "TMC_HotSeat" || observation.mode.name != "hot-seat" ||
+            TurboSecretModeType(network.TmRaceRules, "hot-seat").Length > 0) {
             Reset();
             return;
         }
@@ -65,7 +70,11 @@ class TurboHotSeatCapture
         }
         // The mode returns here on game restart/roster selection. Do not retain
         // human identities just because the shared engine player still exists.
-        if (phase == -1 || phase == 4) { Reset(); return; }
+        if (phase == -1 || phase == 4) {
+            previousSlot = -1;
+            generation = -1;
+            return;
+        }
         if (!ReadTurboUiInteger(dump, "netread", "Net_NbPlayers", enginePlayers) || enginePlayers != 1 ||
             !ReadTurboUiInteger(dump, "netread", "Net_NbPlayer", count) || count < 2 || count > 16 ||
             !ReadTurboUiInteger(dump, "netread", "Net_GamePhaseUIUpdate", rosterGeneration) || rosterGeneration < 0 ||
@@ -75,12 +84,13 @@ class TurboHotSeatCapture
             previousSlot = -1;
             return;
         }
-        if (scopeScript !is app.PlaygroundScript || scopeUI !is ui || session !is observation.session ||
-            generation != rosterGeneration || players.Length != uint(count)) {
+        // Wait for the replacement roster before switching the event stream.
+        if (session is observation.session.events && (generation != rosterGeneration || players.Length != uint(count))) {
+            @observation.session.events = EventSession();
+        }
+        if (session !is observation.session.events) {
             Reset();
-            @scopeScript = app.PlaygroundScript;
-            @scopeUI = ui;
-            @session = observation.session;
+            @session = observation.session.events;
             generation = rosterGeneration;
             players.Resize(count);
             for (uint i = 0; i < players.Length; i++) {
@@ -88,13 +98,21 @@ class TurboHotSeatCapture
                 players[i].id = CreateUuidV4();
             }
         }
+        // A recreated UI needs a fresh trigger baseline but can keep the roster.
+        if (scopeScript !is app.PlaygroundScript || scopeUI !is ui) {
+            @scopeScript = app.PlaygroundScript;
+            @scopeUI = ui;
+            previousSlot = -1;
+        }
         auto player = players[currentSlot];
         // Ignore stale initial names and ambiguous confirmation/slot switches.
         // The script confirms the name for the current slot before starting it.
         if (currentSlot == previousSlot && handover == previousHandover &&
             trigger > 0 && trigger != previousTrigger && (phase == 0 || phase == 1)) {
             string name;
-            if (ReadTurboUiText(dump, "netwrite", "LibTMC_ScoresTable_NewName", name) && name.Length > 0 && name != player.name) {
+            // Consume edits while paused without retaining a private or stale name.
+            if (!capture) player.name = "";
+            else if (ReadTurboUiText(dump, "netwrite", "LibTMC_ScoresTable_NewName", name) && name.Length > 0 && name != player.name) {
                 player.name = name;
                 CapturedEvent@ event = NewEvent("player_name", player.id);
                 event.confirmedName = name;
@@ -106,19 +124,24 @@ class TurboHotSeatCapture
         previousTrigger = trigger;
         observation.unverifiedSharedRacer = false;
         for (uint i = 0; i < observation.playerStates.Length; i++) {
-            observation.playerStates[i].player.playerId = player.id;
+            auto snapshot = observation.playerStates[i].player;
+            snapshot.playerId = player.id;
+            snapshot.confirmedName = player.name;
         }
     }
 
     void AfterRound(RoundTracker@ round, GameObservation@ observation)
     {
-        if (previousSlot < 0 || round.session !is session || observation is null || !observation.active || round.roundKey != observation.roundKey) return;
+        if (session is null || round.session !is session || observation is null ||
+            !observation.active || round.roundKey != observation.roundKey) return;
         for (uint i = 0; i < observation.playerStates.Length; i++) {
             auto state = observation.playerStates[i];
             if (!state.finished || state.finishDurationMs < 0) continue;
             auto tracked = round.FindRacer(state);
-            if (tracked is null || !tracked.finishEmitted) continue;
-            if (tracked.entry.attemptId == scoredAttempt) continue;
+            if (tracked is null || !tracked.finishEmitted || tracked.scoreHandled) continue;
+            // A delayed finish time can first appear during a pause.
+            tracked.scoreHandled = true;
+            if (!CaptureEnabled()) continue;
             HotSeatPlayer@ owner;
             for (uint p = 0; p < players.Length; p++) {
                 if (players[p].id == tracked.entry.player.playerId) { @owner = players[p]; break; }
@@ -130,7 +153,6 @@ class TurboHotSeatCapture
             event.durationMs = uint(state.finishDurationMs);
             event.attemptIds.InsertLast(tracked.entry.attemptId);
             event.confirmedName = owner.name;
-            scoredAttempt = tracked.entry.attemptId;
             delivery.Enqueue(event);
         }
     }

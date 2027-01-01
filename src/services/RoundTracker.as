@@ -4,6 +4,8 @@ class TrackedPlayer
     RoundEntry entry;
     bool throttled;
     bool finishEmitted;
+    bool finishedWhilePaused;
+    bool scoreHandled;
     uint checkpointIndex;
     uint respawnCount;
 }
@@ -15,7 +17,8 @@ class RoundTracker
     string turnId;
     string roundId;
     string roundKey;
-    LocalSession@ session;
+    LocalSession@ game;
+    EventSession@ session;
     uint lastDurationMs;
     array<TrackedPlayer@> tracked;
     MapSnapshot@ roundMap;
@@ -24,50 +27,72 @@ class RoundTracker
 
     void Update(GameObservation@ observation)
     {
-        if (observation is null || observation.session is null || !CaptureEnabled()) {
-            if (running && (observation is null || !observation.active)) Stop("aborted");
+        if (observation is null || observation.session is null) {
+            if (observation is null || !observation.active) Stop("aborted");
             return;
         }
-        if (running && session !is observation.session) Stop("aborted");
-        // Turbo may need a few frames for its mode to publish an end reason.
-        // Keep the frozen round without replaying stale player observations.
-        if (observation.pendingEnd && running) return;
+        if (game !is null && game !is observation.session) Stop("aborted");
+        if (observation.pendingEnd) return;
         if (!observation.active) {
-            if (running) Stop(observation.endReason);
+            Stop(observation.endReason);
             return;
         }
-        if (!running || observation.roundKey != roundKey) {
-            if (running) Stop("restarted");
-            if (observation.playerStates.IsEmpty()) return;
-            Start(observation);
+        if (game !is null && observation.roundKey != roundKey) Stop("restarted");
+        if (observation.playerStates.IsEmpty()) return;
+        if (game is null) {
+            @game = observation.session;
+            @session = game.events;
+            roundKey = observation.roundKey;
         }
-        CapturePlayers(observation);
+        // A replacement Hot Seat roster can still display the previous timer.
+        if (session !is game.events) return;
+        if (!CaptureEnabled()) {
+            ObservePaused(observation);
+            return;
+        }
+        if (!running) Start(observation);
+        if (running) CapturePlayers(observation);
+    }
+
+    // Keep only progress for a run first seen while paused. Do not allocate
+    // event or attempt IDs until capture resumes with a live racer.
+    void ObservePaused(GameObservation@ observation)
+    {
+        for (uint i = 0; i < observation.playerStates.Length; i++) {
+            auto state = observation.playerStates[i];
+            auto previous = FindRacer(state, !running);
+            if (previous is null) continue;
+            lastDurationMs = Math::Max(lastDurationMs, state.durationMs);
+            previous.checkpointIndex = Math::Max(previous.checkpointIndex, state.checkpointIndex);
+            previous.respawnCount = Math::Max(previous.respawnCount, state.respawnCount);
+            if (state.finished) previous.finishedWhilePaused = true;
+        }
     }
 
     void Start(GameObservation@ observation)
     {
-        running = true;
-        roundId = CreateUuidV4();
-        roundKey = observation.roundKey;
-        @session = observation.session;
-        turnId = observation.turnId;
-        lastDurationMs = 0;
-        // Value copies freeze metadata and ownership before the adapters observe another frame.
-        tracked.Resize(observation.playerStates.Length);
-        CapturedEvent@ event = NewEvent("start", 0);
-        for (uint i = 0; i < tracked.Length; i++) {
+        array<TrackedPlayer@> starters;
+        for (uint i = 0; i < observation.playerStates.Length; i++) {
             auto state = observation.playerStates[i];
-            @tracked[i] = TrackedPlayer();
-            @tracked[i].racer = state.racer;
-            RoundEntry@ entry = tracked[i].entry;
+            auto starter = FindRacer(state, true);
+            if (starter is null || starter.finishedWhilePaused) continue;
+            RoundEntry@ entry = starter.entry;
             entry.player = state.player;
             entry.attemptId = CreateUuidV4();
             // A shared engine racer cannot identify unverified human handovers.
             if (observation.unverifiedSharedRacer) {
                 entry.player.playerId = CreateUuidV4();
             }
-            event.entries.InsertLast(entry);
+            starters.InsertLast(starter);
         }
+        if (starters.IsEmpty()) return;
+        tracked = starters;
+        running = true;
+        roundId = CreateUuidV4();
+        turnId = observation.turnId;
+        lastDurationMs = 0;
+        CapturedEvent@ event = NewEvent("round_start", 0);
+        for (uint i = 0; i < tracked.Length; i++) event.entries.InsertLast(tracked[i].entry);
         @roundMap = observation.map;
         if (roundMap !is null) @roundMap.landmarks = ReadMapLandmarks();
         @event.map = observation.map;
@@ -75,13 +100,17 @@ class RoundTracker
         Enqueue(event);
     }
 
-    TrackedPlayer@ FindRacer(PlayerObservation@ state)
+    TrackedPlayer@ FindRacer(PlayerObservation@ state, bool create = false)
     {
         if (state is null || state.racer is null) return null;
         for (uint i = 0; i < tracked.Length; i++) {
             if (tracked[i].racer is state.racer) return tracked[i];
         }
-        return null;
+        if (!create) return null;
+        TrackedPlayer@ player = TrackedPlayer();
+        @player.racer = state.racer;
+        tracked.InsertLast(player);
+        return player;
     }
 
     void CapturePlayers(GameObservation@ observation)
@@ -91,7 +120,7 @@ class RoundTracker
             PlayerObservation@ state = states[i];
             // Roster positions can change when another player leaves.
             auto previous = FindRacer(state);
-            if (previous is null) continue;
+            if (previous is null || previous.finishedWhilePaused) continue;
             lastDurationMs = Math::Max(lastDurationMs, state.durationMs);
             if (!previous.throttled && state.firstThrottleMs >= 0) {
                 previous.throttled = true;
@@ -136,11 +165,14 @@ class RoundTracker
 
     void Stop(const string &in reason)
     {
-        if (!running) return;
-        CapturedEvent@ event = NewEvent("end", lastDurationMs);
-        event.endReason = NormalizeEndReason(reason);
-        Enqueue(event);
+        if (game is null) return;
+        if (running && CaptureEnabled()) {
+            CapturedEvent@ event = NewEvent("round_end", lastDurationMs);
+            event.endReason = NormalizeEndReason(reason);
+            Enqueue(event);
+        }
         running = false;
+        @game = null;
         @session = null;
         turnId = "";
         tracked.Resize(0);
@@ -153,7 +185,6 @@ class RoundTracker
         event.turnId = turnId;
         event.roundId = roundId;
         event.durationMs = durationMs;
-        event.totalPlayers = tracked.Length;
         return event;
     }
 

@@ -3,11 +3,16 @@ interface GameAdapter
     GameObservation@ Observe();
 }
 
-// Keep a session alive across timer restarts and changes to the active racers.
-class LocalSession
+// A round keeps its original sequence even if a new Hot Seat roster takes over.
+class EventSession
 {
     string sessionId = CreateUuidV4();
     uint nextSequence;
+}
+
+class LocalSession
+{
+    EventSession@ events = EventSession();
     CGamePlayground@ playground;
     string mapUid;
     string mode;

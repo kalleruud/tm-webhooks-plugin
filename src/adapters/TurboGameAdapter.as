@@ -70,8 +70,9 @@ class TurboGameAdapter : GameAdapter
         }
         if (app.PlaygroundScript is null) {
             LogTurboState("script", "Turbo capture waiting for the playground script.");
-            startArmed = false;
-            observation.endReason = "aborted";
+            // Keep the current timer until the next frame with race evidence.
+            observation.active = observedRound;
+            observation.roundKey = activeRoundKey;
             return observation;
         }
         @observation.map = ReadTurboMap(app);
@@ -117,7 +118,7 @@ class TurboGameAdapter : GameAdapter
             if (candidateRoundKey != activeRoundKey) continue;
             auto state = observation.AddPlayer(playground.Players[i]);
             auto player = state.player;
-            player.name = tmPlayer.Name;
+            player.profileName = tmPlayer.Name;
             player.login = tmPlayer.Login;
 
             state.durationMs = app.PlaygroundScript.Now > tmPlayer.RaceStartTime
@@ -148,7 +149,7 @@ class TurboGameAdapter : GameAdapter
         bool splitScreen = playground.GameTerminals.Length > 1 || observation.playerStates.Length > 1;
         string localMode = TurboLocalModeName(app, splitScreen, launchModeHint);
         observation.unverifiedSharedRacer = localMode == "hot-seat" || localMode == "arcade" ||
-            app.PlaygroundScript.ServerModeName == "TMC_HotSeat" || app.PlaygroundScript.ServerModeName == "TMC_LocalArcade";
+            session.mode == "TMC_HotSeat" || session.mode == "TMC_LocalArcade";
         @observation.mode = ReadTurboMode(app, localMode);
         observation.active = !observation.playerStates.IsEmpty();
         if (observation.active) {

@@ -3,9 +3,6 @@
 The plugin sends [webhooks](webhook-contract.md) for local Trackmania races.
 Standard Turbo Arcade and Hot Seat also report confirmed names and scores.
 
-> **Design proposal.** The [event contract](webhook-contract.md) is awaiting
-> approval. The current plugin still emits the previous payloads.
-
 ## Glossary
 
 | Term    | Definition                                     | Example                                          |
@@ -66,7 +63,9 @@ exception disables the affected service until reload. Race capture continues.
 
 [Endpoint and token changes](../README.md#configuration) take effect immediately,
 including on retries. Clearing the URL pauses capture and delivery without
-clearing the queue. Enabling capture mid-round can yield a partial round.
+clearing the queue. An active run keeps its owner across a pause. The plugin
+tracks turn and roster changes but skips events observed while paused.
+Enabling capture mid-round can yield a partial round.
 Request failures follow the normal retry policy.
 
 ## Time

@@ -57,7 +57,9 @@ if (hooks) {
     const { type, eventId, sequence, occurredAt, durationMs, endReason } = event
     print({
       receipt,
-      roundId: event.round?.roundId,
+      roundId: event.roundId,
+      turnId: event.turnId,
+      attemptId: event.attemptId,
       sessionId: event.sessionId,
       type,
       eventId,

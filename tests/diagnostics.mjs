@@ -600,8 +600,12 @@ test('prints pasteable receiver URLs with the actual listener ports', async t =>
     'http://127.0.0.1:' + service.httpPort + '/webhook'
   )
   assert.equal(
-    (await fetch(urls.webhook, { method: 'POST', body: '{"type":"start"}' }))
-      .status,
+    (
+      await fetch(urls.webhook, {
+        method: 'POST',
+        body: '{"type":"round_start"}',
+      })
+    ).status,
     204
   )
   const probe = read('dev/probe/Probe.as')
@@ -1091,7 +1095,9 @@ for (const game of ['turbo', 'next']) {
         assert.equal(await post(JSON.stringify(hook)), 204)
       const other = game === 'turbo' ? 'next' : 'turbo'
       assert.equal(
-        await post(JSON.stringify({ type: 'start', source: { game: other } })),
+        await post(
+          JSON.stringify({ type: 'round_start', source: { game: other } })
+        ),
         204
       )
       const duplicates = await Promise.all(
@@ -1141,7 +1147,7 @@ test('failed storage refuses acknowledgements and returns retryable webhook erro
   socket.write(fixture('turbo').header)
   await closed
   assert.equal(bytes.length, 0)
-  assert.equal(await send('/webhook', '{"type":"start"}'), 503)
+  assert.equal(await send('/webhook', '{"type":"round_start"}'), 503)
   assert.equal(new Recordings({ directory }).list().length, 0)
   assert.deepEqual(readdirSync(join(directory, 'hooks')), [])
   assert.match(errors.join(' '), /reserve/)
@@ -1154,7 +1160,7 @@ test('failed receipt writes do not acknowledge the body or end the game stream',
   const { header, packet } = fixture('next')
   await transmit(socket, [header])
   mkdirSync(join(directory, 'receipts.jsonl'))
-  assert.equal(await send('/webhook', '{"type":"start"}'), 503)
+  assert.equal(await send('/webhook', '{"type":"round_start"}'), 503)
   assert.match(errors.join(' '), /Webhook recording failed/)
   assert.deepEqual(readdirSync(join(directory, 'hooks')), [])
   await transmit(socket, [packet])

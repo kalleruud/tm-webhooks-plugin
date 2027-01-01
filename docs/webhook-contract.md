@@ -1,7 +1,6 @@
 # Webhook Contract
 
-> **Proposed contract for review.** The plugin still emits the previous payloads.
-> [OpenAPI](../openapi.yaml) describes the proposal for both games.
+See [OpenAPI](../openapi.yaml) for the schema shared by both games.
 
 ## Events at a glance
 

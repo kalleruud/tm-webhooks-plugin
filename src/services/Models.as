@@ -3,7 +3,8 @@ const string PLUGIN_NAME = "TM Webhooks";
 class PlayerSnapshot
 {
     string playerId;
-    string name;
+    string confirmedName;
+    string profileName;
     string login;
     string localId;
     string accountId;
@@ -97,7 +98,6 @@ class CapturedEvent
     uint sequence;
     string occurredAt;
     uint durationMs;
-    uint totalPlayers;
     RoundEntry@ entry;
     array<RoundEntry@> entries;
     MapSnapshot@ map;
@@ -112,7 +112,7 @@ class CapturedEvent
     string playerId;
     string confirmedName;
 
-    CapturedEvent(const string &in type, LocalSession@ session)
+    CapturedEvent(const string &in type, EventSession@ session)
     {
         eventType = type;
         eventId = CreateUuidV4();

@@ -79,7 +79,7 @@ class NextGameAdapter : GameAdapter
             if (!roundActive || feedPlayer.SpawnIndex != activeSpawnIndex) continue;
             auto state = observation.AddPlayer(playground.Players[i]);
             auto player = state.player;
-            player.name = smPlayer.User.Name;
+            player.profileName = smPlayer.User.Name;
             player.login = feedPlayer.Login;
             if (feedPlayer.Login.Length > 0) player.localId = "" + feedPlayer.LoginMwId.Value;
             player.accountId = feedPlayer.WebServicesUserId;

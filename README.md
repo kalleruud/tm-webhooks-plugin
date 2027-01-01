@@ -8,9 +8,8 @@
 
 ---
 
-> **Contract proposal.** The [webhook guide](docs/webhook-contract.md) and
-> [OpenAPI](openapi.yaml) describe the proposed events below. The plugin still
-> emits the previous payloads.
+See the [webhook guide](docs/webhook-contract.md) for event examples and
+[OpenAPI](openapi.yaml) for the machine-readable contract.
 
 ## Supported play
 
