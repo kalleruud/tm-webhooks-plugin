@@ -3,6 +3,9 @@
 The plugin sends [webhooks](webhook-contract.md) for local Trackmania races.
 Standard Turbo Arcade and Hot Seat also report confirmed names and scores.
 
+> **Design proposal.** The [event contract](webhook-contract.md) is awaiting
+> approval. The current plugin still emits the previous payloads.
+
 ## Glossary
 
 | Term    | Definition                                     | Example                                          |
@@ -18,7 +21,7 @@ Standard Turbo Arcade and Hot Seat also report confirmed names and scores.
 
 Both games share race tracking, serialization and delivery.
 [Supported modes](../README.md#supported-play) require a verified local
-playground. Unknown mode metadata can be omitted when local play is certain.
+playground. When mode metadata is unavailable, `round_start.mode` is `null`.
 Next checks its [dependencies](../README.md#dependencies) at startup.
 
 ## Architecture
@@ -29,10 +32,20 @@ points with the appropriate game define.
 
 ### Session and player identity
 
-Both adapters share a `LocalSession` across rounds until the local game,
-map or mode changes. It assigns [player IDs](webhook-contract.md#player-id-lifetime)
+Both adapters keep a `LocalSession` across timer restarts. A change of local
+game, map or mode starts a new session. Replacing the Hot Seat roster also
+starts a new session. Renaming a slot or handing over the controller keeps
+the session.
+
+Each session assigns [player IDs](webhook-contract.md#player-id-lifetime)
 and sequences every event. `RoundTracker` keeps the original session and
 matches entries by engine handle even when the roster shrinks.
+
+### Player metadata
+
+Starting entries carry the engine `player.profile` and any confirmed
+`player.name` separately. Later player race events reference the starting
+entry by `roundId`, `attemptId` and `player.playerId`.
 
 ### Turbo names and scores
 
@@ -46,9 +59,8 @@ exception disables the affected service until reload. Race capture continues.
   associations. Each turn owns one player ID across engine racer changes.
   Only turns with 1 to 256 captured attempts emit a score.
 - **Hot Seat** uses `Net_NbPlayer` for up to 16 human slots sharing one engine
-  player (`Net_NbPlayers`). Roster selection, restart, generation or size
-  changes reset the slot IDs. A name trigger requires stable slot and handover
-  counters. Scores use the frozen owner and finish time after `finish`.
+  player (`Net_NbPlayers`). Replacing the roster resets the session and slot IDs.
+  A name trigger requires stable slot and handover counters. Scores use the frozen owner and finish time after `finish`.
 
 ## Configuration
 
@@ -65,7 +77,7 @@ follow the in-game timer, including pauses. Delivery delays affect neither.
 
 ## Round Lifecycle
 
-- At timer zero, freeze the entries and any Arcade `turnId` through `end`. Emit `start` first.
+- Freeze the entries and any Arcade `turnId` at `round_start`. Keep them through `round_end`.
 - Emit [`first_throttle`](webhook-contract.md#first_throttle) once per eligible attempt.
 - Emit [checkpoint and lap events](webhook-contract.md#checkpoint-lap-respawn-and-finish)
   only on validation changes. Use the [checkpoint indices](webhook-contract.md#checkpoint)
@@ -74,7 +86,7 @@ follow the in-game timer, including pauses. Delivery delays affect neither.
   at the start with the timer running preserves the attempt.
 - Emit at most one `finish` per player on the final crossing. Some modes
   allow only the winner to finish.
-- Close the round with one [`end`](webhook-contract.md#end) after all observed
+- Close the round with one [`round_end`](webhook-contract.md#round_end) after all observed
   finishes. Delivery on shutdown is best effort.
 
 Within a frame, process players in observation order. For each player, capture

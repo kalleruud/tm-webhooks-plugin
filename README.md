@@ -8,8 +8,9 @@
 
 ---
 
-See the [webhook contract](docs/webhook-contract.md) for field tables and JSON
-examples, or use [OpenAPI](openapi.yaml) to generate receiver types.
+> **Contract proposal.** The [webhook guide](docs/webhook-contract.md) and
+> [OpenAPI](openapi.yaml) describe the proposed events below. The plugin still
+> emits the previous payloads.
 
 ## Supported play
 
@@ -17,7 +18,7 @@ examples, or use [OpenAPI](openapi.yaml) to generate receiver types.
 - Trackmania Turbo campaign, hot seat, arcade, split screen, and secret modes
 
 Capture requires a verified local playground. All modes emit race events
-(`start`, `first_throttle`, `checkpoint`, `lap`, `respawn`, `finish`, `end`).
+(`round_start`, `first_throttle`, `checkpoint`, `lap`, `respawn`, `finish`, `round_end`).
 Two standard Turbo modes also emit names and scores.
 
 - **Arcade** sends a [score](docs/webhook-contract.md#score)
@@ -28,22 +29,25 @@ Two standard Turbo modes also emit names and scores.
 ## Receiving events
 
 One [round](docs/webhook-contract.md#round) is a timed race. Four split-screen
-players share one round and have four [attempts](docs/webhook-contract.md#attempt).
+players share one `roundId` and have four [attempts](docs/webhook-contract.md#attempt).
 Three solo runs in one Arcade turn share a top-level `turnId` with the score.
-Each [`start.entries`](docs/webhook-contract.md#entry) item pairs a `player`
+Each [`round_start.entries`](docs/webhook-contract.md#entry) item pairs a `player`
 with an `attemptId`. Follow a run by `attemptId` and a
 [local player](docs/webhook-contract.md#player-id-lifetime) by `player.playerId`.
+Starting entries separate the confirmed `player.name` from the game's
+`player.profile.name`. Later player race events send only `player.playerId`
+and `attemptId` to identify the run.
 
 Events can arrive out of order or more than once. Deduplicate by `eventId` and
 sort by `sequence` within each `sessionId`. Rounds, names and scores share
-one sequence until the local game, map or mode changes. Delivery retries
+one sequence until the local game, map, mode or Hot Seat roster changes. Delivery retries
 until a `2xx` response. Unloading the plugin or exiting discards pending events.
 
 ## Timing precision
 
-Race events and Hot Seat scores use the in-game clock for `durationMs`.
+When present, `durationMs` uses the in-game clock.
 
-- `start` uses zero. `end` uses the last observed race time.
+- `round_start` omits `durationMs`. `round_end` uses the last observed race time.
 - `first_throttle` and `respawn` use the first frame showing the change. Missing
   readings can delay detection. Holding throttle through the start suppresses
   `first_throttle` for that attempt.

@@ -1,11 +1,22 @@
 # Webhook Contract
 
-**Receiver migration.** Read `sessionId` at the event root. Order all events
-by `sequence` within that session, including events from different rounds.
-Read `round.roundId` and `round.totalPlayers` in place
-of `game.gameId` and `game.totalPlayers`. Use the `event-type` header instead of
-`event_type`. `source.game` still identifies the title. Read `attemptId` beside
-`player` and `turnId` at the event root for verified Arcade turns.
+> **Proposed contract for review.** The plugin still emits the previous payloads.
+> [OpenAPI](../openapi.yaml) describes the proposal for both games.
+
+## Events at a glance
+
+Every event includes the [common fields](#common-fields). The table lists
+the additional fields. A verified Turbo Arcade turn also has a top-level
+`turnId` on every race event and its score.
+
+| Event                                                                          | Scope         | Additional fields                                            |
+| ------------------------------------------------------------------------------ | ------------- | ------------------------------------------------------------ |
+| [`round_start`](#round_start)                                                  | Round         | `roundId`, `entries`, `map`, `mode`                          |
+| [`first_throttle`](#first_throttle)                                            | Attempt       | `roundId`, `attemptId`, `player`, `durationMs`               |
+| [`checkpoint`, `lap`, `respawn`, `finish`](#checkpoint-lap-respawn-and-finish) | Attempt       | `roundId`, `attemptId`, `player`, `durationMs`, `checkpoint` |
+| [`round_end`](#round_end)                                                      | Round         | `roundId`, `durationMs`, `endReason`                         |
+| [`player_name`](#player_name-standard-turbo-hot-seat)                          | Hot Seat slot | `player`                                                     |
+| [`score`](#score)                                                              | Player        | `player`, `attemptIds`, plus `durationMs` only in Hot Seat   |
 
 ## Transport
 
@@ -49,7 +60,7 @@ events. Retries honor `Retry-After`; otherwise backoff increases by five seconds
 per failed attempt, capped at 60 seconds. There is no retry limit or queue size
 limit. Plugin unload or game exit discards pending events.
 
-Events may arrive before `start`, out of order or more than once.
+Events may arrive before `round_start`, out of order or more than once.
 Deduplicate by `eventId`. Retries keep the same [sequence](#common-fields).
 
 ## Models
@@ -62,12 +73,24 @@ Deduplicate by `eventId`. Retries keep the same [sequence](#common-fields).
 | `pluginVersion` | string | Version of the producing plugin     | Required plugin SemVer  |
 | `game`          | enum   | Trackmania game producing the event | `turbo` or `next`       |
 
+### Session
+
+A session covers continuous local play on one map in one mode. All nine
+event types share one sequence. A `player_name` can precede the first
+`round_start`.
+
+| Change                                                                 | `sessionId`               | `roundId` and `attemptId` |
+| ---------------------------------------------------------------------- | ------------------------- | ------------------------- |
+| Respawn or name edit                                                   | Same                      | Unchanged                 |
+| Timer restart, Arcade turn change or Hot Seat handover                 | Same                      | Fresh on the next start   |
+| Hot Seat roster replacement, map or mode change, exit or plugin reload | Fresh on the next capture | Fresh on the next start   |
+
 ### Round
 
-A round is one timed race. Everyone who starts together shares the same
-`round.roundId` and roster size. Each player has a
-separate [attempt](#attempt). A `finish` records one player's result.
-The `end` event closes the round for everyone.
+Everyone starting the same timed race shares a top-level `roundId` (UUID v4).
+Count the starting players with `round_start.entries.length`. Each player has
+a separate [attempt](#attempt). A `finish` records one player's result.
+The `round_end` event closes the round for everyone.
 
 | Example                                        | Rounds | Attempts |
 | ---------------------------------------------- | -----: | -------: |
@@ -79,45 +102,50 @@ The `end` event closes the round for everyone.
 A timer restart creates a new round and new attempts. A respawn while the
 timer continues preserves both IDs.
 
-| Field          | Type             | Description                    | Rules                                                |
-| -------------- | ---------------- | ------------------------------ | ---------------------------------------------------- |
-| `roundId`      | UUID string      | Identity of the captured round | Required UUID v4, shared by all events in the round  |
-| `totalPlayers` | positive integer | Number of players in the round | Required and constant; equals `start.entries.length` |
-
 ### Entry
 
-`start.entries` lists players in starting order. Later race events for a
-player repeat both fields at the event root, even if another player leaves.
+`round_start.entries` lists players in starting order. Each entry has a unique
+`playerId` and `attemptId` within the round. Later race events for that
+player carry the same `attemptId` and only `player.playerId`, even if another
+player leaves.
 
-| Field       | Type              | Description                            | Rules                           |
-| ----------- | ----------------- | -------------------------------------- | ------------------------------- |
-| `player`    | [Player](#player) | Player at round start                  | Required, frozen for the round  |
-| `attemptId` | UUID string       | One [attempt](#attempt) by this player | Required UUID v4, fresh per run |
+| Field       | Type              | Rules                                           |
+| ----------- | ----------------- | ----------------------------------------------- |
+| `player`    | [Player](#player) | Required snapshot at round start                |
+| `attemptId` | UUID string       | Required UUID v4, fresh per [attempt](#attempt) |
 
 ### Player
 
-| Field       | Type        | Description                          | Rules                                                                  |
-| ----------- | ----------- | ------------------------------------ | ---------------------------------------------------------------------- |
-| `playerId`  | UUID string | Local player identity                | Required UUID v4, with a [mode-specific lifetime](#player-id-lifetime) |
-| `name`      | string      | Display name of the player           | Optional; omitted when unavailable                                     |
-| `login`     | string      | Game login of the player             | Optional; omitted when not exposed                                     |
-| `localId`   | string      | Decimal engine-local login ID        | Optional; Next-only                                                    |
-| `accountId` | string      | Ubisoft/Nadeo WebServices account ID | Optional; Next-only                                                    |
+Use `playerId` to join events. Use the latest confirmed `name` by session
+sequence for display, falling back to `profile.name` when available.
+A shared profile can represent several people. A missing name never clears
+a previously confirmed one.
 
-Next reads login, login MwId and WebServices user ID from MLFeed.
-Turbo reads name and login from `CTrackManiaPlayer`.
+| Field      | Meaning                                 | Where it appears                                                                   |
+| ---------- | --------------------------------------- | ---------------------------------------------------------------------------------- |
+| `playerId` | Local player UUID v4                    | Every player object                                                                |
+| `name`     | Name explicitly confirmed by the player | `player_name`, Arcade scores and, when known, Hot Seat scores and starting entries |
+| `profile`  | [Engine profile](#engine-profile)       | Starting entries only, when available                                              |
+
+#### Engine profile
+
+Omit unavailable fields and omit `profile` if all fields are unavailable.
+
+| Field       | Type   | Meaning                                      |
+| ----------- | ------ | -------------------------------------------- |
+| `name`      | string | Display name from the game                   |
+| `login`     | string | Game login                                   |
+| `localId`   | string | Decimal engine-local login ID in Next        |
+| `accountId` | string | Ubisoft/Nadeo WebServices account ID in Next |
 
 #### Player ID lifetime
 
-| Mode                                                | How long `playerId` identifies the same player                  |
-| --------------------------------------------------- | --------------------------------------------------------------- |
-| Ordinary play in either game                        | While the engine racer remains present on the same map and mode |
-| Standard Turbo Arcade                               | One turn                                                        |
-| Standard Turbo Hot Seat                             | One slot until roster reset, including handovers and renames    |
-| Unverified shared-racer Arcade or Hot Seat variants | One attempt                                                     |
-
-Plugin reload clears all identities. Join results by ID. Names, accounts and
-times can repeat, and a controller can change hands without a game signal.
+| Mode                                                | How long `playerId` identifies the same player                   |
+| --------------------------------------------------- | ---------------------------------------------------------------- |
+| Ordinary play in either game                        | While the engine racer remains present in the session            |
+| Standard Turbo Arcade                               | One turn, across all its rounds                                  |
+| Standard Turbo Hot Seat                             | One slot throughout the session, including handovers and renames |
+| Unverified shared-racer Arcade or Hot Seat variants | One attempt                                                      |
 
 ### Attempt
 
@@ -144,7 +172,7 @@ to connect runs by the same player.
 | `finishPositions`     | Position[]           | Finish landmarks                           | Optional, non-empty                              |
 
 Next reads `app.RootMap` and Turbo reads `app.Challenge`. Until the map is
-available, `start.map` is `null`. Both games preserve `CollectionName` as
+available, `round_start.map` is `null`. Both games preserve `CollectionName` as
 `environment` and normalize only the casing of the `TrackMania\` prefix in `type`.
 
 In [Turbo](https://turbo.openplanet.dev/lookup/CGameCtnChallenge) and
@@ -237,10 +265,8 @@ start-checkpoint-finish map with one intermediate checkpoint finishes at index
 
 ### Common Fields
 
-A session covers continuous local play on one map in one mode. Restarts,
-respawns, new Arcade turns and Hot Seat handovers keep the same `sessionId`.
-Leaving local play, changing map or mode, or reloading the plugin starts a
-new session on the next capture.
+Each event has these seven required fields. Use the [session](#session)
+sequence to order them, even when a name arrives before the first race.
 
 | Field           | Type                 | Description                            | Rules                                                        |
 | --------------- | -------------------- | -------------------------------------- | ------------------------------------------------------------ |
@@ -252,40 +278,40 @@ new session on the next capture.
 | `occurredAt`    | RFC 3339 string      | Wall-clock time of capture             | UTC with millisecond precision; immutable across retries     |
 | `source`        | Source               | Metadata describing the event producer | Required producer metadata                                   |
 
-Race events also include [`round`](#round) and `durationMs` (elapsed race
-time in milliseconds). A name can precede the first `start`.
+Every race event carries `roundId`. All except `round_start` include
+`durationMs`, the elapsed race time in milliseconds. On `round_end` it is
+the last observed race time. A score can span rounds, so scores and name
+events omit `roundId`.
 
-For a verified Turbo Arcade turn, every race event from `start` through `end`
-and the resulting `score` share one top-level `turnId` (UUID v4). It stays the
-same across rounds in the turn. Other events omit it.
+For verified Turbo Arcade turns, `turnId` (UUID v4) stays the same from
+the first captured round through the score. All other events omit it.
 
 In the examples, `<version>` stands for the shared `schemaVersion` and
 `source.pluginVersion` from [the manifest](../info.toml) and [OpenAPI](../openapi.yaml).
-The Hot Seat examples share one session. Next uses `source.game: "next"`.
+The Hot Seat examples follow one player who confirmed `7777` while using
+the profile `Player One`. Next uses `source.game: "next"` and omits
+`player.name` because it has no verified name confirmation event.
 
-### `start`
+### `round_start`
 
-Emitted exactly once when a fully captured round begins.
+Emitted once per captured round. If a player event arrives first, keep it
+until you can match its `attemptId` to a starting entry.
 
-| Additional field | Type              | Description                         | Rules                                                          |
-| ---------------- | ----------------- | ----------------------------------- | -------------------------------------------------------------- |
-| `entries`        | [Entry](#entry)[] | One player and attempt ID per entry | Required in starting order, length equals `round.totalPlayers` |
-| `map`            | Map               | Map played during the round         | Nullable                                                       |
-| `mode`           | Mode              | Game mode used during the round     | Nullable                                                       |
+| Additional field | Type              | Description                         | Rules                           |
+| ---------------- | ----------------- | ----------------------------------- | ------------------------------- |
+| `entries`        | [Entry](#entry)[] | One player and attempt ID per entry | At least one, in starting order |
+| `map`            | Map               | Map played during the round         | Nullable                        |
+| `mode`           | Mode              | Game mode used during the round     | Nullable                        |
 
 ```json
 {
   "schemaVersion": "<version>",
-  "type": "start",
+  "type": "round_start",
   "eventId": "4fda6f13-e003-47f6-a5df-32ec4e826749",
   "sessionId": "0e4cb220-49d7-4c84-a42b-e4d21c212947",
   "sequence": 1,
   "occurredAt": "2026-06-21T12:34:56.789Z",
-  "durationMs": 0,
-  "round": {
-    "roundId": "b979cde4-2ef3-49b6-9ae8-c8231ba701f2",
-    "totalPlayers": 1
-  },
+  "roundId": "b979cde4-2ef3-49b6-9ae8-c8231ba701f2",
   "source": {
     "pluginName": "TM Webhooks",
     "pluginVersion": "<version>",
@@ -295,8 +321,11 @@ Emitted exactly once when a fully captured round begins.
     {
       "player": {
         "playerId": "6799a01b-238b-44a4-9cb3-f9df73d5f5c7",
-        "name": "Player One",
-        "login": "player-one"
+        "name": "7777",
+        "profile": {
+          "name": "Player One",
+          "login": "player-one"
+        }
       },
       "attemptId": "657ac0da-d1d5-4071-94f8-99dc0917636b"
     }
@@ -329,10 +358,10 @@ Emitted once per player on the first positive throttle reading of the race
 unless the last valid countdown sample or first valid race sample was
 positive. A restart re-arms it. Laps and respawns do not.
 
-| Additional field | Type        | Description                         | Rules                                              |
-| ---------------- | ----------- | ----------------------------------- | -------------------------------------------------- |
-| `player`         | Player      | Full snapshot of the event's player | Required, matches the player in the starting entry |
-| `attemptId`      | UUID string | Run by this player                  | Required, matches the same starting entry          |
+| Additional field | Type              | Description        | Rules                                        |
+| ---------------- | ----------------- | ------------------ | -------------------------------------------- |
+| `player`         | [Player](#player) | Player reference   | Only `playerId`, matching the starting entry |
+| `attemptId`      | UUID string       | Run by this player | Required, matches the same starting entry    |
 
 ```json
 {
@@ -343,27 +372,20 @@ positive. A restart re-arms it. Laps and respawns do not.
   "sequence": 2,
   "occurredAt": "2026-06-21T12:34:56.914Z",
   "durationMs": 125,
-  "round": {
-    "roundId": "b979cde4-2ef3-49b6-9ae8-c8231ba701f2",
-    "totalPlayers": 1
-  },
+  "roundId": "b979cde4-2ef3-49b6-9ae8-c8231ba701f2",
   "source": {
     "pluginName": "TM Webhooks",
     "pluginVersion": "<version>",
     "game": "turbo"
   },
   "player": {
-    "playerId": "6799a01b-238b-44a4-9cb3-f9df73d5f5c7",
-    "name": "Player One",
-    "login": "player-one"
+    "playerId": "6799a01b-238b-44a4-9cb3-f9df73d5f5c7"
   },
   "attemptId": "657ac0da-d1d5-4071-94f8-99dc0917636b"
 }
 ```
 
 ### `checkpoint`, `lap`, `respawn`, and `finish`
-
-These event types share one contract:
 
 | Event type   | Emitted when                                             | Rules                                                        |
 | ------------ | -------------------------------------------------------- | ------------------------------------------------------------ |
@@ -372,11 +394,11 @@ These event types share one contract:
 | `respawn`    | A respawn action is detected for a player                | Indices identify the destination and are both `0` at start   |
 | `finish`     | A player finishes the round                              | Once per finisher, with the final `durationMs`               |
 
-| Additional field | Type        | Description                         | Rules                                              |
-| ---------------- | ----------- | ----------------------------------- | -------------------------------------------------- |
-| `player`         | Player      | Full snapshot of the event's player | Required, matches the player in the starting entry |
-| `attemptId`      | UUID string | Run by this player                  | Required, matches the same starting entry          |
-| `checkpoint`     | Checkpoint  | Checkpoint state for the event      | Required                                           |
+| Additional field | Type              | Description                    | Rules                                        |
+| ---------------- | ----------------- | ------------------------------ | -------------------------------------------- |
+| `player`         | [Player](#player) | Player reference               | Only `playerId`, matching the starting entry |
+| `attemptId`      | UUID string       | Run by this player             | Required, matches the same starting entry    |
+| `checkpoint`     | Checkpoint        | Checkpoint state for the event | Required                                     |
 
 #### Example
 
@@ -389,19 +411,14 @@ These event types share one contract:
   "sequence": 3,
   "occurredAt": "2026-06-21T12:35:06.789Z",
   "durationMs": 10000,
-  "round": {
-    "roundId": "b979cde4-2ef3-49b6-9ae8-c8231ba701f2",
-    "totalPlayers": 1
-  },
+  "roundId": "b979cde4-2ef3-49b6-9ae8-c8231ba701f2",
   "source": {
     "pluginName": "TM Webhooks",
     "pluginVersion": "<version>",
     "game": "turbo"
   },
   "player": {
-    "playerId": "6799a01b-238b-44a4-9cb3-f9df73d5f5c7",
-    "name": "Player One",
-    "login": "player-one"
+    "playerId": "6799a01b-238b-44a4-9cb3-f9df73d5f5c7"
   },
   "checkpoint": {
     "checkpointIndex": 1,
@@ -412,7 +429,7 @@ These event types share one contract:
 }
 ```
 
-### `end`
+### `round_end`
 
 Emitted when capture of the round ends. It adds `endReason` and contains no
 player fields.
@@ -432,16 +449,13 @@ player fields.
 ```json
 {
   "schemaVersion": "<version>",
-  "type": "end",
+  "type": "round_end",
   "eventId": "b0985c12-77ac-4f81-8f69-19e89f937df1",
   "sessionId": "0e4cb220-49d7-4c84-a42b-e4d21c212947",
   "sequence": 8,
   "occurredAt": "2026-06-21T12:35:24.790Z",
   "durationMs": 28000,
-  "round": {
-    "roundId": "b979cde4-2ef3-49b6-9ae8-c8231ba701f2",
-    "totalPlayers": 1
-  },
+  "roundId": "b979cde4-2ef3-49b6-9ae8-c8231ba701f2",
   "source": {
     "pluginName": "TM Webhooks",
     "pluginVersion": "<version>",
@@ -454,8 +468,8 @@ player fields.
 ### `score`
 
 Every score belongs to one player and references at least one captured attempt.
-Match `player.playerId` and each ID in `attemptIds` to a [start entry](#entry).
-Read the map and mode from `start.map` and `start.mode`.
+Match `player.playerId` and each ID in `attemptIds` to a [starting entry](#entry).
+Read the map and mode from `round_start.map` and `round_start.mode`.
 
 | Additional field  | Type                 | Description                     | Rules                                   |
 | ----------------- | -------------------- | ------------------------------- | --------------------------------------- |
