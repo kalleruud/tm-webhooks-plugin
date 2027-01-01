@@ -69,8 +69,9 @@ A separate opt-in HTTPS POST carries one original game file as JSON. Configure
 the full file URL (`/ghost` in OpenAPI) independently of the race endpoint.
 The request uses `application/json; charset=utf-8` and an optional bearer token
 from the file settings. It has no event headers or sequence number. A finish
-event can have zero files, or both a ghost and a replay. Accept either delivery
-order and handle duplicates.
+may have no files or one file per supported format. Turbo supports ghosts and
+replays. Next supports replays only. Accept files and events in either order,
+handle duplicates and never wait for a file to process a finish.
 
 | Required field  | Meaning                                            |
 | --------------- | -------------------------------------------------- |

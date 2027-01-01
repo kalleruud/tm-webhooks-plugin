@@ -61,9 +61,10 @@ exception disables the affected service until reload. Race capture continues.
 
 ## Configuration
 
-[Endpoint and token changes](../README.md#configuration) take effect immediately,
-including on retries. Clearing the URL pauses capture and delivery without
-clearing the queue. An active run keeps its owner across a pause. The plugin
+[Webhook endpoint and token changes](../README.md#configuration) apply to
+event retries immediately. Clearing the endpoint pauses capture and delivery,
+preserves queued events and drops pending file work.
+An active run keeps its owner across a pause. The plugin
 tracks turn and roster changes but skips events observed while paused.
 Enabling capture mid-round can yield a partial round.
 Request failures follow the normal retry policy.
@@ -93,11 +94,15 @@ throttle first, then checkpoint, lap or finish, then respawns.
 
 ## Delivery
 
-One in-memory queue implements the [transport and retry rules](webhook-contract.md#transport).
+The in-memory event queue follows the [transport and retry rules](webhook-contract.md#transport).
 Each event retains its serialized payload, request, retry count and deadline.
 Poll every 50 ms, cancel requests after 10 seconds and keep other slots
 available during backoff. Log the event ID, attempt count, status and a
 bounded response excerpt. Never log the token.
+
+[Optional run files](webhook-contract.md#optional-run-files) use a separate
+queue and credentials. Copy the finish IDs from the tracked entry before the
+roster changes. Poll uploads independently while Turbo decodes delayed saves.
 
 ## Contract
 
