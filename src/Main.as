@@ -12,6 +12,7 @@ void Main()
 #if TMNEXT
     EnsureTrackmaniaNextDependencies();
 #endif
+    MigrateWebhookEndpoint();
     @g_delivery = WebhookDelivery();
     @g_tracker = RoundTracker(g_delivery);
     @g_adapter = CreateGameAdapter();
@@ -64,11 +65,11 @@ void Update(float dt)
 
 void LogConfigurationState()
 {
-    int state = Setting_EndpointUrl.Length == 0 ? 0 : (Setting_AuthenticationToken.Length == 0 ? 1 : 2);
+    int state = !CaptureEnabled() ? 0 : (Setting_AuthenticationToken.Length == 0 ? 1 : 2);
     if (state == g_configurationState) return;
     g_configurationState = state;
     if (state == 0) {
-        warn("[config] capture disabled: endpoint URL is empty");
+        warn("[config] capture disabled: base URL is empty or invalid");
     } else if (state == 1) {
         print("[config] capture enabled without authentication; waiting for a supported local round");
     } else {

@@ -1,9 +1,23 @@
 // In-memory substitutes for Openplanet. No disk or network access from the plugin.
-bool Setting_ArchiveGhosts = true, Setting_ManualReplays = false;
-string Setting_GhostUrl, Setting_GhostToken;
-bool CaptureEnabled() { return true; }
-
-namespace Time { uint64 Now = 100; }
+namespace Meta {
+    class Plugin { string Version = "1.2.3"; }
+    Plugin@ ExecutingPlugin() { return Plugin(); }
+}
+namespace Time {
+    uint64 Now = 100;
+    int64 Stamp = 0;
+    int64 ParseFormatString(const string &in format, const string &in value) { return 0; }
+}
+namespace Math { uint Min(uint a, uint b) { return a < b ? a : b; } }
+namespace Text { int ParseInt(const string &in s) { return 0; } }
+class PendingWebhook
+{
+    string eventId, eventType, payload;
+    uint eventSequence, attempts;
+    uint64 startedAt, nextAttemptAt;
+    Net::HttpRequest@ request;
+    PendingWebhook(CapturedEvent@ event) { eventId = event.eventId; eventType = "finish"; }
+}
 void sleep(uint ms) { Time::Now += ms; }
 void print(const string &in message) {}
 void warn(const string &in message) {}
@@ -59,6 +73,8 @@ namespace Net
         void Start() {}
         void Cancel() { cancelled = true; }
         bool Finished() { return done; }
+        string String() { return ""; }
+        string ResponseHeader(const string &in key) { return ""; }
         int ResponseCode() { return 204; }
     }
 }
@@ -103,3 +119,4 @@ namespace IO
         void Close() {}
     }
 }
+string tostring(uint i) { return "" + i; }

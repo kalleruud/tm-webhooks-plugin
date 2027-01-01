@@ -19,10 +19,27 @@ the additional fields. A verified Turbo Arcade turn also has a top-level
 
 ## Transport
 
-The plugin sends each event directly to the configured URL:
+Set **Webhook → Base URL** once. Both routes use the same optional
+**Authentication token**. With `https://example.org/api` as the base, the
+plugin sends these requests.
+
+| Payload                                | Destination                            | Requirement                          |
+| -------------------------------------- | -------------------------------------- | ------------------------------------ |
+| Race, name or score event              | `POST https://example.org/api/webhook` | Base URL set                         |
+| [Ghost or replay](#optional-run-files) | `POST https://example.org/api/ghost`   | HTTPS, archiving and uploads enabled |
+
+Use an HTTP or HTTPS base without a query or fragment. A trailing slash is
+optional. Leave the base empty to pause capture.
+
+**Upgrading from Endpoint URL**
+
+- A saved URL migrates automatically if appending `/webhook` to the base reproduces it exactly. The token stays the same.
+- Other saved endpoints, including `/webhook/`, stay paused. Check that your receiver handles `/webhook`, verify the token and set **Base URL**.
+
+### Event request
 
 ```http
-POST /
+POST /api/webhook
 Content-Type: application/json; charset=utf-8
 event-type: <type>
 event-id: <eventId>
@@ -80,13 +97,14 @@ player, map, time, respawns and splits, then waits up to 60 seconds for the save
 
 ### File request
 
-Set **File delivery URL** to a separate HTTPS destination (`/ghost` in
-[OpenAPI](../openapi.yaml)). Leave it empty to keep files local.
+Enable **Ghosts → Archive finished runs** to keep original files locally.
+To send new archives to the [same receiver](#transport), also enable
+**Upload archived files**. Uploads default to off and require HTTPS.
 
 ```http
-POST /ghost
+POST /api/ghost
 Content-Type: application/json; charset=utf-8
-[Authorization: Bearer <file delivery token>]
+[Authorization: Bearer <token>]
 ```
 
 Each request carries one original GBX file. It has no race event headers
@@ -122,8 +140,8 @@ Restrict access and retention. Files can contain account identifiers, inputs and
 | Archive missing or changed          | Skips the file                                                                     |
 | Capture stops or the plugin unloads | Cancels pending file work                                                          |
 
-Changing the file URL, file token or manual replay setting also cancels
-pending file work. The plugin never backfills old files or recalls sent files.
+Changing the base URL, shared token, upload setting or manual replay setting
+also cancels pending file work. The plugin never backfills old files or recalls sent files.
 
 ## Models
 

@@ -61,18 +61,11 @@ class WebhookDelivery
         const string &in payload
     )
     {
-        Net::HttpRequest@ request = Net::HttpRequest();
-        request.Url = Setting_EndpointUrl;
-        request.Method = Net::HttpMethod::Post;
-        request.Headers["Content-Type"] = "application/json; charset=utf-8";
+        auto request = ReceiverPost("/webhook", payload);
         request.Headers["event-type"] = eventType;
         request.Headers["event-id"] = eventId;
         request.Headers["event-sequence"] = tostring(eventSequence);
         request.Headers["schema-version"] = Meta::ExecutingPlugin().Version;
-        if (Setting_AuthenticationToken.Length > 0) {
-            request.Headers["Authorization"] = "Bearer " + Setting_AuthenticationToken;
-        }
-        request.Body = payload;
         return request;
     }
 

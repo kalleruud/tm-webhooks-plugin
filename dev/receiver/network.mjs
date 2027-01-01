@@ -71,6 +71,6 @@ export function selectNetwork(requested, interfaces = networkInterfaces()) {
 export function receiverUrls({ host, tcpPort, httpPort }) {
   return {
     diagnostics: 'tcp://' + host + ':' + tcpPort,
-    webhook: 'http://' + host + ':' + httpPort + '/webhook',
+    base: 'http://' + host + ':' + httpPort,
   }
 }

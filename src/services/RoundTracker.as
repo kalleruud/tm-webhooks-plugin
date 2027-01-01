@@ -235,8 +235,6 @@ class RoundTracker
 
 }
 
-bool CaptureEnabled() { return Setting_EndpointUrl.Length > 0; }
-
 string NormalizeEndReason(const string &in reason)
 {
     if (reason == "completed" || reason == "restarted" || reason == "aborted") return reason;

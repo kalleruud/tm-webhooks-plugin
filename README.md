@@ -68,28 +68,6 @@ Capture and delivery are disabled while the URL is empty. Requests use
 corresponding payload fields. An empty token omits the authorization header.
 The plugin masks the token and never logs it.
 
-## Original run files
-
-Set the normal webhook endpoint, then enable **Ghosts → Archive finished runs**
-before starting. The plugin keeps a copy in its Openplanet storage folder under
-`Ghosts/<attemptId>-<finishEventId>`. The suffix identifies the file.
-
-- **Turbo Arcade** can save a qualifying record several attempts later.
-  Keep the plugin running through results. To keep a specific finish, see
-  [Ghosts and replays in Turbo](docs/turbo-run-files.md).
-- **Next** requests a single-player `.Replay.Gbx` on each local finish when
-  replay permissions and a matching player ghost are available. The game also
-  keeps its file in `Replays/TMWebhooks`.
-
-The plugin skips uncertain matches. Check the Openplanet log for
-`[ghost] Archived`. Manage disk space yourself. Disabling capture leaves
-existing files in place.
-
-**File delivery URL** is optional and defaults to empty. Set it only for a
-trusted HTTPS receiver that accepts [run files](docs/webhook-contract.md#optional-run-files).
-Use a separate **File delivery token**. Original files can include player
-identifiers, inputs, and map data. Anyone with the file may be able to read them.
-
 ## Dependencies
 
 Trackmania Next requires `MLHook`, `MLFeedRaceData`, and `VehicleState` at

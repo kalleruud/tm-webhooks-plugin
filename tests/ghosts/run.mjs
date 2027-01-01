@@ -115,6 +115,9 @@ try {
   for (const game of ['TURBO', 'TMNEXT']) {
     const source = [
       'tests/ghosts/host.as',
+      'src/Settings.as',
+      'src/services/WebhookDelivery.as',
+      'tests/ghosts/delivery.as',
       'src/ghosts/Archive.as',
       'src/ghosts/Turbo.as',
       'src/ghosts/Attempt.as',
@@ -124,6 +127,7 @@ try {
     ]
       .map(f => readFileSync(f, 'utf8'))
       .join('\n')
+      .replace(/^\[Setting .*\]$/gm, '')
       .replace(/^#if (TURBO|TMNEXT)\n([\s\S]*?)^#endif/gm, (_, flag, block) =>
         flag === game ? block : ''
       )

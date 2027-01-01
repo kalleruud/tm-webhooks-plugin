@@ -12,14 +12,14 @@ doesn't write a ghost for every finish.
 
 ## Keep a run with TM Webhooks
 
-1. **Before racing**, set the [webhook endpoint](../README.md#configuration) and enable **Ghosts → Archive finished runs**.
+1. **Before racing**, set the [base URL](webhook-contract.md#transport) and enable **Ghosts → Archive finished runs**.
 2. **For manual saves**, also enable **Include manually saved replays** before racing. Save a replay with exactly one ghost. The plugin skips overwritten filenames and multi-ghost replays.
 3. **After finishing**, keep the plugin running through results. Look for `[ghost] Archived` in the Openplanet log.
 
 The plugin copies the original file to its Openplanet storage folder as
 `Ghosts/<attemptId>-<finishEventId>` with the original suffix.
 It keeps the whole replay, including its ghost.
-[File delivery](webhook-contract.md#optional-run-files) is optional.
+Leave [**Upload archived files**](webhook-contract.md#file-request) off to keep files local.
 
 ## Why the newest ghost can be the wrong one
 

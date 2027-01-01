@@ -4,8 +4,8 @@ namespace RunGhost {
     const uint MaxPending = 128;
     const uint LifetimeMs = 15 * 60 * 1000;
     uint generation;
-    string destination, token;
-    bool enabled;
+    string endpoint, token;
+    bool enabled, upload;
 
     class Finish : Attempt
     {
@@ -36,7 +36,7 @@ namespace RunGhost {
         if (manual != Setting_ManualReplays) return false;
 #endif
         return enabled && Setting_ArchiveGhosts && CaptureEnabled() &&
-            destination == Setting_GhostUrl && token == Setting_GhostToken;
+            upload == Setting_UploadGhosts && endpoint == Setting_BaseUrl && token == Setting_AuthenticationToken;
     }
 
     string ReadFile(const string &in path)
@@ -81,16 +81,9 @@ namespace RunGhost {
             body["size"] = uint(raw.Length);
             body["sha256"] = digest;
             body["data"] = Text::EncodeBase64(raw);
-            auto http = Net::HttpRequest();
-            http.Url = destination;
-            http.Redirect = false;
-            http.Method = Net::HttpMethod::Post;
-            http.Headers["Content-Type"] = "application/json; charset=utf-8";
-            if (token.Length > 0) http.Headers["Authorization"] = "Bearer " + token;
-            http.Body = Json::Write(body);
+            @request = ReceiverPost("/ghost", Json::Write(body));
             started = Time::Now;
-            http.Start();
-            @request = http;
+            request.Start();
             return true;
         }
     }
@@ -123,9 +116,9 @@ namespace RunGhost {
             return;
         }
         print("[ghost] Archived " + file);
-        if (destination.Length == 0) return;
-        if (!destination.StartsWith("https://") || uploads.Length >= MaxPending) {
-            warn("[ghost] Local copy only. Check HTTPS destination and upload backlog.");
+        if (!upload) return;
+        if (!endpoint.StartsWith("https://") || uploads.Length >= MaxPending) {
+            warn("[ghost] Local copy only. Check HTTPS base URL and upload backlog.");
             return;
         }
         Upload job;
@@ -172,8 +165,9 @@ namespace RunGhost {
         }
         uploads.Resize(0);
         Reset();
-        destination = Setting_GhostUrl;
-        token = Setting_GhostToken;
+        upload = Setting_UploadGhosts;
+        endpoint = Setting_BaseUrl;
+        token = Setting_AuthenticationToken;
     }
 
     void Stop() { Configure(false); }

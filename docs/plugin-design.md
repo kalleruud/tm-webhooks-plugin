@@ -61,8 +61,8 @@ exception disables the affected service until reload. Race capture continues.
 
 ## Configuration
 
-[Webhook endpoint and token changes](../README.md#configuration) apply to
-event retries immediately. Clearing the endpoint pauses capture and delivery,
+[Base URL and token changes](webhook-contract.md#transport) apply to
+event retries immediately. Clearing the base URL pauses capture and delivery,
 preserves queued events and drops pending file work.
 An active run keeps its owner across a pause. The plugin
 tracks turn and roster changes but skips events observed while paused.
@@ -101,8 +101,8 @@ available during backoff. Log the event ID, attempt count, status and a
 bounded response excerpt. Never log the token.
 
 [Optional run files](webhook-contract.md#optional-run-files) use a separate
-queue and credentials. Copy the finish IDs from the tracked entry before the
-roster changes. Poll uploads independently while Turbo decodes delayed saves.
+queue and share the event receiver's base URL and token. Copy the finish IDs
+from the tracked entry before the roster changes. Poll uploads independently while Turbo decodes delayed saves.
 
 ## Contract
 

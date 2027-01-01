@@ -50,6 +50,7 @@ namespace Permissions
 
 void test()
 {
+    VerifyDelivery();
     RunGhost::SyncSettings();
     CapturedEvent event;
     PlayerObservation state;

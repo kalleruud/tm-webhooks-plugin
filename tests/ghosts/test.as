@@ -1,5 +1,4 @@
 void yield() {}
-string tostring(uint i) { return "" + i; }
 
 namespace RunGhost {
     void Drive(const string &in login, uint first)
@@ -90,7 +89,7 @@ namespace RunGhost {
     {
         Configure(true);
         OnFinish(CapturedEvent(), PlayerObservation(), "before");
-        Setting_GhostToken = "changed";
+        Setting_AuthenticationToken = "changed";
         OnFinish(CapturedEvent(), PlayerObservation(), "track");
         check(pending.Length == 1, "transition finish cannot be delivered to a different receiver");
         Configure(true);
@@ -103,13 +102,13 @@ namespace RunGhost {
         Configure(true);
         OnFinish(CapturedEvent(), PlayerObservation(), "track");
         check(FindFinish(pending[0], Time::Now) !is null, "new capture starts with empty history");
-        string original = Setting_GhostToken;
-        Setting_GhostToken = "temporary";
+        string original = Setting_AuthenticationToken;
+        Setting_AuthenticationToken = "temporary";
         CapturedEvent other;
         other.entry.attemptId = "other";
         other.eventId = "other-finish";
         OnFinish(other, PlayerObservation(), "track");
-        Setting_GhostToken = original;
+        Setting_AuthenticationToken = original;
         check(Active() && pending.Length == 1, "setting reverted without a poll");
         check(FindFinish(ReadResult(load("ghost"), false), Time::Now) is null,
             "unqueued tie disqualifies the earlier pending finish");
@@ -118,7 +117,7 @@ namespace RunGhost {
 
     void VerifyManualReplay()
     {
-        Setting_GhostUrl = "https://receiver.invalid";
+        Setting_UploadGhosts = true;
         Setting_ManualReplays = true;
         SyncSettings();
         IO::paths = {"old.Replay.Gbx"};
@@ -150,8 +149,8 @@ namespace RunGhost {
 
     void VerifyArchive()
     {
-        enabled = true;
-        destination = Setting_GhostUrl = "https://receiver.invalid";
+        Setting_UploadGhosts = true;
+        SyncSettings();
         indexPath = "game/MapsGhosts/";
         string index = indexPath + "FileList.Gbx";
         string file = indexPath + "1.Ghost.Gbx";
@@ -230,6 +229,7 @@ namespace RunGhost {
 
 void test()
 {
+    VerifyDelivery();
     RunGhost::Verify();
     RunGhost::VerifyEviction();
     RunGhost::VerifyLateTie(true);

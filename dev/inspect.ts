@@ -67,7 +67,7 @@ try {
   const urls = receiverUrls(server)
   console.log('TM Webhooks LAN recorder')
   console.log('Local diagnostics → Receiver URL   ' + urls.diagnostics)
-  console.log('Webhook → Endpoint URL             ' + urls.webhook)
+  console.log('Webhook → Base URL                 ' + urls.base)
   console.log('Capture settings                   ' + capture)
   console.log('Recordings                         ' + recordingDirectory)
   console.log('Accepting ' + network.subnet + (sender ? ' and ' + sender : ''))
