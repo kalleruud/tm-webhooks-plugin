@@ -166,6 +166,10 @@ components:
   schemas:
     RunFile:
       type: object
+      if:
+        properties: { game: { const: next } }
+      then:
+        properties: { format: { const: replay } }
       required:
         [
           game,
