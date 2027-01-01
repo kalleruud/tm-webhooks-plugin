@@ -90,8 +90,8 @@ function validateFixture(events, expectedEventTypes) {
       assert.ok(event.entries.length > 0)
       const players = new Set()
       const attempts = new Set()
-      for (const [index, entry] of event.entries.entries()) {
-        assert.equal(entry.playerIndex, index)
+      for (const entry of event.entries) {
+        assert.ok(!('playerIndex' in entry))
         if ('vehicle' in entry) assertVehicle(entry.vehicle)
         assertEntry(entry)
         assert.ok(!('attempt' in entry) && !('turnId' in entry))
@@ -149,22 +149,17 @@ function validateFixture(events, expectedEventTypes) {
       if ('entries' in event) {
         assert.ok(Array.isArray(event.entries) && event.entries.length > 0)
         let previous = -1
-        for (const {
-          playerIndex,
-          player,
-          attemptId,
-          vehicle,
-        } of event.entries) {
-          assert.ok(
-            Number.isInteger(playerIndex) &&
-              playerIndex > previous &&
-              playerIndex < start.entries.length
+        for (const entry of event.entries) {
+          assert.ok(!('playerIndex' in entry))
+          const index = start.entries.findIndex(
+            e => e.attemptId === entry.attemptId
           )
-          const owner = start.entries[playerIndex]
-          assert.equal(attemptId, owner.attemptId)
-          assert.deepEqual(player, { playerId: owner.player.playerId })
-          assertVehicle(vehicle)
-          previous = playerIndex
+          assert.ok(index > previous)
+          assert.deepEqual(entry.player, {
+            playerId: start.entries[index].player.playerId,
+          })
+          assertVehicle(entry.vehicle)
+          previous = index
         }
       }
       assert.ok(
@@ -410,28 +405,25 @@ for (const events of [turboEvents, nextEvents]) {
   }
 }
 assert.ok(!('entries' in turboEvents.at(-1)))
-assert.equal(nextEvents.at(-1).entries[0].playerIndex, 1)
-for (const indices of [[], [0, 0], [1, 0], [2], [-1], [0.5]]) {
-  const variant = structuredClone(nextEvents)
-  const { vehicle } = variant.at(-1).entries[0]
-  variant.at(-1).entries = indices.map(playerIndex => ({
-    playerIndex,
-    attemptId: variant[0].entries[playerIndex]?.attemptId,
-    player: { playerId: variant[0].entries[playerIndex]?.player.playerId },
-    vehicle,
-  }))
-  assert.throws(() =>
-    validateFixture(
-      variant,
-      nextEvents.map(event => event.type)
-    )
-  )
+const [ending] = nextEvents.at(-1).entries
+assert.equal(ending.attemptId, other.attemptId)
+const first = {
+  attemptId: driver.attemptId,
+  player: { playerId: driver.player.playerId },
+  vehicle: driver.vehicle,
 }
-const wrongDriver = structuredClone(nextEvents)
-wrongDriver.at(-1).entries[0].attemptId = driver.attemptId
-assert.throws(() =>
-  validateFixture(
-    wrongDriver,
-    nextEvents.map(event => event.type)
-  )
-)
+const types = nextEvents.map(event => event.type)
+const both = structuredClone(nextEvents)
+both.at(-1).entries = [first, ending]
+validateFixture(both, types)
+for (const entries of [
+  [],
+  [ending, ending],
+  [ending, first],
+  [{ ...ending, attemptId: nextEvents[0].roundId }],
+  [{ ...ending, attemptId: driver.attemptId }],
+]) {
+  const variant = structuredClone(nextEvents)
+  variant.at(-1).entries = entries
+  assert.throws(() => validateFixture(variant, types))
+}

@@ -26,7 +26,6 @@ Json::Value@ SerializeEntry(RoundEntry@ entry, bool includeProfile)
     Json::Value@ json = Json::Object();
     json["player"] = snapshot;
     json["attemptId"] = entry.attemptId;
-    json["playerIndex"] = entry.playerIndex;
     if (entry.vehicle !is null) json["vehicle"] = SerializeVehicle(entry.vehicle);
     return json;
 }

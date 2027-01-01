@@ -89,7 +89,6 @@ class RoundTracker
             if (observation.unverifiedSharedRacer) {
                 entry.player.playerId = CreateUuidV4();
             }
-            entry.playerIndex = starters.Length;
             @entry.vehicle = state.vehicle;
             starters.InsertLast(starter);
         }

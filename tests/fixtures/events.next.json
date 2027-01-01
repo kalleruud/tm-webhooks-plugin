@@ -24,7 +24,6 @@
           }
         },
         "attemptId": "7238e214-6f45-4287-ac15-bb8e08f8684f",
-        "playerIndex": 0,
         "vehicle": {
           "speedKmh": 0,
           "position": {
@@ -42,7 +41,6 @@
           }
         },
         "attemptId": "015e4898-1eb8-45d6-bd72-0ab9432132cf",
-        "playerIndex": 1,
         "vehicle": {
           "speedKmh": 0,
           "position": {
@@ -190,7 +188,6 @@
           "playerId": "33a390c6-cc3d-456b-aff9-fe627f24c86c"
         },
         "attemptId": "015e4898-1eb8-45d6-bd72-0ab9432132cf",
-        "playerIndex": 1,
         "vehicle": {
           "speedKmh": 105,
           "position": {

@@ -33,7 +33,7 @@ void checkEnd(uint time)
 {
     auto event = events[events.length() - 1];
     if (event.eventType != "round_end" || event.durationMs != time) throw("Wrong end clock");
-    if (event.entries.length() != 1 || event.entries[0].playerIndex != 1)
+    if (event.entries.length() != 1)
         throw("Lost sparse roster or included another attempt");
     auto start = events[0].entries[1];
     if (event.entries[0].attemptId != start.attemptId || event.entries[0].player.playerId != start.player.playerId ||

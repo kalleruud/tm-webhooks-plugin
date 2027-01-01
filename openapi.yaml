@@ -314,12 +314,8 @@ components:
           description: For respawn, the observed destination after the counter advances.
     Entry:
       type: object
-      required: [player, attemptId, playerIndex]
+      required: [player, attemptId]
       properties:
-        playerIndex:
-          type: integer
-          minimum: 0
-          description: Zero-based position in round_start.entries.
         vehicle:
           $ref: '#/components/schemas/Vehicle'
         player:
@@ -628,7 +624,7 @@ components:
               minItems: 1
               items:
                 $ref: '#/components/schemas/EndEntry'
-              description: Fresh samples for observable cars in original playerIndex order. Omitted when none remain.
+              description: Fresh samples for observable cars in starting order. Omitted when none remain.
             endReason:
               type: string
               minLength: 1

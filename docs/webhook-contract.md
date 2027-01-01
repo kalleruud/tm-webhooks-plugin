@@ -109,12 +109,11 @@ timer continues preserves both IDs.
 player carry the same `attemptId` and only `player.playerId`, even if another
 player leaves.
 
-| Field         | Type                 | Rules                                            |
-| ------------- | -------------------- | ------------------------------------------------ |
-| `player`      | [Player](#player)    | Full snapshot at start, only `playerId` at end   |
-| `attemptId`   | UUID string          | Required UUID v4, fresh per [attempt](#attempt)  |
-| `playerIndex` | non-negative integer | Zero-based position in the starting roster       |
-| `vehicle`     | [Vehicle](#vehicle)  | Optional at start, required on each ending entry |
+| Field       | Type                | Rules                                            |
+| ----------- | ------------------- | ------------------------------------------------ |
+| `player`    | [Player](#player)   | Full snapshot at start, only `playerId` at end   |
+| `attemptId` | UUID string         | Required UUID v4, fresh per [attempt](#attempt)  |
+| `vehicle`   | [Vehicle](#vehicle) | Optional at start, required on each ending entry |
 
 ### Vehicle
 
@@ -349,7 +348,6 @@ until you can match its `attemptId` to a starting entry.
           "login": "player-one"
         }
       },
-      "playerIndex": 0,
       "vehicle": { "speedKmh": 0, "position": { "x": 32, "y": 8, "z": 64 } },
       "attemptId": "657ac0da-d1d5-4071-94f8-99dc0917636b"
     }
@@ -468,10 +466,10 @@ follow the actual reset, so the coordinates can differ from the map landmark.
 ### `round_end`
 
 Emitted when capture of the round ends. Each ending entry contains the
-original `playerIndex`, `player.playerId`, `attemptId` and a fresh `vehicle`.
-Only observable cars are included, in starting order. Use `playerIndex` to
-look up the driver in `round_start.entries`. If no cars remain, the event
-omits `entries`.
+original `player.playerId`, `attemptId` and a fresh `vehicle`.
+Only observable cars are included, in starting order. Match each entry to
+`round_start.entries` by `attemptId`. If no cars remain, the event omits
+`entries`.
 Next can still read a spawned car from the original driver's script after
 MLFeed removes the race record. A replacement attempt cannot supply a sample.
 
@@ -515,7 +513,6 @@ ending frame.
     {
       "player": { "playerId": "6799a01b-238b-44a4-9cb3-f9df73d5f5c7" },
       "attemptId": "657ac0da-d1d5-4071-94f8-99dc0917636b",
-      "playerIndex": 0,
       "vehicle": { "speedKmh": 92, "position": { "x": 37, "y": 8, "z": 96 } }
     }
   ],

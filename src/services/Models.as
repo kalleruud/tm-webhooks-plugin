@@ -22,7 +22,6 @@ class RoundEntry
 {
     PlayerSnapshot player;
     string attemptId;
-    uint playerIndex;
     const VehicleSnapshot@ vehicle;
 }
 
