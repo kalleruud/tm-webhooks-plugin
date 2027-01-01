@@ -74,11 +74,9 @@ Set the normal webhook endpoint, then enable **Ghosts → Archive finished runs*
 before starting. The plugin keeps a copy in its Openplanet storage folder under
 `Ghosts/<attemptId>-<finishEventId>`. The suffix identifies the file.
 
-- **Turbo Arcade** writes a `.Ghost.Gbx` for a qualifying best run. Leave the
-  plugin running through results. The save can follow several more attempts.
-  A run that Turbo never writes has no automatic file. To keep another finish,
-  enable **Include manually saved replays** before racing and use **R** to
-  save a new single-ghost `.Replay.Gbx` under `Replays/Replays`.
+- **Turbo Arcade** can save a qualifying record several attempts later.
+  Keep the plugin running through results. To keep a specific finish, see
+  [Ghosts and replays in Turbo](docs/turbo-run-files.md).
 - **Next** requests a single-player `.Replay.Gbx` on each local finish when
   replay permissions and a matching player ghost are available. The game also
   keeps its file in `Replays/TMWebhooks`.

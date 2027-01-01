@@ -65,51 +65,65 @@ Deduplicate by `eventId`. Retries keep the same [sequence](#common-fields).
 
 ## Optional run files
 
-A separate opt-in HTTPS POST carries one original game file as JSON. Configure
-the full file URL (`/ghost` in OpenAPI) independently of the race endpoint.
-The request uses `application/json; charset=utf-8` and an optional bearer token
-from the file settings. It has no event headers or sequence number. A finish
-may have no files or one file per supported format. Turbo supports ghosts and
-replays. Next supports replays only. Accept files and events in either order,
-handle duplicates and never wait for a file to process a finish.
+**Process each [`finish`](#checkpoint-lap-respawn-and-finish) immediately.**
+Files can arrive before or after the event, or never. Each finish can have
+at most one file per format, excluding retries.
 
-| Required field  | Meaning                                            |
-| --------------- | -------------------------------------------------- |
-| `game`          | `turbo` or `next`                                  |
-| `sessionId`     | Session UUID from the finish                       |
-| `roundId`       | Round UUID from the finish                         |
-| `attemptId`     | Attempt UUID from the finish                       |
-| `playerId`      | The finish event's `player.playerId`               |
-| `finishEventId` | UUID of the original `finish` event                |
-| `format`        | `ghost` for Ghost.Gbx or `replay` for Replay.Gbx   |
-| `size`          | Decoded byte length, 33 through 8,388,608          |
-| `sha256`        | Lowercase hexadecimal SHA-256 of the decoded bytes |
-| `data`          | Standard base64 encoding of the full file          |
+| Game                        | `format` | When a file is available                                               |
+| --------------------------- | -------- | ---------------------------------------------------------------------- |
+| [Turbo](turbo-run-files.md) | `ghost`  | Turbo saves an Arcade record, sometimes several runs later             |
+| [Turbo](turbo-run-files.md) | `replay` | The player saves a new single-ghost replay with manual capture enabled |
+| Next                        | `replay` | The game saves a verified local ghost as a replay                      |
 
-Verify size and digest, match the IDs and game to the finish, and deduplicate
-by `(finishEventId, format)`. Treat conflicting digests as errors. Restrict access
-and retention because GBX files may disclose account, input and map data.
+Next requires replay permissions. At finish the plugin checks the controlled
+player, map, time, respawns and splits, then waits up to 60 seconds for the save.
 
-Turbo compares Arcade records against a baseline from a single profile's
-`MapsGhosts/FileList.Gbx`. It ignores existing map/time pairs even when files
-move. It also supports new manual replay filenames when enabled. A supported
-Turbo v6 file must match one of the last 128 finishes within 15 minutes by
-map UID, login, exact milliseconds, respawns and every checkpoint. Turbo keeps
-one in-memory SHA-256 fingerprint per distinct finish until capture stops.
-An identical finish stays ambiguous even if the earlier run left the queue
-before the later run finished. Changing file delivery settings preserves this
-history. Disabling capture or unloading the plugin clears it. The plugin
-skips ambiguous matches and unsupported files. Next requests the controlled local
-player's ghost at finish, checks the map, identity, time, respawns and splits,
-then waits up to a minute for the game's replay save.
+### File request
 
-File delivery runs independently with one request at a time, a 30-second timeout
-and a 60-second minimum interval between attempts for a file. Any 2xx succeeds.
-Other responses and network errors retry without following redirects. Up to
-128 files can await delivery in memory. Overflow stays local. Disabling capture,
-changing the file URL, token or manual replay setting, or unloading the plugin
-drops pending file work. Files already sent cannot be recalled.
-The plugin skips missing or changed archives and never backfills old files.
+Set **File delivery URL** to a separate HTTPS destination (`/ghost` in
+[OpenAPI](../openapi.yaml)). Leave it empty to keep files local.
+
+```http
+POST /ghost
+Content-Type: application/json; charset=utf-8
+[Authorization: Bearer <file delivery token>]
+```
+
+Each request carries one original GBX file. It has no race event headers
+or sequence number. All JSON fields are required.
+
+| Field                               | Value                                                  |
+| ----------------------------------- | ------------------------------------------------------ |
+| `game`                              | `turbo` or `next`                                      |
+| `sessionId`, `roundId`, `attemptId` | Same UUIDs as the finish                               |
+| `playerId`                          | `finish.player.playerId`                               |
+| `finishEventId`                     | `finish.eventId`                                       |
+| `format`                            | `ghost` for `.Ghost.Gbx` or `replay` for `.Replay.Gbx` |
+| `data`                              | Complete file encoded as standard base64               |
+| `size`                              | Decoded length in bytes, 33 to 8,388,608 inclusive     |
+| `sha256`                            | Lowercase hexadecimal SHA-256 of the decoded bytes     |
+
+### Receiving a file
+
+1. Decode `data` and verify `size` and `sha256`.
+2. Deduplicate by `(finishEventId, format)`. Treat a different digest for the same key as an error.
+3. Link the file by `finishEventId` when both requests have arrived. Check the game, session, round, attempt and player against the finish.
+
+Restrict access and retention. Files can contain account identifiers, inputs and map data.
+
+### File delivery and retries
+
+| Condition                           | Plugin behavior                                                                    |
+| ----------------------------------- | ---------------------------------------------------------------------------------- |
+| Normal delivery                     | Sends one request at a time with a 30-second timeout                               |
+| Any `2xx`                           | Marks the file delivered                                                           |
+| Other status or network error       | Retries the file at least 60 seconds after starting the last attempt. No redirects |
+| 128 files already queued in memory  | Keeps additional files local                                                       |
+| Archive missing or changed          | Skips the file                                                                     |
+| Capture stops or the plugin unloads | Cancels pending file work                                                          |
+
+Changing the file URL, file token or manual replay setting also cancels
+pending file work. The plugin never backfills old files or recalls sent files.
 
 ## Models
 
