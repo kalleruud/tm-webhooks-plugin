@@ -12,7 +12,6 @@ namespace RunGhost {
         string sessionId, roundId, attemptId, playerId, eventId;
         uint64 created;
         uint session;
-        bool ambiguous;
 
         Finish(CapturedEvent@ event, const string &in uid)
         {
@@ -33,6 +32,9 @@ namespace RunGhost {
 
     bool Active()
     {
+#if TURBO
+        if (manual != Setting_ManualReplays) return false;
+#endif
         return enabled && Setting_ArchiveGhosts && CaptureEnabled() &&
             destination == Setting_GhostUrl && token == Setting_GhostToken;
     }
@@ -176,17 +178,28 @@ namespace RunGhost {
 
     void Stop() { Configure(false); }
 
+    void SyncSettings()
+    {
+        bool on = Setting_ArchiveGhosts && CaptureEnabled();
+        if (on != enabled || (enabled && !Active())) Configure(on);
+    }
+
+    // The GBX reader yields across frames, so enforce request deadlines separately.
+    void RunUploads()
+    {
+        while (true) {
+            SyncSettings();
+            try { if (Active()) Deliver(); }
+            catch { warn("[ghost] Could not send archived run."); }
+            sleep(100);
+        }
+    }
+
     void Run()
     {
         while (true) {
-            bool on = Setting_ArchiveGhosts && CaptureEnabled();
-            if (on != enabled || (enabled && !Active())) Configure(on);
-            if (enabled) {
-                try { Poll(); }
-                catch { warn("[ghost] Could not read local run files."); }
-                try { if (Active()) Deliver(); }
-                catch { warn("[ghost] Could not send archived run."); }
-            }
+            try { if (Active()) Poll(); }
+            catch { warn("[ghost] Could not read local run files."); }
             sleep(500);
         }
     }

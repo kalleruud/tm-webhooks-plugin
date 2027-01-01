@@ -112,32 +112,36 @@ try {
     ],
     { stdio: 'inherit' }
   )
-  const source = [
-    'tests/ghosts/host.as',
-    'src/ghosts/Archive.as',
-    'src/ghosts/Turbo.as',
-    'src/ghosts/Attempt.as',
-    'src/ghosts/TurboGbx.as',
-    'tests/ghosts/test.as',
-  ]
-    .map(f => readFileSync(f, 'utf8'))
-    .join('\n')
-    .replace(/^#.*$/gm, '')
-    .replaceAll('Json::Value@', 'dictionary@')
-    .replaceAll('.Resize', '.resize')
-    .replaceAll('.RemoveAt', '.removeAt')
-    .replaceAll('.DeleteAll', '.deleteAll')
-    .replaceAll('.Exists', '.exists')
-    .replaceAll('.Length', '.length()')
-    .replaceAll('.InsertLast', '.insertLast')
-    .replaceAll('.SubStr', '.substr')
-    .replaceAll('.IndexOf', '.findFirst')
-    .replaceAll('.LastIndexOf', '.findLast')
-  writeFileSync(join(tmp, 'test.as'), source)
-  execFileSync(runner, ['test.as'], { cwd: tmp, stdio: 'inherit' })
-  console.log(
-    'Verified Turbo GBX reader and finish matching for Turbo and Next'
-  )
+  for (const game of ['TURBO', 'TMNEXT']) {
+    const source = [
+      'tests/ghosts/host.as',
+      'src/ghosts/Archive.as',
+      'src/ghosts/Turbo.as',
+      'src/ghosts/Attempt.as',
+      'src/ghosts/TurboGbx.as',
+      'src/ghosts/Next.as',
+      game === 'TURBO' ? 'tests/ghosts/test.as' : 'tests/ghosts/next.as',
+    ]
+      .map(f => readFileSync(f, 'utf8'))
+      .join('\n')
+      .replace(/^#if (TURBO|TMNEXT)\n([\s\S]*?)^#endif/gm, (_, flag, block) =>
+        flag === game ? block : ''
+      )
+      .replaceAll('Json::Value@', 'dictionary@')
+      .replaceAll('.Resize', '.resize')
+      .replaceAll('.RemoveAt', '.removeAt')
+      .replaceAll('.DeleteAll', '.deleteAll')
+      .replaceAll('.Exists', '.exists')
+      .replaceAll('.Get(', '.get(')
+      .replaceAll('.Length', '.length()')
+      .replaceAll('.InsertLast', '.insertLast')
+      .replaceAll('.SubStr', '.substr')
+      .replaceAll('.IndexOf', '.findFirst')
+      .replaceAll('.LastIndexOf', '.findLast')
+    writeFileSync(join(tmp, 'test.as'), source)
+    execFileSync(runner, ['test.as'], { cwd: tmp, stdio: 'inherit' })
+    console.log('Verified ghost capture for ' + game)
+  }
 } finally {
   rmSync(tmp, { recursive: true, force: true })
 }

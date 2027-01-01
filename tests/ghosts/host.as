@@ -2,7 +2,7 @@
 bool Setting_ArchiveGhosts = true, Setting_ManualReplays = false;
 string Setting_GhostUrl, Setting_GhostToken;
 bool CaptureEnabled() { return true; }
-string AdapterGameName() { return "turbo"; }
+
 namespace Time { uint64 Now = 100; }
 void sleep(uint ms) { Time::Now += ms; }
 void print(const string &in message) {}
@@ -16,10 +16,24 @@ class CapturedEvent
     uint durationMs = 32100;
     RoundEntry@ entry = RoundEntry();
 }
+class Score
+{
+    uint Time = 32100;
+    uint NbRespawns = 1;
+    array<uint> Checkpoints = {12345, 32100};
+}
+#if TURBO
+string AdapterGameName() { return "turbo"; }
 class CTrackManiaPlayer { Score@ CurRace = Score(); }
+#endif
 class PlayerObservation
 {
+#if TURBO
     CTrackManiaPlayer@ racer = CTrackManiaPlayer();
+#endif
+#if TMNEXT
+    CSmPlayer@ racer = CSmPlayer();
+#endif
     PlayerSnapshot@ player = PlayerSnapshot();
     uint respawnCount = 1;
 }
@@ -41,9 +55,9 @@ namespace Net
         string Url, Body;
         dictionary Headers;
         HttpMethod Method;
-        bool Redirect = true, done;
+        bool Redirect = true, done, cancelled;
         void Start() {}
-        void Cancel() {}
+        void Cancel() { cancelled = true; }
         bool Finished() { return done; }
         int ResponseCode() { return 204; }
     }
@@ -65,7 +79,8 @@ namespace IO
     bool FileExists(const string &in path) { return files.exists(path); }
     bool FolderExists(const string &in path) { return true; }
     void CreateFolder(const string &in path, bool recursive) {}
-    array<string>@ IndexFolder(const string &in path, bool recursive) { return {}; }
+    array<string> paths;
+    array<string>@ IndexFolder(const string &in path, bool recursive) { return paths; }
     void Move(const string &in path, const string &in target)
     {
         files[target] = string(files[path]);

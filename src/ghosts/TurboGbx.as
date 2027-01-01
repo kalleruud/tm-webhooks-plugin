@@ -203,19 +203,6 @@ namespace RunGhost {
         return true;
     }
 
-    int Match(Attempt@ result, const array<Finish@> &in candidates)
-    {
-        int match = -1;
-        if (result is null) return -1;
-        for (uint i = 0; i < candidates.Length; i++) {
-            auto run = candidates[i];
-            if (!SameAttempt(run, result)) continue;
-            if (run.ambiguous || match >= 0) return -1;
-            match = int(i);
-        }
-        return match;
-    }
-
     bool Known(array<Slot@>@ slots, Slot@ entry)
     {
         for (uint i = 0; i < slots.Length; i++) {

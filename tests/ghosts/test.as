@@ -2,15 +2,13 @@ void yield() {}
 string tostring(uint i) { return "" + i; }
 
 namespace RunGhost {
-    Finish@ Driver(const string &in login, uint first)
+    void Drive(const string &in login, uint first)
     {
-        Finish a(CapturedEvent(), "track");
-        a.login = login;
-        a.map = "track";
-        a.time = 32100;
-        a.respawns = 1;
-        a.splits = {first, a.time};
-        return a;
+        CapturedEvent event;
+        PlayerObservation state;
+        event.entry.player.login = state.player.login = login;
+        state.racer.CurRace.Checkpoints[0] = first;
+        OnFinish(event, state, "track");
     }
 
     void VerifyEviction()
@@ -67,7 +65,7 @@ namespace RunGhost {
             }
         }
         auto result = ReadResult(load("ghost"), false);
-        check(Match(result, pending) == -1, "first run left queue before second finish");
+        check(FindFinish(result, Time::Now) is null, "first run left queue before second finish");
         event.entry.attemptId = expire ? "after-expiry" : "after-capacity";
         OnFinish(event, PlayerObservation(), "track");
         IO::files[index] = load("after");
@@ -98,13 +96,13 @@ namespace RunGhost {
         Configure(true);
         check(pending.Length == 0, "delivery change discards pending work");
         OnFinish(CapturedEvent(), PlayerObservation(), "track");
-        check(pending[0].ambiguous, "finish during delivery change preserves tie history");
+        check(FindFinish(pending[0], Time::Now) is null, "finish during delivery change preserves tie history");
         OnFinish(CapturedEvent(), PlayerObservation(), "before");
-        check(pending[1].ambiguous, "finish before delivery change preserves tie history");
+        check(FindFinish(pending[1], Time::Now) is null, "finish before delivery change preserves tie history");
         Stop();
         Configure(true);
         OnFinish(CapturedEvent(), PlayerObservation(), "track");
-        check(!pending[0].ambiguous, "new capture starts with empty history");
+        check(FindFinish(pending[0], Time::Now) !is null, "new capture starts with empty history");
         string original = Setting_GhostToken;
         Setting_GhostToken = "temporary";
         CapturedEvent other;
@@ -115,6 +113,38 @@ namespace RunGhost {
         check(Active() && pending.Length == 1, "setting reverted without a poll");
         check(FindFinish(ReadResult(load("ghost"), false), Time::Now) is null,
             "unqueued tie disqualifies the earlier pending finish");
+        Stop();
+    }
+
+    void VerifyManualReplay()
+    {
+        Setting_GhostUrl = "https://receiver.invalid";
+        Setting_ManualReplays = true;
+        SyncSettings();
+        IO::paths = {"old.Replay.Gbx"};
+        PollReplays("game/");
+        OnFinish(CapturedEvent(), PlayerObservation(), "track");
+        string path = "game/Replays/Replays/new.Replay.Gbx";
+        IO::paths.InsertLast("missing.Replay.Gbx");
+        IO::paths.InsertLast(path);
+        string bytes = load("replay");
+        IO::files[path] = bytes.SubStr(0, 50);
+        for (uint i = 0; i < 8; i++) {
+            if (i == 4) {
+                check(replayPaths.Length == 2, "retry partial replay, ignore existing replay");
+                IO::files[path] = bytes;
+            }
+            PollReplays("game/");
+            Time::Now += 500;
+        }
+        check(string(IO::files["storage/Ghosts/attempt-finish.Replay.Gbx"]) == bytes, "completed manual save");
+        Deliver();
+        auto request = uploads[0].request;
+        Setting_ArchiveGhosts = false;
+        SyncSettings();
+        Setting_ArchiveGhosts = true;
+        SyncSettings();
+        check(request.cancelled && uploads.Length == 0 && pending.Length == 0, "settings cancel in-flight work");
         Stop();
     }
 
@@ -176,36 +206,26 @@ namespace RunGhost {
 
         auto result = ReadResult(load("ghost"), false);
         check(result !is null && result.map == current[0].map && result.time == current[0].time, "index match");
-        array<Finish@> runs = {Driver("guest", 12345), Driver("driver", 12345), Driver("driver", 12346)};
-        check(Match(result, runs) == 1, "earlier attempt, split screen and repeated times");
-        check(Match(ReadResult(load("replay"), true), runs) == 1, "manual replay");
-        runs[1].respawns = 0;
-        check(Match(result, runs) == -1, "respawn mismatch");
-        runs[1].respawns = 1;
-        runs[1].map = "another";
-        check(Match(result, runs) == -1, "map mismatch");
-        runs[1].map = "track";
-        runs.InsertLast(Driver("driver", 12345));
-        check(Match(result, runs) == -1, "ambiguous run");
+        Configure(true);
+        Drive("guest", 12345);
+        Drive("driver", 12345);
+        Drive("driver", 12346);
+        check(FindFinish(result, Time::Now) is pending[1], "earlier attempt, split screen and repeated times");
+        check(FindFinish(ReadResult(load("replay"), true), Time::Now) is pending[1], "manual replay");
+        result.respawns = 0;
+        check(FindFinish(result, Time::Now) is null, "respawn mismatch");
+        result.respawns = 1;
+        result.map = "another";
+        check(FindFinish(result, Time::Now) is null, "map mismatch");
+        result.map = "track";
+        Drive("driver", 12345);
+        check(FindFinish(result, Time::Now) is null, "ambiguous run");
+        Stop();
         check(ReadResult(load("multi"), true) is null, "multi-ghost replay");
         check(ReadResult(load("ghost"), true) is null, "wrong container");
         check(ReadResult(load("partial"), false) is null, "incomplete save");
         check(ReadIndex(load("bad")) is null, "invalid LZO reference");
     }
-}
-
-// The Next verifier reads the result and the local driver's live race data.
-class Score
-{
-    uint Time = 32100;
-    uint NbRespawns = 1;
-    array<uint> Checkpoints = {12345, 32100};
-}
-class CGameGhostScript { Score@ Result = Score(); }
-class CSmScriptPlayer
-{
-    uint CurrentRaceRespawns = 1;
-    array<uint> RaceWaypointTimes = {12345, 32100};
 }
 
 void test()
@@ -216,15 +236,5 @@ void test()
     RunGhost::VerifyLateTie(false);
     RunGhost::VerifyHistoryLifetime();
     RunGhost::VerifyArchive();
-    CGameGhostScript ghost;
-    CSmScriptPlayer player;
-    check(RunGhost::SameRun(ghost, player, 32100), "Next player ghost");
-    check(!RunGhost::SameRun(ghost, player, 32101), "Next time mismatch");
-    ghost.Result.NbRespawns++;
-    check(!RunGhost::SameRun(ghost, player, 32100), "Next respawn mismatch");
-    ghost.Result.NbRespawns--;
-    ghost.Result.Checkpoints[0]++;
-    check(!RunGhost::SameRun(ghost, player, 32100), "Next split mismatch");
-    @ghost.Result = null;
-    check(!RunGhost::SameRun(ghost, player, 32100), "Next missing result");
+    RunGhost::VerifyManualReplay();
 }

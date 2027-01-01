@@ -106,7 +106,8 @@ File delivery runs independently with one request at a time, a 30-second timeout
 and a 60-second minimum interval between attempts for a file. Any 2xx succeeds.
 Other responses and network errors retry without following redirects. Up to
 128 files can await delivery in memory. Overflow stays local. Disabling capture,
-changing the file URL or token, or unloading the plugin drops pending work.
+changing the file URL, token or manual replay setting, or unloading the plugin
+drops pending file work. Files already sent cannot be recalled.
 The plugin skips missing or changed archives and never backfills old files.
 
 ## Models

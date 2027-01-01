@@ -21,7 +21,9 @@ void Main()
     @g_arcadeCapture = TurboArcadeCapture(g_delivery);
     @g_hotSeatCapture = TurboHotSeatCapture(g_delivery);
 #endif
+    RunGhost::SyncSettings();
     startnew(CoroutineFunc(RunGhost::Run));
+    startnew(CoroutineFunc(RunGhost::RunUploads));
 }
 
 #if TMNEXT
@@ -73,6 +75,8 @@ void LogConfigurationState()
         print("[config] capture enabled; waiting for a supported local round");
     }
 }
+
+void OnSettingsChanged() { RunGhost::SyncSettings(); }
 
 void OnDestroyed()
 {
