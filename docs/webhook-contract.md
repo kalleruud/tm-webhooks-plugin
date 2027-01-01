@@ -27,11 +27,12 @@ Content-Type: application/json; charset=utf-8
 event-type: <type>
 event-id: <eventId>
 event-sequence: <sequence>
+schema-version: <schemaVersion>
 [Authorization: Bearer <token>]
 ```
 
-The three event headers mirror the body and stay fixed across retries.
-`Authorization` is present only when a token is configured.
+The three event headers and `schema-version` mirror the body and stay fixed
+across retries. `Authorization` is present only when a token is configured.
 
 The body is a single event. Use `type` to select its schema. Receivers should
 allow additional properties. Unavailable strings are omitted.
