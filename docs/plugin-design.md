@@ -1,180 +1,121 @@
 # Trackmania Webhook Plugin
 
-The plugin sends sequenced webhooks when race events occur in supported local
-Trackmania modes. The detailed webhook payload model is defined in
-[`contract.md`](contract.md) and must remain synchronized with `openapi.yaml`.
+The plugin sends [webhooks](webhook-contract.md) for local Trackmania races.
+Standard Turbo Arcade and Hot Seat also report confirmed names and scores.
 
 ## Glossary
 
-- **Game**: A complete race activity where one or more people race. In the
-  supported scope, a game contains exactly one round and receives a new unique
-  game ID when that round begins. Multi-round correlation is out of scope.
-- **Round**: One continuous in-game timing session, from its single `start`
-  event through its single final `end` event. Stopping or restarting the timer
-  ends the round. A new timer session is a new round and game.
-- **Player index**: The required zero-based identity for a player within one
-  game. Platform account identifiers are optional metadata.
-
-In Trackmania Turbo hot seat, each player's continuously timed attempt is a
-separate round and game. The full configured roster is retained, while
-player-scoped events include a full snapshot of the active player.
+| Term    | Definition                                     | Example                                          |
+| ------- | ---------------------------------------------- | ------------------------------------------------ |
+| Session | Continuous local play on one map in one mode.  | Two friends alternate runs in Hot Seat.          |
+| Turn    | The rounds that count toward one Arcade score. | Three runs, one leaderboard entry.               |
+| Round   | One timed race shared by all starting players. | Four split-screen players share one round.       |
+| Attempt | One player's run in a round.                   | Four split-screen players make four attempts.    |
+| Player  | A local racer or human player slot.            | A Hot Seat player keeps their ID after a rename. |
+| Entry   | A player and their attempt ID for one round.   | A two-player start has two entries.              |
 
 ## Supported Games and Modes
 
-Every feature must work in both Trackmania Turbo and Trackmania Next (2020).
-Trackmania Next requires the `MLHook`, `MLFeedRaceData`, and `VehicleState`
-helper plugins. The shared package declares them as optional dependencies so
-Turbo can still load, then explicitly fails during startup in TMNEXT if they
-are missing.
-
-Only local play is supported:
-
-- Trackmania Next local play and campaign
-- Trackmania Next split screen in any mode
-- Trackmania Turbo campaign, hot seat, arcade, and split screen
-- Trackmania Turbo secret modes
-
-Capture is disabled unless the plugin can positively identify a local mode. An
-unknown mode may still be captured when it is demonstrably local; unavailable
-mode metadata is omitted.
+Both games share race tracking, serialization and delivery.
+[Supported modes](../README.md#supported-play) require a verified local
+playground. When mode metadata is unavailable, `round_start.mode` is `null`.
+Next checks its [dependencies](../README.md#dependencies) at startup.
 
 ## Architecture
 
-- Use the clean-code skill during implementation and review.
-- Put deep implementations behind small service interfaces in `src/services`.
-- Keep game-specific detection in separate Turbo and Next adapters that produce
-  the same internal event model.
-- Keep `src/Main.as` as a thin orchestration layer.
-- Keep shared webhook schemas and delivery behavior identical across games.
-- Use preprocessor guards only at game-specific integration boundaries.
+`src/Main.as` coordinates the game adapters and `src/services`. Keep
+game-specific detection behind adapter interfaces and guard integration
+points with the appropriate game define.
 
-Recommended service boundaries are game detection, round tracking, event
-creation, timestamp creation, serialization, and concurrent delivery. Services must
-not expose game API details across those boundaries.
+### Session and player identity
+
+Both adapters keep a `LocalSession` across timer restarts. A change of local
+game, map or mode starts a new session. Replacing the Hot Seat roster also
+starts a new session. Renaming a slot or handing over the controller keeps
+the session.
+
+Each session assigns [player IDs](webhook-contract.md#player-id-lifetime)
+and sequences every event. `RoundTracker` keeps the original session and
+matches entries by engine handle even when the roster shrinks.
+
+### Player metadata
+
+Starting entries carry the engine `player.profile` and any confirmed
+`player.name` separately. Later player race events reference the starting
+entry by `roundId`, `attemptId` and `player.playerId`.
+
+### Turbo names and scores
+
+The standard modes below read UI state before the tracker freezes attempts.
+Secret and unverified multi-racer variants skip name and score capture. A read
+exception disables the affected service until reload. Race capture continues.
+
+- **Arcade** tracks phases and credits across rounds. A changed name trigger
+  followed by a cleared insertion index confirms a score. The transient
+  `ScoreWritten` flag alone is insufficient. A lifecycle gap clears pending
+  associations. Each turn owns one player ID across engine racer changes.
+  Only turns with 1 to 256 captured attempts emit a score.
+- **Hot Seat** uses `Net_NbPlayer` for up to 16 human slots sharing one engine
+  player (`Net_NbPlayers`). Replacing the roster resets the session and slot IDs.
+  A name trigger requires stable slot and handover counters. Scores use the frozen owner and finish time after `finish`.
 
 ## Configuration
 
-The Openplanet settings are:
-
-- Endpoint URL
-- Optional authentication token
-
-Capture and delivery are disabled while the endpoint URL is empty. An empty
-token sends requests without an `Authorization` header. No URL validation is
-performed; request failures use the normal delivery rules. Settings take effect
-immediately, including during a round. Enabling capture mid-round may therefore
-produce a partial game without a `start` event.
-
-Changing the URL or token does not clear the queue or cancel an event. Every
-attempt uses the current URL and token, including retries of previously queued
-events. The token must be masked in settings where Openplanet permits it and
-must never be logged.
+[Endpoint and token changes](../README.md#configuration) take effect immediately,
+including on retries. Clearing the URL pauses capture and delivery without
+clearing the queue. An active run keeps its owner across a pause. The plugin
+tracks turn and roster changes but skips events observed while paused.
+Enabling capture mid-round can yield a partial round.
+Request failures follow the normal retry policy.
 
 ## Time
 
-`occurredAt` is created with Openplanet's built-in time APIs in both games:
-
-- `Time::Stamp` supplies Unix epoch seconds.
-- `Time::FormatStringUTC` formats UTC rather than local time.
-- `Time::Now` retains millisecond resolution between events.
-
-Do not use local-time formatting, an IANA timezone setting, or an external time
-API. Automated timestamp behavior must be verified for both game builds.
-
-`durationMs` always follows the in-game race timer, including its pause
-behavior. Delivery delay never affects event timestamps or durations.
+Both games use `Time::Stamp` and `Time::FormatStringUTC` for `occurredAt`,
+with milliseconds from `Time::Now`. [Race durations](../README.md#timing-precision)
+follow the in-game timer, including pauses. Delivery delays affect neither.
 
 ## Round Lifecycle
 
-- Emit one `start` at timer `0`, after the countdown and before player events.
-- Freeze the player roster and `game.totalPlayers` when `start` is created.
-- Emit [`first_throttle`](webhook-contract.md#first_throttle) once per player
-  after a released start. Only a new attempt re-arms it.
-- Emit checkpoint events only on actual validation transitions, suppressing
-  duplicate observations across frames.
-- Normalize `checkpointLapIndex` across modes: intermediate checkpoints are
-  `1..checkpointsPerLap`, lap events use `0` for the newly started lap, and
-  finish events use `checkpointsPerLap + 1` for the completed final lap.
-- Emit one respawn event for every detected respawn action, including repeated
-  respawns at the same destination.
-- A start-line respawn remains a respawn while the timer continues. It does not
-  create a new game or another start event.
-- On the final crossing, emit `finish`, not `lap`.
-- Emit at most one `finish` per player. Some modes only allow the winner to
-  finish, so other players may have no finish event.
-- When finish and end are observed together, enqueue every finish before end.
-- Emit exactly one `end` as the last event of a detected round.
-- A normal mode-declared conclusion is `completed`, including winner-only
-  split-screen conclusions. Leaving the map or returning to a menu is
-  `aborted`. A timer restart is `restarted`. Use `unknown` instead of guessing.
-- On game or plugin process termination, end delivery is best-effort and not
-  guaranteed.
+- Freeze the entries and any Arcade `turnId` at `round_start`. Keep them through `round_end`.
+- Emit [`first_throttle`](webhook-contract.md#first_throttle) once per eligible attempt.
+- Emit [checkpoint and lap events](webhook-contract.md#checkpoint-lap-respawn-and-finish)
+  only on validation changes. Use the [checkpoint indices](webhook-contract.md#checkpoint)
+  for the current lap.
+- Count every respawn, including repeats at the same destination. Respawning
+  at the start with the timer running preserves the attempt.
+- Emit at most one `finish` per player on the final crossing. Some modes
+  allow only the winner to finish.
+- Close the round with one [`round_end`](webhook-contract.md#round_end) after all observed
+  finishes. Delivery on shutdown is best effort.
 
-When multiple events occur in one frame, order them by event priority and then
-by ascending player index. Priority is: `start`, `first_throttle`, `checkpoint`,
-`lap`, `respawn`, `finish`, `end`.
+Within a frame, process players in observation order. For each player, capture
+throttle first, then checkpoint, lap or finish, then respawns.
 
 ## Delivery
 
-Use one process-wide memory-only queue shared across games, with at most four
-HTTP requests in flight. There is no queue size or retry limit. Remove events
-only after a successful `2xx` response. Plugin unload or game exit discards
-pending events. Changing game ID or settings does not clear the queue.
-
-Each event has its own request, attempt count, and next-attempt deadline.
-Poll active requests every 50 ms and cancel requests after 10 seconds. Retry
-all unsuccessful deliveries, including network errors and every non-`2xx`
-response. Honor `Retry-After` as integer seconds or an HTTP date, without a
-local cap; otherwise use five seconds per failed attempt, capped at 60 seconds.
-Retry delays do not pause the queue, and a stalled request occupies only one
-of the four request slots. Log failures with event ID, attempt count, status,
-and a bounded response excerpt.
-
-Send JSON with `POST`, `Content-Type: application/json; charset=utf-8`,
-`event-type`, `event-id`, and `event-sequence` headers matching the payload.
-Include `Authorization: Bearer <token>` only when the token is nonempty.
-Receivers must accept out-of-order events, reconstruct capture order using
-`game.gameId` and `sequence`, and deduplicate using `eventId`.
-
-Retries reuse the immutable serialized event, including its ID, sequence,
-schema version, timestamp, and duration. They use only the current endpoint and
-token from settings.
+One in-memory queue implements the [transport and retry rules](webhook-contract.md#transport).
+Each event retains its serialized payload, request, retry count and deadline.
+Poll every 50 ms, cancel requests after 10 seconds and keep other slots
+available during backoff. Log the event ID, attempt count, status and a
+bounded response excerpt. Never log the token.
 
 ## Contract
 
-`contract.md` is the human-readable webhook model. `openapi.yaml` is the
-machine-readable source for generated endpoint types. They must be updated in
-the same change whenever payloads, authentication, response codes, or headers
-change.
+Update [OpenAPI](../openapi.yaml) and the [webhook contract](webhook-contract.md)
+together for changes to payloads, headers, authentication or responses.
+For a release, bump `meta.version` in [`info.toml`](../info.toml) and
+`info.version` in OpenAPI together. CI checks that they match.
 
-The initial schema version is `1.0.0` and follows SemVer:
-
-- MAJOR: removed or renamed fields, changed meanings or types, or removed event
-  variants
-- MINOR: new optional fields or event variants
-- PATCH: documentation or OpenAPI corrections that do not change accepted JSON
-
-Schema version and plugin version are independent.
+Use major releases for breaking changes, minor releases for optional additions
+and patches for corrections that preserve the accepted JSON.
 
 ## Build and Release
 
-- The repository has one root `info.toml` for both supported games.
-- `scripts/build-op.sh` and `scripts/build-op.ps1` build one shared artifact.
-- The artifact name is `tm-webhooks.op`.
-- One repository version source is reported as `source.pluginVersion`.
-- `.github/workflows/publish.yml` uses the build scripts and publishes the
-  shared plugin artifact on merge into `main`.
+- [Both build scripts](../README.md#build) package the root `info.toml` and
+  `src` as `tm-webhooks.op` for both games.
+- The manifest supplies both `schemaVersion` and `source.pluginVersion`.
+- `.github/workflows/publish.yml` publishes the artifact on merge into `main`.
 
-Package the root `info.toml` and `src` contents, not the repository directory
-itself.
-Unsigned development builds require Openplanet Developer signature mode;
-distributed builds require the normal Openplanet review/signing process.
-
-## Automated Verification
-
-CI must:
-
-- Validate `openapi.yaml`.
-- Verify representative JSON fixtures against every event schema.
-- Build the shared plugin artifact.
-- Run shared service tests against both game adapters where practical.
+CI checks OpenAPI, the webhook fixtures and the shared build.
+Fixtures use example versions and stay unchanged during release bumps.
+Run shared service tests against both game adapters where practical.

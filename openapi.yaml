@@ -2,7 +2,7 @@ openapi: 3.1.0
 info:
   title: TM Webhooks
   version: 1.1.0
-  description: Webhook contract emitted by the Trackmania Turbo and Trackmania Next plugins.
+  description: Webhook contract for Trackmania Turbo and Trackmania Next.
 servers:
   - url: https://webhook-receiver.example.org/api
     description: Example webhook consumer endpoint.
@@ -10,11 +10,11 @@ paths:
   /webhook:
     post:
       operationId: receiveTrackmaniaEvent
-      summary: Receive one Trackmania race event
+      summary: Receive one Trackmania race, name or score event
       description: >-
         Events may arrive out of order and more than once. Deduplicate by eventId
-        and reconstruct capture order using game.gameId and sequence, accepting
-        events before start. The plugin keeps events in memory and retries all
+        and sort by sequence within each sessionId, accepting events before round_start.
+        The plugin keeps events in memory and retries all
         unsuccessful deliveries until a 2xx response, with up to four concurrent
         requests. Retry-After is honored; otherwise retry delays increase by five
         seconds per failed attempt up to 60 seconds. There is no retry or queue
@@ -29,7 +29,18 @@ paths:
           description: Event discriminator matching the request body's `type` property.
           schema:
             type: string
-            enum: [start, first_throttle, checkpoint, lap, respawn, finish, end]
+            enum:
+              [
+                round_start,
+                first_throttle,
+                checkpoint,
+                lap,
+                respawn,
+                finish,
+                round_end,
+                score,
+                player_name,
+              ]
         - name: event-id
           in: header
           required: true
@@ -123,20 +134,24 @@ components:
   schemas:
     Event:
       oneOf:
-        - $ref: '#/components/schemas/StartEvent'
+        - $ref: '#/components/schemas/RoundStartEvent'
         - $ref: '#/components/schemas/FirstThrottleEvent'
         - $ref: '#/components/schemas/PlayerCheckpointEvent'
-        - $ref: '#/components/schemas/EndEvent'
+        - $ref: '#/components/schemas/RoundEndEvent'
+        - $ref: '#/components/schemas/ScoreEvent'
+        - $ref: '#/components/schemas/PlayerNameEvent'
       discriminator:
         propertyName: type
         mapping:
-          start: '#/components/schemas/StartEvent'
+          round_start: '#/components/schemas/RoundStartEvent'
           first_throttle: '#/components/schemas/FirstThrottleEvent'
           checkpoint: '#/components/schemas/PlayerCheckpointEvent'
           lap: '#/components/schemas/PlayerCheckpointEvent'
           respawn: '#/components/schemas/PlayerCheckpointEvent'
           finish: '#/components/schemas/PlayerCheckpointEvent'
-          end: '#/components/schemas/EndEvent'
+          round_end: '#/components/schemas/RoundEndEvent'
+          score: '#/components/schemas/ScoreEvent'
+          player_name: '#/components/schemas/PlayerNameEvent'
     BaseEvent:
       type: object
       additionalProperties: true
@@ -144,16 +159,15 @@ components:
         - schemaVersion
         - type
         - eventId
+        - sessionId
         - sequence
         - occurredAt
-        - durationMs
-        - game
         - source
       properties:
         schemaVersion:
           type: string
           pattern: '^[0-9]+\.[0-9]+\.[0-9]+$'
-          examples: ['1.1.0']
+          description: Matches info.version and source.pluginVersion.
         type:
           type: string
           minLength: 1
@@ -161,24 +175,51 @@ components:
           type: string
           format: uuid
           description: Globally unique UUID v4, retained across retries.
+        sessionId:
+          type: string
+          format: uuid
+          description: >-
+            UUID v4 for continuous local play. Changing map, mode or Hot Seat roster,
+            leaving local play or reloading the plugin starts a new session.
+            Timer restarts, turn changes, handovers and renames preserve it.
+        turnId:
+          type: string
+          format: uuid
+          description: Shared by all race events and the score for a verified standard Turbo Arcade turn. Omitted otherwise.
         sequence:
           type: integer
           format: int64
           minimum: 0
-          description: Contiguous capture order within the game.
+          description: Zero-based capture order across all events in this session, including successive rounds.
         occurredAt:
           type: string
           format: date-time
           description: RFC 3339 UTC timestamp with millisecond precision.
-        durationMs:
-          type: integer
-          format: int64
-          minimum: 0
-          description: In-game race timer when the event occurred.
-        game:
-          $ref: '#/components/schemas/Game'
         source:
           $ref: '#/components/schemas/Source'
+    RaceEvent:
+      allOf:
+        - $ref: '#/components/schemas/BaseEvent'
+        - type: object
+          required: [roundId]
+          properties:
+            roundId:
+              type: string
+              format: uuid
+              description: One timed race shared by all starting players. A timer restart creates a fresh UUID.
+            round: false
+            totalPlayers: false
+    TimedRaceEvent:
+      allOf:
+        - $ref: '#/components/schemas/RaceEvent'
+        - type: object
+          required: [durationMs]
+          properties:
+            durationMs:
+              type: integer
+              format: int64
+              minimum: 0
+              description: Elapsed race time in milliseconds. For round_end, the last observed race time.
     Source:
       type: object
       additionalProperties: true
@@ -203,55 +244,81 @@ components:
           description: >-
             Possible values are `turbo` for Trackmania Turbo and `next` for
             Trackmania Next.
-    Game:
-      type: object
-      additionalProperties: true
-      required: [gameId, totalPlayers]
-      properties:
-        gameId:
-          type: string
-          format: uuid
-          description: UUID v4 shared by all captured events in one round.
-        totalPlayers:
-          type: integer
-          minimum: 1
-          description: >-
-            Number of players in the round, constant within the game and equal
-            to start.players.length when start is emitted.
     Player:
       type: object
-      additionalProperties: true
-      required: [playerIndex]
+      required: [playerId]
       properties:
-        playerIndex:
-          type: integer
-          minimum: 0
+        playerId:
+          type: string
+          format: uuid
+          description: >-
+            Local UUID for an engine racer, a Hot Seat slot within one session or an Arcade player
+            within one turn. Unverified shared racers receive a fresh UUID per attempt.
         name:
           type: string
-          description: Display name from the game API.
+          minLength: 1
+          description: Explicitly confirmed human name. Omit until confirmed.
+        login: false
+        localId: false
+        accountId: false
+        attemptId: false
+        sessionId: false
+        turnId: false
+        roundId: false
+    Profile:
+      type: object
+      minProperties: 1
+      description: Engine account metadata at round start. Several players can share a profile.
+      properties:
+        name:
+          type: string
+          minLength: 1
+          description: Display name from the game.
         login:
           type: string
-          description: Game login; omitted when not exposed by the runtime.
+          minLength: 1
+          description: Game login.
         localId:
           type: string
-          description: >-
-            Decimal engine-local ID for the player's login. Available in
-            Trackmania Next; omitted when the runtime does not expose it.
+          pattern: '^[0-9]+$'
+          description: Engine-local login ID in Next.
         accountId:
           type: string
-          description: >-
-            Ubisoft/Nadeo WebServices account ID. Available in Trackmania Next;
-            omitted when the runtime does not expose it.
+          minLength: 1
+          description: Ubisoft/Nadeo WebServices account ID in Next.
+    AttemptId:
+      type: string
+      format: uuid
+      description: One player's run. Respawns keep the ID and a timer restart assigns a fresh UUID.
+    Entry:
+      type: object
+      required: [player, attemptId]
+      properties:
+        player:
+          allOf:
+            - $ref: '#/components/schemas/Player'
+            - type: object
+              properties:
+                profile:
+                  $ref: '#/components/schemas/Profile'
+        attemptId:
+          $ref: '#/components/schemas/AttemptId'
     PlayerEvent:
       allOf:
-        - $ref: '#/components/schemas/BaseEvent'
+        - $ref: '#/components/schemas/TimedRaceEvent'
         - type: object
-          additionalProperties: true
-          required: [player]
+          required: [player, attemptId]
           properties:
             player:
-              $ref: '#/components/schemas/Player'
-              description: Full snapshot of the player associated with the event.
+              description: Only the playerId from the corresponding starting entry.
+              allOf:
+                - $ref: '#/components/schemas/Player'
+                - type: object
+                  properties:
+                    name: false
+                    profile: false
+            attemptId:
+              $ref: '#/components/schemas/AttemptId'
     Checkpoint:
       type: object
       additionalProperties: true
@@ -435,30 +502,31 @@ components:
             cup, royal-time-attack, platform, or unknown. Solo may additionally
             emit team or stunts. The field is omitted when a meaningful solo
             rule family cannot be resolved.
-    StartEvent:
+    RoundStartEvent:
       allOf:
-        - $ref: '#/components/schemas/BaseEvent'
+        - $ref: '#/components/schemas/RaceEvent'
         - type: object
           additionalProperties: true
-          required: [type, players, map, mode]
+          required: [type, entries, map, mode]
           properties:
             type:
               type: string
               minLength: 1
-              enum: [start]
-              description: The start event is emitted when a fully captured round begins.
-            players:
+              enum: [round_start]
+              description: Opens one captured round.
+            durationMs: false
+            entries:
               type: array
               minItems: 1
               items:
-                $ref: '#/components/schemas/Player'
-              description: Ordered so players[i].playerIndex equals i.
+                $ref: '#/components/schemas/Entry'
+              description: One entry per starting player. Array length gives the player count. Later player events repeat player.playerId and attemptId.
             map:
               oneOf:
                 - $ref: '#/components/schemas/Map'
                 - type: 'null'
               description: >-
-                Map played during the round. Emitted as null only if start is
+                Map played during the round. Emitted as null only if round_start is
                 emitted before the game exposes a map object.
             mode:
               oneOf:
@@ -501,9 +569,9 @@ components:
                 finishes the round.
             checkpoint:
               $ref: '#/components/schemas/Checkpoint'
-    EndEvent:
+    RoundEndEvent:
       allOf:
-        - $ref: '#/components/schemas/BaseEvent'
+        - $ref: '#/components/schemas/TimedRaceEvent'
         - type: object
           additionalProperties: true
           required: [type, endReason]
@@ -511,8 +579,8 @@ components:
             type:
               type: string
               minLength: 1
-              enum: [end]
-              description: The end event is emitted when capture of the round ends.
+              enum: [round_end]
+              description: Closes the round for all players.
             endReason:
               type: string
               minLength: 1
@@ -520,10 +588,76 @@ components:
               description: >-
                 Possible values are `completed` when the round finished normally,
                 `restarted` when a restart ended it, `aborted` when capture ended
-                before completion (including Trackmania Turbo Give up), and
-                `unknown` when no more specific reason is available. Trackmania
+                before completion (including the Trackmania Turbo arcade end-turn button; standard arcade
+                uses its postgame/final phase or consumed credit to distinguish this from a restart), and
+                `unknown` when no more specific reason is available. Standard arcade can wait
+                up to 250 ms for delayed phase/credit state before emitting round_end. Trackmania
                 Next uses completed for a captured finish, restarted for a stable
                 replacement spawn, and aborted for other exits.
+    NameOrScoreEvent:
+      allOf:
+        - $ref: '#/components/schemas/BaseEvent'
+        - type: object
+          required: [player]
+          properties:
+            round: false
+            roundId: false
+            mode: false
+            player:
+              allOf:
+                - $ref: '#/components/schemas/Player'
+                - type: object
+                  properties:
+                    profile: false
+    PlayerNameEvent:
+      description: First confirmed Hot Seat name or a confirmed change for the same player.
+      allOf:
+        - $ref: '#/components/schemas/NameOrScoreEvent'
+        - type: object
+          required: [player]
+          properties:
+            type:
+              type: string
+              enum: [player_name]
+            turnId: false
+            durationMs: false
+            player:
+              required: [name]
+              properties:
+                name: { type: string }
+    ScoreEvent:
+      allOf:
+        - $ref: '#/components/schemas/NameOrScoreEvent'
+        - type: object
+          required: [attemptIds]
+          properties:
+            type:
+              type: string
+              enum: [score]
+            attemptIds:
+              type: array
+              minItems: 1
+              uniqueItems: true
+              items:
+                $ref: '#/components/schemas/AttemptId'
+              description: Captured attempts for this player in order. One or more in Arcade, exactly one finish in Hot Seat.
+            durationMs:
+              type: integer
+              format: int64
+              minimum: 0
+              description: Verified finish time in milliseconds for the single Hot Seat attempt.
+          if:
+            properties: { turnId: true }
+            required: [turnId]
+          then:
+            properties:
+              player: { properties: { name: true }, required: [name] }
+              durationMs: false
+          else:
+            required: [durationMs]
+            properties:
+              durationMs: true
+              attemptIds: { maxItems: 1 }
     ErrorResponse:
       type: object
       additionalProperties: true

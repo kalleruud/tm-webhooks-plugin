@@ -1,7 +1,7 @@
 #if TMNEXT
 class NextGameAdapter : GameAdapter
 {
-    string lastMap;
+    LocalSession@ session;
     bool roundActive;
     bool roundCompleted;
     bool replacementSpawnPending;
@@ -16,25 +16,29 @@ class NextGameAdapter : GameAdapter
         observationIndex++;
         GameObservation@ observation = GameObservation();
         CTrackMania@ app = cast<CTrackMania>(GetApp());
-        if (app is null || app.CurrentPlayground is null || app.RootMap is null) {
-            EndInterruptedRound(observation);
+        if (app is null || app.CurrentPlayground is null || app.RootMap is null ||
+            (roundActive && (session.playground !is app.CurrentPlayground || session.mapUid != app.RootMap.IdName))) {
+            LeaveSession();
+            return observation;
+        }
+        // A missing client API is inconclusive. Pause observation without
+        // discarding the racer identities held by the active round.
+        if (app.Network is null || app.Network.PlaygroundClientScriptAPI is null) {
+            observation.active = roundActive;
+            return observation;
+        }
+        if (!app.Network.PlaygroundClientScriptAPI.IsServerOrSolo) {
+            LeaveSession();
             return observation;
         }
         auto playground = app.CurrentPlayground;
-        observation.local = app.Network !is null && app.Network.PlaygroundClientScriptAPI !is null &&
-            app.Network.PlaygroundClientScriptAPI.IsServerOrSolo;
-        @observation.map = ReadNextMap(app);
-        if (lastMap != app.RootMap.IdName) {
-            bool mapChangedDuringRound = lastMap.Length > 0 && roundActive;
-            lastMap = app.RootMap.IdName;
+        @observation.session = ObserveSession(session, playground, app.RootMap.IdName, NextServerModeName(app));
+        if (session !is observation.session) {
+            @session = observation.session;
             throttles.Resize(0);
             ResetRound();
-            if (mapChangedDuringRound) {
-                observation.local = true;
-                observation.endReason = "aborted";
-                return observation;
-            }
         }
+        @observation.map = ReadNextMap(app);
         bool playerDriving;
         for (uint i = 0; i < playground.GameTerminals.Length; i++) {
             auto terminal = playground.GameTerminals[i];
@@ -55,7 +59,7 @@ class NextGameAdapter : GameAdapter
             int raceTime = feedPlayer.CurrentRaceTime;
             bool readyToStart = feedPlayer.SpawnStatus == MLFeed::SpawnStatus::Spawned && raceTime >= 0;
             LaunchThrottle@ throttle;
-            if (observation.local && (raceTime < 0 || readyToStart)) {
+            if (raceTime < 0 || readyToStart) {
                 @throttle = ThrottleFor(throttles, smPlayer.User.Id.Value);
                 throttle.Observe(feedPlayer.StartTime, raceTime, ReadNextPlayerThrottle(app, smPlayer));
             }
@@ -73,16 +77,13 @@ class NextGameAdapter : GameAdapter
                 replacementSpawnPending = false;
             }
             if (!roundActive || feedPlayer.SpawnIndex != activeSpawnIndex) continue;
-            PlayerSnapshot@ player = PlayerSnapshot();
-            player.playerIndex = observation.players.Length;
-            player.gamePlayerId = smPlayer.User.Id.Value;
-            player.name = smPlayer.User.Name;
+            auto state = observation.AddPlayer(playground.Players[i]);
+            auto player = state.player;
+            player.profileName = smPlayer.User.Name;
             player.login = feedPlayer.Login;
             if (feedPlayer.Login.Length > 0) player.localId = "" + feedPlayer.LoginMwId.Value;
             player.accountId = feedPlayer.WebServicesUserId;
-            observation.players.InsertLast(player);
-            PlayerObservation@ state = PlayerObservation();
-            @state.player = player;
+
             state.durationMs = uint(raceTime);
             if (readyToStart && throttle !is null) state.firstThrottleMs = throttle.TakeFirstPressMs();
             state.checkpointDurationMs = Math::Max(0, feedPlayer.LastCpTime);
@@ -99,21 +100,17 @@ class NextGameAdapter : GameAdapter
             state.theoreticalDurationMs = feedPlayer.LastTheoreticalCpTime;
             state.lostMs = feedPlayer.TimeLostToRespawns;
             roundCompleted = roundCompleted || state.finished;
-            observation.playerStates.InsertLast(state);
         }
         if (!replacementCandidateObserved && !observation.playerStates.IsEmpty()) {
             replacementSpawnPending = false;
         }
-        bool splitScreen = playground.GameTerminals.Length > 1 || observation.players.Length > 1;
+        bool splitScreen = playground.GameTerminals.Length > 1 || observation.playerStates.Length > 1;
         @observation.mode = ReadNextMode(app, splitScreen);
-        observation.active = observation.local && !observation.playerStates.IsEmpty();
+        observation.active = !observation.playerStates.IsEmpty() ||
+            (roundActive && !roundCompleted && !replacementSpawnReady);
         if (observation.active) {
-            observation.sessionKey = app.RootMap.IdName + ":" + activeSpawnIndex;
-        } else if (roundActive && !roundCompleted && !replacementSpawnReady) {
-            observation.active = true;
-            observation.sessionKey = app.RootMap.IdName + ":" + activeSpawnIndex;
+            observation.roundKey = app.RootMap.IdName + ":" + activeSpawnIndex;
         } else {
-            if (roundActive) observation.local = true;
             observation.endReason = roundCompleted
                 ? "completed"
                 : (replacementSpawnReady ? "restarted" : "aborted");
@@ -133,11 +130,10 @@ class NextGameAdapter : GameAdapter
         return playerDriving && replacementObservedAt < observationIndex;
     }
 
-    void EndInterruptedRound(GameObservation@ observation)
+    void LeaveSession()
     {
-        if (!roundActive) return;
-        observation.local = true;
-        observation.endReason = "aborted";
+        @session = null;
+        throttles.Resize(0);
         ResetRound();
     }
 

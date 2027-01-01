@@ -2,7 +2,7 @@ enum LaunchPedal { Unknown, Consumed, Released }
 
 class LaunchThrottle
 {
-    uint playerId;
+    uint enginePlayerId;
     uint startTime;
     LaunchPedal state = LaunchPedal::Unknown;
     private int pendingPressMs = -1;

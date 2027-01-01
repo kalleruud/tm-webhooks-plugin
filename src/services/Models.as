@@ -1,11 +1,10 @@
-const string SCHEMA_VERSION = "1.1.0";
 const string PLUGIN_NAME = "TM Webhooks";
 
 class PlayerSnapshot
 {
-    uint playerIndex;
-    uint gamePlayerId; // Internal only. Matches a launch to the frozen roster.
-    string name;
+    string playerId;
+    string confirmedName;
+    string profileName;
     string login;
     string localId;
     string accountId;
@@ -17,6 +16,12 @@ class MapLandmarks
     vec3 start;
     array<vec3> checkpoints;
     array<vec3> finishes;
+}
+
+class RoundEntry
+{
+    PlayerSnapshot player;
+    string attemptId;
 }
 
 class MapSnapshot
@@ -45,7 +50,8 @@ class ModeSnapshot
 
 class PlayerObservation
 {
-    PlayerSnapshot@ player;
+    CGamePlayer@ racer;
+    PlayerSnapshot@ player = PlayerSnapshot();
     uint durationMs;
     int checkpointDurationMs = -1;
     int finishDurationMs = -1;
@@ -61,27 +67,39 @@ class PlayerObservation
 
 class GameObservation
 {
-    bool local;
+    LocalSession@ session;
+    string turnId;
     bool active;
-    string sessionKey;
+    bool pendingEnd;
+    bool unverifiedSharedRacer;
+    string roundKey; // Adapter timer or spawn key used to detect a new round.
     string endReason = "unknown";
-    array<PlayerSnapshot@> players;
     array<PlayerObservation@> playerStates;
     MapSnapshot@ map;
     ModeSnapshot@ mode;
+
+    PlayerObservation@ AddPlayer(CGamePlayer@ racer)
+    {
+        PlayerObservation@ state = PlayerObservation();
+        @state.racer = racer;
+        state.player.playerId = session.PlayerId(racer);
+        playerStates.InsertLast(state);
+        return state;
+    }
 }
 
 class CapturedEvent
 {
     string eventType;
     string eventId;
-    string gameId;
+    string sessionId;
+    string turnId;
+    string roundId;
     uint sequence;
     string occurredAt;
     uint durationMs;
-    uint totalPlayers;
-    PlayerSnapshot@ player;
-    array<PlayerSnapshot@> players;
+    RoundEntry@ entry;
+    array<RoundEntry@> entries;
     MapSnapshot@ map;
     ModeSnapshot@ mode;
     uint checkpointIndex;
@@ -90,6 +108,18 @@ class CapturedEvent
     int theoreticalDurationMs = -1;
     int lostMs = -1;
     string endReason;
+    array<string> attemptIds;
+    string playerId;
+    string confirmedName;
+
+    CapturedEvent(const string &in type, EventSession@ session)
+    {
+        eventType = type;
+        eventId = CreateUuidV4();
+        occurredAt = OccurredAtUtc();
+        sessionId = session.sessionId;
+        sequence = session.nextSequence++;
+    }
 }
 
 class PendingWebhook
@@ -103,11 +133,11 @@ class PendingWebhook
     uint64 startedAt;
     uint64 nextAttemptAt;
 
-    PendingWebhook(const string &in id, const string &in type, uint sequence, const string &in body)
+    PendingWebhook(CapturedEvent@ event)
     {
-        eventId = id;
-        eventType = type;
-        eventSequence = sequence;
-        payload = body;
+        eventId = event.eventId;
+        eventType = event.eventType;
+        eventSequence = event.sequence;
+        payload = SerializeEvent(event);
     }
 }

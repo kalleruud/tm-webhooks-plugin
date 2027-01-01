@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 
+const version = /^\d+\.\d+\.\d+$/
 const uuid =
   /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/
 
@@ -22,18 +23,15 @@ function assertNoEmptyStrings(value, path = '$') {
   }
 }
 
-function assertPlayer(player, index) {
-  assert.ok(player)
-  assert.equal(player.playerIndex, index)
-  if ('name' in player) assert.equal(typeof player.name, 'string')
-  if ('login' in player) {
-    assert.equal(typeof player.login, 'string')
-  }
-  if ('localId' in player) {
-    assert.equal(typeof player.localId, 'string')
-  }
-  if ('accountId' in player) {
-    assert.equal(typeof player.accountId, 'string')
+function assertEntry({ player, attemptId }) {
+  assert.match(player.playerId, uuid)
+  assert.match(attemptId, uuid)
+  for (const key of Object.keys(player))
+    assert.ok(['playerId', 'name', 'profile'].includes(key))
+  if (player.profile) {
+    assert.ok(Object.keys(player.profile).length)
+    for (const value of Object.values(player.profile))
+      assert.equal(typeof value, 'string')
   }
 }
 
@@ -44,9 +42,8 @@ function assertPosition(position) {
 }
 
 async function readFixture(name) {
-  return JSON.parse(
-    await readFile(new URL(`fixtures/${name}`, import.meta.url))
-  )
+  const url = new URL(`fixtures/${name}`, import.meta.url)
+  return JSON.parse(await readFile(url, 'utf8'))
 }
 
 const mapLevels = ['white', 'green', 'blue', 'red', 'black', 'custom']
@@ -66,26 +63,34 @@ function validateFixture(events, expectedEventTypes) {
     expectedEventTypes
   )
 
-  const start = events.find(event => event.type === 'start')
+  const start = events.find(event => event.type === 'round_start')
   const finish = events.find(event => event.type === 'finish')
 
   for (const event of events) {
     assertNoEmptyStrings(event)
-    assert.equal(event.schemaVersion, '1.1.0')
-    assert.match(event.eventId, uuid)
-    assert.match(event.game.gameId, uuid)
-    assert.equal(event.source.pluginName, 'TM Webhooks')
-    assert.ok(['turbo', 'next'].includes(event.source.game))
-    assert.ok(Number.isInteger(event.sequence) && event.sequence >= 0)
-    assert.ok(Number.isInteger(event.durationMs) && event.durationMs >= 0)
-    assert.match(
-      event.occurredAt,
-      /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/
-    )
+    assert.ok(!('game' in event))
+    assert.match(event.roundId, uuid)
+    assert.equal(event.roundId, start.roundId)
+    assert.ok(!('round' in event) && !('totalPlayers' in event))
+    assert.equal(event.turnId, start.turnId)
+    assert.ok(!('attempt' in event))
+    if (event === start) assert.ok(!('durationMs' in event))
+    else assert.ok(Number.isInteger(event.durationMs) && event.durationMs >= 0)
 
-    if (event.type === 'start') {
-      assert.equal(event.players.length, event.game.totalPlayers)
-      event.players.forEach((player, index) => assertPlayer(player, index))
+    if (event.type === 'round_start') {
+      assert.ok(!('players' in event) && !('attempts' in event))
+      assert.ok(event.entries.length > 0)
+      const players = new Set()
+      const attempts = new Set()
+      for (const entry of event.entries) {
+        assertEntry(entry)
+        assert.ok(!('attempt' in entry) && !('turnId' in entry))
+        assert.notEqual(entry.attemptId, event.roundId)
+        players.add(entry.player.playerId)
+        attempts.add(entry.attemptId)
+      }
+      assert.equal(players.size, event.entries.length)
+      assert.equal(attempts.size, event.entries.length)
       assert.ok('map' in event)
       assert.ok(event.mode)
       if (event.map !== null) {
@@ -129,14 +134,19 @@ function validateFixture(events, expectedEventTypes) {
       )
       assert.notEqual(event.mode.type, 'script')
       if (event.mode.name === 'secret') assert.ok(event.mode.type)
-    } else if (event.type === 'end') {
+    } else if (event.type === 'round_end') {
       assert.ok(
         ['completed', 'restarted', 'aborted', 'unknown'].includes(
           event.endReason
         )
       )
     } else {
-      assertPlayer(event.player, event.player.playerIndex)
+      const { player, attemptId } = event
+      const entry = start.entries.find(
+        e => e.player.playerId === player.playerId
+      )
+      assert.deepEqual(player, { playerId: entry.player.playerId })
+      assert.equal(attemptId, entry.attemptId)
       if (event.type !== 'first_throttle') assert.ok(event.checkpoint)
     }
   }
@@ -155,32 +165,32 @@ function validateFixture(events, expectedEventTypes) {
 
 const turboEvents = await readFixture('events.json')
 validateFixture(turboEvents, [
-  'start',
+  'round_start',
   'first_throttle',
   'checkpoint',
   'lap',
   'respawn',
   'finish',
-  'end',
+  'round_end',
 ])
-assert.equal(turboEvents[0].players[0].login, 'player-one')
-assert.ok(!('localId' in turboEvents[0].players[0]))
-assert.ok(!('accountId' in turboEvents[0].players[0]))
+assert.deepEqual(turboEvents[0].entries[0].player.profile, {
+  name: 'Player One',
+  login: 'player-one',
+})
 
 const nextEvents = await readFixture('events.next.json')
 validateFixture(nextEvents, [
-  'start',
+  'round_start',
   'first_throttle',
   'checkpoint',
   'finish',
-  'end',
+  'round_end',
 ])
-assert.equal(nextEvents[0].players[0].localId, '123456789')
-assert.match(nextEvents[0].players[0].accountId, uuid)
-assert.equal(nextEvents[2].player.name, 'Driver Two')
-assert.ok(!('login' in nextEvents[2].player))
-assert.ok(!('localId' in nextEvents[2].player))
-assert.ok(!('accountId' in nextEvents[2].player))
+const [driver, other] = nextEvents[0].entries
+assert.equal(driver.player.profile.localId, '123456789')
+assert.match(driver.player.profile.accountId, uuid)
+assert.deepEqual(other.player.profile, { name: 'Driver Two' })
+assert.ok(!('name' in driver.player))
 
 console.log(
   `Validated ${turboEvents.length + nextEvents.length} webhook event fixtures.`
@@ -226,6 +236,43 @@ for (const events of [turboEvents, nextEvents]) {
   }
 }
 
+// Representative session payloads: arcade score, confirmed Hot Seat name and finish.
+const [arcade, name, score] = await readFixture('session-events.json')
+for (const event of [arcade, name, score]) {
+  assertNoEmptyStrings(event)
+  assert.match(event.player.playerId, uuid)
+  for (const key of ['roundId', 'round', 'game', 'mode', 'playerId', 'name'])
+    assert.ok(!(key in event))
+}
+for (const event of [arcade, score]) {
+  assert.equal(event.type, 'score')
+  assert.ok(event.attemptIds.length > 0)
+  event.attemptIds.forEach(id => assert.match(id, uuid))
+  for (const key of ['playerIds', 'attemptId', 'mapUid', 'captureComplete'])
+    assert.ok(!(key in event))
+}
+assert.match(arcade.turnId, uuid)
+assert.ok(arcade.player.name)
+assert.equal(name.type, 'player_name')
+assert.equal(name.player.name, '7777')
+assert.equal(name.player.name, turboEvents[0].entries[0].player.name)
+assert.deepEqual(score.player, name.player)
+const finish = turboEvents.at(-2)
+assert.deepEqual(score.attemptIds, [finish.attemptId])
+assert.equal(score.player.playerId, finish.player.playerId)
+assert.equal(score.durationMs, finish.durationMs)
+const hotSeat = [name, ...turboEvents.slice(0, -1), score, turboEvents.at(-1)]
+for (const events of [hotSeat, nextEvents]) {
+  events.forEach((event, index) => {
+    assert.ok(!('turnId' in event))
+    assert.equal(event.sessionId, events[0].sessionId)
+    assert.equal(event.sequence, index)
+  })
+}
+assert.ok(!('durationMs' in name) && !('durationMs' in arcade))
+assert.ok(!('result' in score) && !('timeMs' in score))
+assert.ok(Number.isInteger(score.durationMs) && score.durationMs >= 0)
+console.log('Validated arcade score and Hot Seat name/score payloads.')
 // Validate every recognized level and omission, using complete event fixtures
 // from each game. Invalid strings and null must fail rather than imply a level.
 const levelCases = await readFixture('map-levels.json')
@@ -246,21 +293,19 @@ for (const events of [turboEvents, nextEvents]) {
   }
 }
 
-// The `event-type` header must stay declared and required, and accept every
-// fixture event type and every discriminator value of the payload contract.
-// The former `event_type` header must not return: some proxies drop header
-// names containing underscores.
-const openapi = await readFile(
-  new URL('../openapi.yaml', import.meta.url),
-  'utf8'
-)
+// Keep the required event-type header, discriminator and fixtures in sync.
+const apiUrl = new URL('../openapi.yaml', import.meta.url)
+const openapi = await readFile(apiUrl, 'utf8')
 const header = openapi.match(/- name: event-type\n((?: {10}.*\n|\s*\n)+)/)
 assert.ok(header, 'openapi.yaml must declare the event-type header')
 assert.match(header[1], /^ {10}in: header$/m, 'event-type must be a header')
 assert.match(header[1], /^ {10}required: true$/m, 'event-type must be required')
-const enumLine = header[1].match(/^ {12}enum: \[(.*)\]$/m)
+const enumLine = header[1].match(/^ {12}enum:\s*\[([^\]]*)\]/m)
 assert.ok(enumLine, 'event-type must declare an enum')
-const headerTypes = enumLine[1].split(',').map(value => value.trim())
+const headerTypes = enumLine[1]
+  .split(',')
+  .map(value => value.trim())
+  .filter(Boolean)
 assert.doesNotMatch(openapi, /- name: event_type\b/)
 const mapping = openapi.match(/ {8}mapping:\n((?: {10}\w+: .*\n)+)/)
 assert.ok(mapping, 'openapi.yaml must declare the Event discriminator mapping')
@@ -268,7 +313,18 @@ const discriminatorTypes = [...mapping[1].matchAll(/^ {10}(\w+):/gm)].map(
   match => match[1]
 )
 assert.deepEqual([...headerTypes].sort(), [...discriminatorTypes].sort())
-for (const event of [...turboEvents, ...nextEvents]) {
+for (const event of [...turboEvents, ...nextEvents, arcade, name, score]) {
+  assert.match(event.eventId, uuid)
+  assert.match(event.sessionId, uuid)
+  assert.equal(event.source.pluginName, 'TM Webhooks')
+  assert.ok(['turbo', 'next'].includes(event.source.game))
+  assert.ok(Number.isInteger(event.sequence) && event.sequence >= 0)
+  assert.match(
+    event.occurredAt,
+    /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/
+  )
+  assert.match(event.schemaVersion, version, 'schemaVersion')
+  assert.match(event.source.pluginVersion, version, 'pluginVersion')
   assert.ok(headerTypes.includes(event.type))
 }
 

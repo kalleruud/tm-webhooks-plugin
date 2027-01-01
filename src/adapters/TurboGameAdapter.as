@@ -1,16 +1,38 @@
 #if TURBO
 class TurboGameAdapter : GameAdapter
 {
-    string lastMap;
+    LocalSession@ session;
     string diagnosticState;
-    string activeSessionKey;
+    string activeRoundKey;
     bool startArmed;
     bool roundCompleted;
     string pendingEndReason;
     string launchModeHint;
     array<LaunchThrottle@> throttles;
+    int arcadeRoundCredits = -1;
+    bool observedRound;
+    bool waitingForEnd;
+    bool restartCandidate;
+    uint endPendingSince;
 
     GameObservation@ Observe()
+    {
+        auto observation = ReadRound();
+        // Once the tracker closes a timer, only BeforeStart can arm another run.
+        if (!observation.active && !observation.pendingEnd) {
+            activeRoundKey = "";
+            observedRound = false;
+            waitingForEnd = false;
+            pendingEndReason = "";
+        }
+        if (observation.session is null) {
+            @session = null;
+            startArmed = false;
+        }
+        return observation;
+    }
+
+    GameObservation@ ReadRound()
     {
         GameObservation@ observation = GameObservation();
         CGameManiaPlanet@ app = cast<CGameManiaPlanet>(GetApp());
@@ -27,26 +49,34 @@ class TurboGameAdapter : GameAdapter
             LogTurboState("map", "Turbo capture waiting for a map.");
             return observation;
         }
-        if (app.PlaygroundScript is null || app.PlaygroundScript.UIManager is null) {
-            LogTurboState("script", "Turbo capture waiting for the playground script.");
-            return observation;
-        }
         auto playground = app.CurrentPlayground;
-        observation.local = playground.GameTerminals.Length > 0;
-        if (!observation.local) {
+        if (playground.GameTerminals.Length == 0) {
             LogTurboState("local", "Turbo capture paused: no local game terminal was detected.");
             return observation;
         }
-        if (lastMap != app.Challenge.IdName) {
-            lastMap = app.Challenge.IdName;
+        string mode = app.PlaygroundScript is null ? "" : string(app.PlaygroundScript.ServerModeName);
+        @observation.session = ObserveSession(session, playground, app.Challenge.IdName, mode);
+        if (session !is observation.session) {
+            @session = observation.session;
             throttles.Resize(0);
-            activeSessionKey = "";
+            activeRoundKey = "";
             startArmed = false;
             roundCompleted = false;
             pendingEndReason = "";
+            observedRound = false;
+            waitingForEnd = false;
+            restartCandidate = false;
+            arcadeRoundCredits = -1;
+        }
+        if (app.PlaygroundScript is null) {
+            LogTurboState("script", "Turbo capture waiting for the playground script.");
+            // Keep the current timer until the next frame with race evidence.
+            observation.active = observedRound;
+            observation.roundKey = activeRoundKey;
+            return observation;
         }
         @observation.map = ReadTurboMap(app);
-        auto uiConfig = app.PlaygroundScript.UIManager.LocalPlayerConfig;
+        auto uiConfig = TurboLocalUI(app.PlaygroundScript);
         bool playingSequence = uiConfig !is null &&
             (uiConfig.UISequence == CGamePlaygroundUIConfig::EUISequence::Playing ||
             uiConfig.UISequence == CGamePlaygroundUIConfig::EUISequence::EndRound);
@@ -56,37 +86,41 @@ class TurboGameAdapter : GameAdapter
             auto throttle = ThrottleFor(throttles, tmPlayer.Id.Value);
             if (tmPlayer.RaceState == CTrackManiaPlayer::ERaceState::BeforeStart) {
                 throttle.Observe(tmPlayer.RaceStartTime, -1, tmPlayer.InputGasPedal);
-                if (activeSessionKey.Length > 0) {
-                    pendingEndReason = roundCompleted ? "completed" : "restarted";
+                if (activeRoundKey.Length > 0) {
+                    if (roundCompleted) pendingEndReason = "completed";
+                    else if (pendingEndReason != "aborted") pendingEndReason = "restarted";
                 }
                 startArmed = true;
-                activeSessionKey = "";
+                activeRoundKey = "";
                 continue;
             }
             if (tmPlayer.RaceState == CTrackManiaPlayer::ERaceState::Eliminated) {
-                if (activeSessionKey.Length > 0) pendingEndReason = "aborted";
+                if (activeRoundKey.Length > 0) pendingEndReason = "aborted";
                 continue;
             }
             bool racing = tmPlayer.RaceState == CTrackManiaPlayer::ERaceState::Running ||
                 tmPlayer.RaceState == CTrackManiaPlayer::ERaceState::Finished;
-            if (!racing || !playingSequence || tmPlayer.RaceStartTime == 0) continue;
-            string candidateSessionKey = lastMap + ":" + tmPlayer.RaceStartTime;
-            if (activeSessionKey.Length == 0) {
+            if (!racing || tmPlayer.RaceStartTime == 0) continue;
+            string candidateRoundKey = session.mapUid + ":" + tmPlayer.RaceStartTime;
+            // A missing UI can bridge the same timer but cannot start a race.
+            bool continuing = uiConfig is null && observedRound && candidateRoundKey == activeRoundKey;
+            if (!playingSequence && !continuing) continue;
+            if (activeRoundKey.Length == 0) {
                 if (!startArmed) continue;
-                activeSessionKey = candidateSessionKey;
+                activeRoundKey = candidateRoundKey;
                 startArmed = false;
                 roundCompleted = false;
                 pendingEndReason = "";
+                arcadeRoundCredits = -1;
+                int phase, credits;
+                if (ReadArcadeEndState(app, phase, credits)) arcadeRoundCredits = credits;
             }
-            if (candidateSessionKey != activeSessionKey) continue;
-            PlayerSnapshot@ player = PlayerSnapshot();
-            player.playerIndex = observation.players.Length;
-            player.gamePlayerId = throttle.playerId;
-            player.name = tmPlayer.Name;
+            if (candidateRoundKey != activeRoundKey) continue;
+            auto state = observation.AddPlayer(playground.Players[i]);
+            auto player = state.player;
+            player.profileName = tmPlayer.Name;
             player.login = tmPlayer.Login;
-            observation.players.InsertLast(player);
-            PlayerObservation@ state = PlayerObservation();
-            @state.player = player;
+
             state.durationMs = app.PlaygroundScript.Now > tmPlayer.RaceStartTime
                 ? app.PlaygroundScript.Now - tmPlayer.RaceStartTime
                 : 0;
@@ -95,7 +129,7 @@ class TurboGameAdapter : GameAdapter
             state.firstThrottleMs = throttle.TakeFirstPressMs();
             state.respawnCount = tmPlayer.NbRespawns;
             state.finished = tmPlayer.RaceState == CTrackManiaPlayer::ERaceState::Finished;
-            state.lapNumber = tmPlayer.CurLapIndex == 0 ? 1 : tmPlayer.CurLapIndex;
+            state.lapNumber = tmPlayer.CurLapIndex == 0 ? uint(1) : tmPlayer.CurLapIndex;
             if (state.finished && state.lapNumber > 1) state.lapNumber--;
             if (observation.map.totalLaps > 0 && state.lapNumber > observation.map.totalLaps) {
                 state.lapNumber = observation.map.totalLaps;
@@ -111,22 +145,63 @@ class TurboGameAdapter : GameAdapter
                 state.finishDurationMs = tmPlayer.CurRace.Time;
             }
             roundCompleted = roundCompleted || state.finished;
-            observation.playerStates.InsertLast(state);
         }
-        bool splitScreen = playground.GameTerminals.Length > 1 || observation.players.Length > 1;
-        @observation.mode = ReadTurboMode(app, splitScreen, launchModeHint);
-        observation.active = observation.local && !observation.playerStates.IsEmpty();
+        bool splitScreen = playground.GameTerminals.Length > 1 || observation.playerStates.Length > 1;
+        string localMode = TurboLocalModeName(app, splitScreen, launchModeHint);
+        observation.unverifiedSharedRacer = localMode == "hot-seat" || localMode == "arcade" ||
+            session.mode == "TMC_HotSeat" || session.mode == "TMC_LocalArcade";
+        @observation.mode = ReadTurboMode(app, localMode);
+        observation.active = !observation.playerStates.IsEmpty();
         if (observation.active) {
-            observation.sessionKey = activeSessionKey;
-            LogTurboState("active", "Turbo capture detected an active local round with " + observation.players.Length + " player(s).");
+            observedRound = true;
+            waitingForEnd = false;
+            observation.roundKey = activeRoundKey;
+            LogTurboState("active", "Turbo capture detected an active local round with " + observation.playerStates.Length + " player(s).");
         } else {
             observation.endReason = pendingEndReason.Length > 0
                 ? pendingEndReason
                 : (roundCompleted ? "completed" : "unknown");
-            pendingEndReason = "";
+            // Mode state can lag the player's reset by several frames. The live
+            // cancel traces show credits 2->1 and 1->0 after the inactive frame.
+            bool standardArcade = observation.mode !is null && observation.mode.name == "arcade";
+            if (observedRound && !roundCompleted && standardArcade &&
+                (observation.endReason == "restarted" || observation.endReason == "unknown")) {
+                int phase, credits;
+                observation.endReason = "unknown";
+                if (!waitingForEnd) { waitingForEnd = true; restartCandidate = false; endPendingSince = Time::Now; }
+                bool haveState = ReadArcadeEndState(app, phase, credits);
+                if (haveState) {
+                    if (phase == 2 || phase == 3 || (arcadeRoundCredits >= 0 && credits < arcadeRoundCredits)) {
+                        observation.endReason = "aborted";
+                    } else if (phase == 0 && arcadeRoundCredits >= 0 && credits == arcadeRoundCredits) {
+                        restartCandidate = true;
+                    }
+                }
+                if (observation.endReason == "unknown") {
+                    if (Time::Now - endPendingSince < 250) {
+                        observation.pendingEnd = true;
+                        return observation;
+                    }
+                    if (haveState && restartCandidate && credits == arcadeRoundCredits) observation.endReason = "restarted";
+                }
+            }
             LogTurboState("players", "Turbo capture armed and waiting for the race timer to start.");
         }
         return observation;
+    }
+
+    bool ReadArcadeEndState(CGameManiaPlanet@ app, int &out phase, int &out credits)
+    {
+        if (app.PlaygroundScript is null ||
+            app.PlaygroundScript.ServerModeName != "TMC_LocalArcade") return false;
+        auto ui = TurboLocalUI(app.PlaygroundScript);
+        auto network = cast<CTrackManiaNetwork>(app.Network);
+        if (ui is null || network is null || network.TmRaceRules is null || TurboSecretModeType(network.TmRaceRules, "arcade").Length > 0) return false;
+        try {
+            string dump = app.PlaygroundScript.Dbg_DumpDeclareForVariables(ui, false);
+            return dump.Length <= 65536 && ReadTurboUiInteger(dump, "netread", "Net_GamePhase", phase) &&
+                ReadTurboUiInteger(dump, "netread", "Net_Credits_Count", credits) && phase >= -1 && phase <= 4 && credits >= 0 && credits <= 2;
+        } catch { return false; }
     }
 
     void LogTurboState(const string &in state, const string &in message)
@@ -145,6 +220,12 @@ class TurboGameAdapter : GameAdapter
             if (hint.Length > 0) launchModeHint = hint;
         }
     }
+}
+
+CGamePlaygroundUIConfig@ TurboLocalUI(CGamePlaygroundScript@ script)
+{
+    if (script.UIManager is null) return null;
+    return script.UIManager.LocalPlayerConfig;
 }
 
 MapSnapshot@ ReadTurboMap(CGameManiaPlanet@ app)
@@ -187,15 +268,9 @@ MapLandmarks@ ReadTurboLandmarks(CTrackManiaNetwork@ network)
     return landmarks;
 }
 
-ModeSnapshot@ ReadTurboMode(
-    CGameManiaPlanet@ app,
-    bool splitScreen,
-    const string &in launchModeHint
-)
+ModeSnapshot@ ReadTurboMode(CGameManiaPlanet@ app, const string &in localMode)
 {
     ModeSnapshot@ mode = ModeSnapshot();
-    string localMode = TurboLocalModeName(app, splitScreen, launchModeHint);
-
     auto network = cast<CTrackManiaNetwork>(app.Network);
     CTrackManiaRaceRules@ rules;
     if (network !is null) @rules = network.TmRaceRules;

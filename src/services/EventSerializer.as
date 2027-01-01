@@ -3,14 +3,29 @@ void PutNonEmptyString(Json::Value@ json, const string &in key, const string &in
     if (value.Length > 0) json[key] = value;
 }
 
-Json::Value@ SerializePlayer(PlayerSnapshot@ player)
+Json::Value@ SerializePlayer(const string &in playerId, const string &in confirmedName = "")
 {
     Json::Value@ json = Json::Object();
-    json["playerIndex"] = player.playerIndex;
-    PutNonEmptyString(json, "name", player.name);
-    PutNonEmptyString(json, "login", player.login);
-    PutNonEmptyString(json, "localId", player.localId);
-    PutNonEmptyString(json, "accountId", player.accountId);
+    json["playerId"] = playerId;
+    PutNonEmptyString(json, "name", confirmedName);
+    return json;
+}
+
+Json::Value@ SerializeEntry(RoundEntry@ entry)
+{
+    PlayerSnapshot@ player = entry.player;
+    Json::Value@ snapshot = SerializePlayer(player.playerId, player.confirmedName);
+    if (player.profileName.Length > 0 || player.login.Length > 0 || player.localId.Length > 0 || player.accountId.Length > 0) {
+        Json::Value@ profile = Json::Object();
+        PutNonEmptyString(profile, "name", player.profileName);
+        PutNonEmptyString(profile, "login", player.login);
+        PutNonEmptyString(profile, "localId", player.localId);
+        PutNonEmptyString(profile, "accountId", player.accountId);
+        snapshot["profile"] = profile;
+    }
+    Json::Value@ json = Json::Object();
+    json["player"] = snapshot;
+    json["attemptId"] = entry.attemptId;
     return json;
 }
 
@@ -84,32 +99,47 @@ Json::Value@ SerializeMode(ModeSnapshot@ mode)
 string SerializeEvent(CapturedEvent@ event)
 {
     Json::Value@ json = Json::Object();
-    PutNonEmptyString(json, "schemaVersion", SCHEMA_VERSION);
+    string version = Meta::ExecutingPlugin().Version;
+    PutNonEmptyString(json, "schemaVersion", version);
     PutNonEmptyString(json, "type", event.eventType);
     PutNonEmptyString(json, "eventId", event.eventId);
+    json["sessionId"] = event.sessionId;
+    PutNonEmptyString(json, "turnId", event.turnId);
     json["sequence"] = event.sequence;
     PutNonEmptyString(json, "occurredAt", event.occurredAt);
-    json["durationMs"] = event.durationMs;
-    Json::Value@ game = Json::Object();
-    PutNonEmptyString(game, "gameId", event.gameId);
-    game["totalPlayers"] = event.totalPlayers;
-    json["game"] = game;
     Json::Value@ source = Json::Object();
     PutNonEmptyString(source, "pluginName", PLUGIN_NAME);
-    PutNonEmptyString(source, "pluginVersion", Meta::ExecutingPlugin().Version);
+    PutNonEmptyString(source, "pluginVersion", version);
     PutNonEmptyString(source, "game", AdapterGameName());
     json["source"] = source;
 
-    if (event.eventType == "start") {
-        Json::Value@ players = Json::Array();
-        for (uint i = 0; i < event.players.Length; i++) players.Add(SerializePlayer(event.players[i]));
-        json["players"] = players;
+    if (event.eventType == "player_name" || event.eventType == "score") {
+        json["player"] = SerializePlayer(event.playerId, event.confirmedName);
+        if (event.eventType == "player_name") return Json::Write(json);
+
+        if (event.turnId.Length == 0) json["durationMs"] = event.durationMs;
+        Json::Value@ attempts = Json::Array();
+        for (uint i = 0; i < event.attemptIds.Length; i++) attempts.Add(event.attemptIds[i]);
+        json["attemptIds"] = attempts;
+        return Json::Write(json);
+    }
+
+    json["roundId"] = event.roundId;
+    if (event.eventType == "round_start") {
+        Json::Value@ entries = Json::Array();
+        for (uint i = 0; i < event.entries.Length; i++) entries.Add(SerializeEntry(event.entries[i]));
+        json["entries"] = entries;
         json["map"] = SerializeMap(event.map);
         json["mode"] = SerializeMode(event.mode);
-    } else if (event.eventType == "end") {
+        return Json::Write(json);
+    }
+
+    json["durationMs"] = event.durationMs;
+    if (event.eventType == "round_end") {
         PutNonEmptyString(json, "endReason", event.endReason);
     } else {
-        json["player"] = SerializePlayer(event.player);
+        json["player"] = SerializePlayer(event.entry.player.playerId);
+        json["attemptId"] = event.entry.attemptId;
         if (event.eventType != "first_throttle") {
             Json::Value@ checkpoint = Json::Object();
             checkpoint["checkpointIndex"] = event.checkpointIndex;

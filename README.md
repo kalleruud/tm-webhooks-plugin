@@ -8,39 +8,51 @@
 
 ---
 
-The plugin sends a separate webhook for `start`, `first_throttle`,
-`checkpoint`, `lap`, `respawn`, `finish`, and `end`. Every event carries a UUID,
-an in-round sequence number, an RFC 3339 UTC timestamp, the in-game duration,
-and stable game/source metadata. See [the webhook contract](docs/webhook-contract.md)
-or [the OpenAPI description](openapi.yaml) for the complete payload model.
+See the [webhook guide](docs/webhook-contract.md) for event examples and
+[OpenAPI](openapi.yaml) for the machine-readable contract.
 
 ## Supported play
 
 - Trackmania Next local play, campaign, and split screen
 - Trackmania Turbo campaign, hot seat, arcade, split screen, and secret modes
 
-Capture is conservative: it stays disabled unless a local playground can be
-identified. Pending events share one memory-only queue across rounds. Failed deliveries retry
-until a `2xx` response, independently of other events. Delivery may arrive out of
-order; receivers must use `game.gameId`, `sequence`, and `eventId` to reconstruct
-and deduplicate events. Pending events are lost on plugin unload or game exit.
+Capture requires a verified local playground. All modes emit race events
+(`round_start`, `first_throttle`, `checkpoint`, `lap`, `respawn`, `finish`, `round_end`).
+Two standard Turbo modes also emit names and scores.
+
+- **Arcade** sends a [score](docs/webhook-contract.md#score)
+  when the game saves a confirmed name for a turn with captured attempts.
+- **Hot Seat** sends [name changes](docs/webhook-contract.md#player_name-standard-turbo-hot-seat)
+  and a [score](docs/webhook-contract.md#score) for each completed attempt.
+
+## Receiving events
+
+One [round](docs/webhook-contract.md#round) is a timed race. Four split-screen
+players share one `roundId` and have four [attempts](docs/webhook-contract.md#attempt).
+Three solo runs in one Arcade turn share a top-level `turnId` with the score.
+Each [`round_start.entries`](docs/webhook-contract.md#entry) item pairs a `player`
+with an `attemptId`. Follow a run by `attemptId` and a
+[local player](docs/webhook-contract.md#player-id-lifetime) by `player.playerId`.
+Starting entries separate the confirmed `player.name` from the game's
+`player.profile.name`. Later player race events send only `player.playerId`
+and `attemptId` to identify the run.
+
+Events can arrive out of order or more than once. Deduplicate by `eventId` and
+sort by `sequence` within each `sessionId`. Rounds, names and scores share
+one sequence until the local game, map, mode or Hot Seat roster changes. Delivery retries
+until a `2xx` response. Unloading the plugin or exiting discards pending events.
 
 ## Timing precision
 
-`durationMs` uses the in-game race clock, not wall-clock or webhook delivery
-time. Its precision depends on how the game exposes each event:
+When present, `durationMs` uses the in-game clock.
 
-- `first_throttle` and `respawn` use the first frame that shows the change.
-  Missing readings can delay detection. Holding throttle through the start
-  suppresses `first_throttle` for that player for the entire attempt.
-- `checkpoint`, `lap`, and `finish` are not stamped with the frame in which the
-  plugin notices them. The game records their authoritative race-clock times;
-  the plugin reads those stored values (`CurCheckpointRaceTime`/`CurRace.Time`
-  in Turbo and MLFeed checkpoint/finish times in Trackmania Next). A later
-  observation can delay webhook creation and delivery, but it does not change
-  these events' `durationMs`.
-- `start` is defined at race-clock `0`. `end` uses the race clock when the end
-  condition is observed.
+- `round_start` omits `durationMs`. `round_end` uses the last observed race time.
+- `first_throttle` and `respawn` use the first frame showing the change. Missing
+  readings can delay detection. Holding throttle through the start suppresses
+  `first_throttle` for that attempt.
+- `checkpoint`, `lap`, and `finish` use stored game times, even when detected
+  later. Turbo reads `CurCheckpointRaceTime` and `CurRace.Time`. Next uses MLFeed.
+- Hot Seat scores use the verified finish time for the referenced attempt.
 
 ## Configuration
 
@@ -52,21 +64,13 @@ Open **Openplanet > Settings > TM Webhooks > Webhook** and set:
 Capture and delivery are disabled while the URL is empty. Requests use
 `Content-Type: application/json; charset=utf-8` plus `event-type`,
 `event-id`, and `event-sequence` headers matching the corresponding payload
-fields. When
-the token is empty, the request is sent without authentication. The token is
-masked and never logged.
+fields. An empty token omits the authorization header. The plugin masks the
+token and never logs it.
 
 ## Dependencies
 
-The plugin now ships as one package with one root `info.toml`.
-
-For Trackmania Next, `MLHook`, `MLFeedRaceData`, and `VehicleState` must be
-installed. They are declared as optional plugin dependencies so the same
-package can still load in Trackmania Turbo, but the plugin intentionally probes
-them during startup in Trackmania Next and fails during load if any of them are
-missing.
-
-Trackmania Turbo does not require those helper plugins.
+Trackmania Next requires `MLHook`, `MLFeedRaceData`, and `VehicleState` at
+startup. The shared package marks them optional so Turbo can load without them.
 
 ## Build
 

@@ -3,14 +3,69 @@ interface GameAdapter
     GameObservation@ Observe();
 }
 
+// A round keeps its original sequence even if a new Hot Seat roster takes over.
+class EventSession
+{
+    string sessionId = CreateUuidV4();
+    uint nextSequence;
+}
+
+class LocalSession
+{
+    EventSession@ events = EventSession();
+    CGamePlayground@ playground;
+    string mapUid;
+    string mode;
+    array<CGamePlayer@> racers;
+    array<string> ids;
+
+    void RetainPresent()
+    {
+        for (int i = int(racers.Length) - 1; i >= 0; i--) {
+            bool present = false;
+            for (uint p = 0; p < playground.Players.Length; p++) {
+                if (racers[i] is playground.Players[p]) { present = true; break; }
+            }
+            if (!present) {
+                racers.RemoveAt(i);
+                ids.RemoveAt(i);
+            }
+        }
+    }
+
+    string PlayerId(CGamePlayer@ racer)
+    {
+        for (uint i = 0; i < racers.Length; i++) {
+            if (racers[i] is racer) return ids[i];
+        }
+        string id = CreateUuidV4();
+        racers.InsertLast(racer);
+        ids.InsertLast(id);
+        return id;
+    }
+}
+
+LocalSession@ ObserveSession(LocalSession@ current, CGamePlayground@ playground, const string &in mapUid, const string &in mode)
+{
+    if (current is null || current.playground !is playground || current.mapUid != mapUid ||
+        (mode.Length > 0 && current.mode.Length > 0 && current.mode != mode)) {
+        @current = LocalSession();
+        @current.playground = playground;
+        current.mapUid = mapUid;
+    }
+    if (mode.Length > 0) current.mode = mode;
+    current.RetainPresent();
+    return current;
+}
+
 // Countdown observations precede the round roster. Match them by game player ID.
 LaunchThrottle@ ThrottleFor(array<LaunchThrottle@>@ players, uint id)
 {
     for (uint i = 0; i < players.Length; i++) {
-        if (players[i].playerId == id) return players[i];
+        if (players[i].enginePlayerId == id) return players[i];
     }
     LaunchThrottle@ input = LaunchThrottle();
-    input.playerId = id;
+    input.enginePlayerId = id;
     players.InsertLast(input);
     return input;
 }
