@@ -10,7 +10,7 @@ void Say(const string &in type, const string &in fields)
 void print(const string &in) {}
 void warn(const string &in text)
 {
-    Say(text.SubStr(0, text.IndexOf("]") + 1), ",\"text\":" + Json::Quote(text));
+    Say(text.SubStr(0, text.IndexOf("]") + 1), ",\"text\":" + quote(text));
 }
 
 string tostring(uint64 v) { return "" + v; }
@@ -86,14 +86,13 @@ namespace Json {
     Value@ Object() { Value v; v.type = Type::Object; return v; }
     Value@ Array() { Value v; v.type = Type::Array; return v; }
     Value@ Parse(const string &in s) { Value v; v = s.SubStr(1, s.Length - 2); return v; }
-    string Quote(const string &in s) { return "\"" + join(join(s.Split("\\"), "\\\\").Split("\""), "\\\"") + "\""; }
     string Write(Value@ v) {
         if (v.type == Type::Null) return "null";
         if (v.type == Type::Number) return v.text;
-        if (v.type == Type::String) return Quote(v.text);
+        if (v.type == Type::String) return quote(v.text);
         array<string> parts;
         for (uint i = 0; i < v.items.length(); i++)
-            parts.insertLast((v.type == Type::Object ? Quote(v.keys[i]) + ":" : "") + Write(v.items[i]));
+            parts.insertLast((v.type == Type::Object ? quote(v.keys[i]) + ":" : "") + Write(v.items[i]));
         string body = join(parts, ",");
         return v.type == Type::Object ? "{" + body + "}" : "[" + body + "]";
     }
@@ -114,7 +113,7 @@ namespace Net {
             auto h = Json::Object();
             auto keys = Headers.getKeys();
             for (uint i = 0; i < keys.length(); i++) h[keys[i]] = string(Headers[keys[i]]);
-            Say("request", ",\"url\":" + Json::Quote(Url) + ",\"redirect\":" + Redirect + ",\"post\":" + (Method == HttpMethod::Post) +
+            Say("request", ",\"url\":" + quote(Url) + ",\"redirect\":" + Redirect + ",\"post\":" + (Method == HttpMethod::Post) +
                 ",\"headers\":" + Json::Write(h) + ",\"body\":" + Body);
         }
         bool Finished() { return code > 0; }
@@ -158,7 +157,7 @@ namespace IO {
     {
         files[to] = string(files[from]);
         files.delete(from);
-        Say("archive", ",\"path\":" + Json::Quote(to) + ",\"data\":\"" + encode(string(files[to])) + "\"");
+        Say("archive", ",\"path\":" + quote(to) + ",\"data\":\"" + encode(string(files[to])) + "\"");
     }
     enum FileMode { Read, Write }
     class File {

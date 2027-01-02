@@ -1,10 +1,12 @@
 // Plays the scenarios that README.md describes.
 import assert from 'node:assert/strict'
-import { spawnSync } from 'node:child_process'
+import { spawn, spawnSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
+import { once } from 'node:events'
 import { existsSync, mkdirSync, readFileSync, rmSync, statSync } from 'node:fs'
 import { writeFileSync } from 'node:fs'
 import { basename } from 'node:path'
+import { createInterface } from 'node:readline'
 import { check, loadContract, rejectsUnknownFields } from './contract.mjs'
 import { buildFiles } from './gbx.mjs'
 
@@ -19,11 +21,23 @@ const problems = loadContract(openapi)
 const contractNames = new Set(openapi.match(/\w+(?=:)/g)).add('token')
 const defines = { turbo: 'TURBO', next: 'TMNEXT' }
 
-// A compiler explains its own errors, so stop without a stack trace.
-function run(command, args) {
-  const { error, status } = spawnSync(command, args, { stdio: 'inherit' })
-  if (error) throw error
-  if (status !== 0) process.exit(1)
+const paint = (color, text) =>
+  Bun.enableANSIColors ? `\x1b[${color}m${text}\x1b[0m` : text
+const failed = []
+let passed = 0
+
+// Runs one check and prints its result right away.
+function test(name, file, check, ms) {
+  const time = ms ? paint(2, ` [${ms}ms]`) : ''
+  try {
+    check()
+    passed++
+    console.log(paint(32, '✓ ') + name + time)
+  } catch (error) {
+    failed.push(name)
+    const reason = (file + '\n' + error.message).replace(/^(?=.)/gm, '    ')
+    console.log(`${paint(31, '✗ ')}${name}${time}\n${reason}`)
+  }
 }
 
 function buildHost() {
@@ -32,11 +46,15 @@ function buildHost() {
   if (existsSync(host) && statSync(host).mtime > statSync(source).mtime) return
   const flags = name => (process.env[name] ?? '').split(' ').filter(Boolean)
   const libraries = ['-langelscript-addon', '-langelscript']
-  run('g++', [
+  const args = [
     ...['-std=c++20', '-O1', '-DAS_DEBIAN_LIB'],
     ...[...flags('CXXFLAGS'), source, ...flags('LDFLAGS')],
     ...[...libraries, '-o', host],
-  ])
+  ]
+  const { error, status } = spawnSync('g++', args, { stdio: 'inherit' })
+  if (error) throw error
+  // The compiler has explained its errors, so stop without a stack trace.
+  if (status !== 0) process.exit(1)
 }
 
 // Choose the #if branches for one game. Blank lines keep the line numbers.
@@ -94,7 +112,7 @@ function compile(name, scenario, files) {
       'Frame();',
     ]),
     // Anything still queued appears here.
-    '  for (int i = 0; i < 120; i++) { Clock(frame + 500); Frame(); }',
+    '  for (int i = 0; i < 60; i++) { Clock(frame + 1000); Frame(); }',
     '  CheckReleased();',
     '}',
   ].join('\n')
@@ -131,9 +149,11 @@ function variants({ cases = [{}], ...scenario }) {
   for (const { set, call, files, ...expected } of cases)
     for (const type of Object.keys(expected))
       assert.ok(types.includes(type), 'No step emits ' + type)
-  return cases.map(({ set, call = '', files, ...expected }) => ({
+  return cases.map(({ set, call = '', files, ...expected }, i) => ({
     ...scenario,
-    label: [call, JSON.stringify(set ?? files)].filter(Boolean).join(' '),
+    label: [cases[1] && '#' + (i + 1), call, JSON.stringify(set ?? files)]
+      .filter(Boolean)
+      .join(' '),
     call: [scenario.call, call].filter(Boolean).join('; '),
     set: { ...scenario.set, ...set },
     files: { ...scenario.files, ...files },
@@ -225,87 +245,119 @@ function checkFakes(game, members) {
 }
 
 const reached = new Map()
-function play(game, files, sources) {
+async function play(game, files) {
   const folder = `${out}/${game}`
-  const scenarios = files.flatMap(file => {
+  rmSync(folder, { recursive: true, force: true })
+  mkdirSync(folder)
+  const scripts = [`tests/fakes/openplanet.as`, `tests/fakes/${game}.as`]
+  const script = (name, code) => {
+    scripts.push(`${folder}/${name}`)
+    writeFileSync(scripts.at(-1), code)
+  }
+  for (const file of list('src/**/*.as'))
+    script(basename(file), preprocess(read(file), defines[game]))
+
+  const waiting = new Map()
+  for (const file of files) {
+    const title = `${game} ${basename(file, '.yaml')}`
     try {
       const scenario = Bun.YAML.parse(read(file))
-      return variants(scenario).map((variant, i) => {
+      for (const [i, variant] of variants(scenario).entries()) {
         const files = buildFiles(variant.files)
         const name = `Scenario_${file.replace(/\W/g, '_')}_${i}`
-        const path = `${folder}/${name}`
-        writeFileSync(path + '.as', compile(name, variant, files))
-        return { file, files, variant, path }
-      })
+        script(name + '.as', compile(name, variant, files))
+        const label = [title, variant.label].filter(Boolean).join(' ')
+        waiting.set(name, { file, files, label, steps: variant.steps })
+      }
     } catch (error) {
-      error.message = `${file}: ${error.message}`
-      throw error
-    }
-  })
-  const scripts = scenarios.map(s => s.path + '.as')
-  run(out + '/host', [folder, ...sources, ...scripts])
-  for (const { file, files, variant, path } of scenarios) {
-    try {
-      const outputs = read(path + '.out')
-        .split('\n')
-        .filter(Boolean)
-      if (show) console.log(file + '\n' + outputs.join('\n'))
-      assert.equal(read(path + '.err'), '')
-      const parsed = outputs.map(line => JSON.parse(line))
-      compare(variant.steps, parsed, files)
-      check(problems, game, parsed)
-    } catch (error) {
-      process.exitCode = 1
-      console.log(`FAIL ${game} ${file}\n${variant.label}\n${error.message}`)
+      test(title, file, () => assert.fail(error.message))
     }
   }
-  const report = scenarios
-    .flatMap(({ path }) => read(path + '.txt').split('\n'))
-    .map(line => line.split(' '))
-  for (const [kind, place, ran] of report)
-    if (kind === 'line' && !/^tests|Scenario_/.test(place))
-      reached.set(place, reached.get(place) || ran === '1')
-  checkFakes(
-    game,
-    report.filter(r => r[0] === 'member').map(r => r.slice(1))
+
+  const host = spawn(out + '/host', [folder, ...scripts], {
+    stdio: ['ignore', 'pipe', 'inherit'],
+  })
+  const closed = once(host, 'close')
+  // The host plays scenarios side by side and names each one when it is done.
+  for await (const line of createInterface({ input: host.stdout })) {
+    const [name, ms] = line.split(' ')
+    const { file, files, label, steps } = waiting.get(name)
+    waiting.delete(name)
+    const lines = type =>
+      read(`${folder}/${name}.${type}`).split('\n').filter(Boolean)
+    const judge = () => {
+      if (show) console.log(lines('out').join('\n'))
+      const errors = lines('err').join('\n')
+      assert.ok(!errors, errors)
+      for (const place of lines('lines')) reached.set(place, true)
+      const outputs = lines('out').map(line => JSON.parse(line))
+      compare(steps, outputs, files)
+      check(problems, game, outputs)
+    }
+    test(label, file, judge, ms)
+  }
+  const [status] = await closed
+  test(`${game} plugin compiles and the host finishes`, folder, () =>
+    assert.ok(
+      status === 0 && !waiting.size,
+      `The host stopped with ${status}. ${waiting.size} scenarios did not run.`
+    )
   )
-  return scenarios.length
+  if (status !== 0) return
+  const members = []
+  for (const line of read(folder + '/module.txt').split('\n')) {
+    const [kind, ...rest] = line.split(' ')
+    if (kind === 'member') members.push(rest)
+    if (kind === 'line') reached.set(rest[0], reached.get(rest[0]) ?? false)
+  }
+  test(`${game} fakes match the game API`, `tests/fakes/${game}.as`, () =>
+    checkFakes(game, members)
+  )
 }
 
-// The examples that receivers copy must follow the contract too.
-const { version } = Bun.TOML.parse(read('info.toml')).meta
-const examples = read('docs/webhook-contract.md').matchAll(
-  /```json\n(.*?)```/gs
-)
-for (const [, json] of examples) {
-  const body = JSON.parse(json.replaceAll('<version>', version))
-  assert.deepEqual(problems(body.type, body), [], 'docs: ' + body.type)
-  rejectsUnknownFields(problems, body.type, body)
-}
-
+const from = performance.now()
 mkdirSync(out, { recursive: true })
 buildHost()
-let count = 0
-for (const [game, define] of Object.entries(defines)) {
-  rmSync(`${out}/${game}`, { recursive: true, force: true })
-  mkdirSync(`${out}/${game}`)
-  const sources = [`tests/fakes/openplanet.as`, `tests/fakes/${game}.as`]
-  for (const file of list('src/**/*.as')) {
-    sources.push(`${out}/${game}/${basename(file)}`)
-    writeFileSync(sources.at(-1), preprocess(read(file), define))
+const contract = 'docs/webhook-contract.md'
+test('examples that receivers copy follow the contract', contract, () => {
+  const { version } = Bun.TOML.parse(read('info.toml')).meta
+  for (const [, json] of read(contract).matchAll(/```json\n(.*?)```/gs)) {
+    const body = JSON.parse(json.replaceAll('<version>', version))
+    assert.deepEqual(problems(body.type, body), [], body.type)
+    rejectsUnknownFields(problems, body.type, body)
   }
+})
+const games = Object.keys(defines).map(game => {
   const files = ['tests/scenarios', `tests/scenarios/${game}`]
     .flatMap(folder => list(folder + '/*.yaml'))
     .filter(file => file.includes(filter))
-  if (files.length) count += play(game, files, sources)
+  return [game, files]
+})
+if (games.every(([, files]) => !files.length)) {
+  console.log('No scenario matches ' + filter)
+  process.exit(1)
 }
-assert.ok(count, 'No scenario matches ' + filter)
-const missed = [...reached]
+await Promise.all(
+  games.filter(([, files]) => files.length).map(game => play(...game))
+)
+
+const plugin = [...reached].filter(([p]) => !/^tests|Scenario_/.test(p))
+const missed = plugin
   .filter(([, hit]) => !hit)
   .map(([place]) => place.replace(out + '/', ''))
   .sort(new Intl.Collator('en', { numeric: true }).compare)
-if (show) console.log('Not reached:\n' + missed.join('\n'))
-const share = Math.round(100 * (1 - missed.length / reached.size))
-console.log(
-  `Played ${count} scenarios. They reached ${share}% of plugin lines.`
+if (show) console.log('\nNot reached:\n' + missed.join('\n'))
+if (failed.length) {
+  console.log(`\n${failed.length} failed:`)
+  for (const name of failed) console.log(paint(31, '✗ ') + name)
+  process.exitCode = 1
+}
+const share = Math.round(
+  (100 * (plugin.length - missed.length)) / (plugin.length || 1)
 )
+const seconds = ((performance.now() - from) / 1000).toFixed(1)
+console.log(`
+${paint(32, ` ${passed} pass`)}
+${paint(failed.length ? 31 : 2, ` ${failed.length} fail`)}
+ ${share}% of plugin lines reached
+Ran ${passed + failed.length} tests. [${seconds}s]`)

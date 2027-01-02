@@ -4,8 +4,13 @@
 - `node --test tests/diagnostics.mjs` tests the recorder, receiver and build scripts.
 
 Scenarios need Linux, Bun, `g++` and `angelscript-dev` (Debian or Ubuntu).
-Set `CXXFLAGS` and `LDFLAGS` if the library is somewhere else. `SHOW=1` also
-prints each payload and the plugin lines that no scenario reached.
+Set `CXXFLAGS` and `LDFLAGS` if the library is somewhere else.
+
+Both games play at the same time. Each scenario is a process, and each game runs
+as many at once as there are CPU cores. Results are printed as soon as they are
+ready, so the order varies. `#2` is the second of the `cases`. A failure shows its file and
+reason, and the summary at the end lists all failures again. `SHOW=1` also prints
+each payload and the plugin lines that no scenario reached.
 
 ## Scenarios
 

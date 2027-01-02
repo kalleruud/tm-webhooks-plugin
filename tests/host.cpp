@@ -7,6 +7,7 @@
 #include <angelscript/scripthelper.h>
 #include <angelscript/scriptstdstring.h>
 #include <algorithm>
+#include <chrono>
 #include <cstdio>
 #include <cstdlib>
 #include <ctime>
@@ -51,6 +52,11 @@ static CScriptArray *split(const S &by, const S &s) {
 
 // Output and codecs used by the fakes.
 static void emit(const S &line) { std::cout << line << "\n"; }
+static S quote(const S &s) {
+    S out = "\"";
+    for (char c : s) { if (c == '"' || c == '\\') out += '\\'; out += c; }
+    return out + '"';
+}
 static S number(double v) { std::ostringstream o; o.precision(9); o << v; return o.str(); }
 static S utc(const S &format, asINT64 stamp) {
     char text[64];
@@ -125,16 +131,14 @@ static void require(int result) {
     if (result < 0) { std::cerr << "Could not register the host API: " << result << "\n"; std::exit(2); }
 }
 
-// What ran and what the fakes declare, for the coverage and API drift checks.
-static void report(const char *path, asIScriptModule *module) {
+// Every line of code and what the fakes declare, for the coverage and API drift checks.
+static void describe(const S &path, asIScriptModule *module) {
     std::ofstream out(path);
-    std::map<std::pair<S, int>, bool> lines;
-    for (auto &[f, row] : reached) lines[{name(f), row}] = true;
     auto add = [&](asIScriptFunction *f) {
         if (!f || f->GetFuncType() != asFUNC_SCRIPT) return;
         // Rows before the function give -1, and so do rows after it.
         for (int row = 1, found = -1; row < 2000 && (found < 0 || f->FindNextLineWithCode(row) > 0); row++)
-            if (f->FindNextLineWithCode(row) == row) lines.emplace(std::pair(name(f), found = row), false);
+            if (f->FindNextLineWithCode(row) == row) out << "line " << name(f) << ":" << (found = row) << "\n";
     };
     for (asUINT i = 0; i < module->GetFunctionCount(); i++) add(module->GetFunctionByIndex(i));
     for (asUINT i = 0; i < module->GetObjectTypeCount(); i++) {
@@ -149,7 +153,6 @@ static void report(const char *path, asIScriptModule *module) {
             out << "member " << type->GetName() << " " << property << " " << module->GetEngine()->GetTypeDeclaration(id, true) << "\n";
         }
     }
-    for (auto &[at, ran] : lines) out << "line " << at.first << ":" << at.second << " " << ran << "\n";
 }
 
 // Each scenario gets its own copy of the freshly compiled plugin.
@@ -159,13 +162,16 @@ static pid_t start(asIScriptModule *module, asIScriptFunction *scenario, const S
     if (child) return child;
     if (!freopen((path + ".out").c_str(), "w", stdout) || !freopen((path + ".err").c_str(), "w", stderr)) std::_Exit(2);
     execute(prepare(module->GetEngine(), scenario));
-    report((path + ".txt").c_str(), module);
+    std::ofstream lines(path + ".lines");
+    for (auto &[f, row] : reached) lines << name(f) << ":" << row << "\n";
+    lines.close();
     std::cout.flush();
     std::_Exit(0);
 }
 
 // host <folder> <script>...: compile the scripts as one plugin and run every
-// global Scenario_* function. Anything in <folder>/<name>.err is a failure.
+// global Scenario_* function. Prints the name and duration of each one when it is
+// done. Anything in <folder>/<name>.err is a failure.
 int main(int argc, char **argv) {
     auto *engine = asCreateScriptEngine();
     require(engine->SetMessageCallback(asFUNCTION(message), nullptr, asCALL_CDECL));
@@ -204,6 +210,7 @@ int main(int argc, char **argv) {
     global("void Resume(int64)", asFUNCTION(resume));
     global("void KillCoroutines()", asFUNCTION(killCoroutines));
     global("void emit(const string &in)", asFUNCTION(emit));
+    global("string quote(const string &in)", asFUNCTION(quote));
     global("string number(double)", asFUNCTION(number));
     global("string utc(const string &in, int64)", asFUNCTION(utc));
     global("string encode(const string &in)", asFUNCTION(encode));
@@ -216,19 +223,25 @@ int main(int argc, char **argv) {
         module->AddScriptSection(argv[i], code.c_str(), code.size());
     }
     if (module->Build() < 0) return 1;
-    std::map<pid_t, S> running;
+    describe(S(argv[1]) + "/module.txt", module);
+    using Clock = std::chrono::steady_clock;
+    struct Run { S name; Clock::time_point from; };
+    std::map<pid_t, Run> running;
     auto wait = [&] {
         int status = 0;
         pid_t child = ::wait(&status);
-        if (status) std::ofstream(running[child] + ".err", std::ios::app) << "The host crashed: " << status << "\n";
+        auto &[name, from] = running[child];
+        if (status) std::ofstream(S(argv[1]) + "/" + name + ".err", std::ios::app) << "The host crashed: " << status << "\n";
+        // Flush now: a fork would copy what is still buffered.
+        std::cout << name << " " << (Clock::now() - from) / std::chrono::milliseconds(1) << std::endl;
         running.erase(child);
     };
     for (asUINT i = 0; i < module->GetFunctionCount(); i++) {
         auto *f = module->GetFunctionByIndex(i);
         if (!startsWith("Scenario_", f->GetName())) continue;
         if (running.size() >= std::max(1u, std::thread::hardware_concurrency())) wait();
-        S path = S(argv[1]) + "/" + f->GetName();
-        running[start(module, f, path)] = path;
+        auto from = Clock::now();
+        running[start(module, f, S(argv[1]) + "/" + f->GetName())] = {f->GetName(), from};
     }
     while (!running.empty()) wait();
     std::_Exit(0);
