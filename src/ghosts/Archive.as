@@ -3,19 +3,27 @@ namespace RunGhost {
     const uint MaxFile = 8 * 1024 * 1024;
     const uint MaxPending = 128;
     const uint LifetimeMs = 15 * 60 * 1000;
-    uint generation;
     string endpoint, token;
     bool enabled, upload;
+
+    class Attempt
+    {
+        string map;
+        string login;
+        uint time;
+        uint respawns;
+        array<uint> splits;
+    }
 
     class Finish : Attempt
     {
         string sessionId, roundId, attemptId, playerId, eventId;
         uint64 created;
-        uint session;
+        string fingerprint;
+        bool archivedGhost, archivedReplay;
 
         Finish(CapturedEvent@ event, const string &in uid)
         {
-            session = generation;
             created = Time::Now;
             sessionId = event.sessionId;
             roundId = event.roundId;
@@ -37,6 +45,13 @@ namespace RunGhost {
 #endif
         return enabled && Setting_ArchiveGhosts && CaptureEnabled() &&
             upload == Setting_UploadGhosts && endpoint == Setting_BaseUrl && token == Setting_AuthenticationToken;
+    }
+
+    uint Word(const string &in data, uint at)
+    {
+        if (at + 4 > uint(data.Length)) return 0xffffffff;
+        return uint(data[at]) | (uint(data[at + 1]) << 8) |
+            (uint(data[at + 2]) << 16) | (uint(data[at + 3]) << 24);
     }
 
     string ReadFile(const string &in path)
@@ -65,7 +80,8 @@ namespace RunGhost {
 
         bool Send()
         {
-            string raw = ReadFile(path);
+            string raw;
+            try { raw = ReadFile(path); } catch {}
             if (raw.Length == 0 || Crypto::Sha256(raw).ToLower() != digest) {
                 warn("[ghost] Archived bytes unavailable for " + finish.eventId);
                 return false;
@@ -92,7 +108,8 @@ namespace RunGhost {
 
     void Archive(Finish@ finish, const string &in raw, bool replay)
     {
-        if (!Active() || finish.session != generation || raw.Length == 0) return;
+        if (!Active() || raw.Length == 0) return;
+        if (replay ? finish.archivedReplay : finish.archivedGhost) return;
         string file = finish.Stem() + (replay ? ".Replay.Gbx" : ".Ghost.Gbx");
         string path = IO::FromStorageFolder("Ghosts/" + file);
         string folder = IO::FromStorageFolder("Ghosts");
@@ -115,6 +132,8 @@ namespace RunGhost {
             warn("[ghost] Could not commit archive for " + finish.eventId);
             return;
         }
+        if (replay) finish.archivedReplay = true;
+        else finish.archivedGhost = true;
         print("[ghost] Archived " + file);
         if (!upload) return;
         if (!endpoint.StartsWith("https://") || uploads.Length >= MaxPending) {
@@ -159,7 +178,6 @@ namespace RunGhost {
     void Configure(bool on)
     {
         enabled = on;
-        generation++;
         for (uint i = 0; i < uploads.Length; i++) {
             if (uploads[i].request !is null) uploads[i].request.Cancel();
         }

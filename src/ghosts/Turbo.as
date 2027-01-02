@@ -1,5 +1,6 @@
 #if TURBO
 namespace RunGhost {
+    uint generation;
     array<Finish@> pending;
     dictionary finishHistory;
     array<Slot@>@ previous;
@@ -9,7 +10,7 @@ namespace RunGhost {
     class Replay
     {
         string path;
-        uint64 found, size;
+        uint64 found, retryUntil;
     }
     array<Replay@> replayPaths;
     dictionary seen;
@@ -17,6 +18,7 @@ namespace RunGhost {
 
     void Reset()
     {
+        generation++;
         pending.Resize(0);
         if (!enabled) finishHistory.DeleteAll();
         @previous = null;
@@ -27,7 +29,7 @@ namespace RunGhost {
         replayBaseline = false;
     }
 
-    // Use the same fields as SameAttempt. Length prefixes separate arbitrary strings.
+    // Length prefixes separate arbitrary strings.
     string Fingerprint(Attempt@ run)
     {
         string key = "" + run.map.Length + ":" + run.map + run.login.Length + ":" + run.login;
@@ -50,9 +52,9 @@ namespace RunGhost {
         if (run.splits[run.splits.Length - 1] != event.durationMs) return;
         // A delayed file can belong to a finish that already left the FIFO.
         // Only its digest survives eviction, until capture stops.
-        string fingerprint = Fingerprint(run);
-        bool repeated = finishHistory.Exists(fingerprint);
-        finishHistory[fingerprint] = repeated;
+        run.fingerprint = Fingerprint(run);
+        bool repeated = finishHistory.Exists(run.fingerprint);
+        finishHistory[run.fingerprint] = repeated;
         // Keep ambiguity evidence across a delivery change, but never queue
         // that finish for a receiver whose settings have not been applied.
         if (!Active()) return;
@@ -62,11 +64,13 @@ namespace RunGhost {
 
     Finish@ FindFinish(Attempt@ result, uint64 found)
     {
+        if (result is null) return null;
+        string key = Fingerprint(result);
         bool repeated;
-        if (result is null || !finishHistory.Get(Fingerprint(result), repeated) || repeated) return null;
+        if (!finishHistory.Get(key, repeated) || repeated) return null;
         for (uint i = 0; i < pending.Length; i++) {
             auto run = pending[i];
-            if (run.created <= found && Time::Now - run.created <= LifetimeMs && SameAttempt(run, result)) return run;
+            if (run.created <= found && Time::Now - run.created <= LifetimeMs && run.fingerprint == key) return run;
         }
         return null;
     }
@@ -79,11 +83,11 @@ namespace RunGhost {
         return false;
     }
 
-    string Leaf(const string &in path)
+    string Leaf(string path)
     {
-        string normalized = path.Replace("\\", "/");
-        if (normalized.EndsWith("/")) normalized = normalized.SubStr(0, normalized.Length - 1);
-        return normalized.SubStr(normalized.LastIndexOf("/") + 1);
+        if (path.EndsWith("/") || path.EndsWith("\\")) path = path.SubStr(0, path.Length - 1);
+        path = path.SubStr(path.LastIndexOf("/") + 1);
+        return path.SubStr(path.LastIndexOf("\\") + 1);
     }
 
     string Profile(const string &in root)
@@ -93,10 +97,9 @@ namespace RunGhost {
         for (uint i = 0; i < entries.Length; i++) {
             string name = Leaf(entries[i]);
             if (name.Length != 36 || name.Contains("..")) continue;
-            string candidate = root + name + "/MapsGhosts/";
             if (!IO::FolderExists(root + name)) continue;
             if (folder.Length > 0) return ""; // Never choose between accounts.
-            folder = candidate;
+            folder = root + name + "/MapsGhosts/";
         }
         return folder;
     }
@@ -174,24 +177,20 @@ namespace RunGhost {
         if (replayPaths.Length == 0) return;
         auto replay = replayPaths[0];
         replayPaths.RemoveAt(0);
-        if (Time::Now - replay.found >= 10000) return;
-        // A partial or unsupported save must not block the next candidate.
+        // A slow decode can hold up later saves. Give each file its own retry
+        // window from first read, but match only finishes before discovery.
+        if (replay.retryUntil == 0) replay.retryUntil = Time::Now + 10000;
+        if (Time::Now >= replay.retryUntil) return;
         replayPaths.InsertLast(replay);
         if (!IO::FileExists(replay.path)) return;
-        uint64 size = IO::FileSize(replay.path);
-        if (size < 33 || size != replay.size) {
-            replay.size = size;
-            return;
-        }
-        // A paused writer can leave a stable but incomplete file. Retry until
-        // we decode a valid replay or its original discovery deadline expires.
+        // ReadResult checks the complete GBX length before decoding.
         uint started = generation;
         string bytes = ReadFile(replay.path);
         auto result = ReadResult(bytes, true);
         if (generation != started || result is null) return;
         replayPaths.RemoveAt(replayPaths.Length - 1);
         auto run = FindFinish(result, replay.found);
-        if (run !is null && Setting_ManualReplays) Archive(run, bytes, true);
+        if (run !is null) Archive(run, bytes, true);
     }
 
     void Poll()
@@ -201,7 +200,8 @@ namespace RunGhost {
         if (root.Length == 0) return;
         if (!root.EndsWith("/") && !root.EndsWith("\\")) root += "/";
         uint started = generation;
-        PollIndex(root);
+        try { PollIndex(root); }
+        catch { warn("[ghost] Could not read the Arcade index."); }
         if (generation == started) PollReplays(root);
     }
 }

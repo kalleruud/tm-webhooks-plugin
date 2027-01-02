@@ -10,44 +10,11 @@ namespace RunGhost {
         OnFinish(event, state, "track");
     }
 
-    void VerifyEviction()
-    {
-        enabled = true;
-        indexPath = "game/MapsGhosts/";
-        string index = indexPath + "FileList.Gbx";
-        IO::files[index] = load("before");
-        Poll();
-        CapturedEvent event;
-        event.entry.attemptId = "first";
-        OnFinish(event, PlayerObservation(), "track");
-        Time::Now += 60000;
-        event.entry.attemptId = "second";
-        OnFinish(event, PlayerObservation(), "track");
-        Time::Now += LifetimeMs - 60200;
-        IO::files[index] = load("after");
-        IO::files[indexPath + "1.Ghost.Gbx"] = load("ghost");
-        Poll();
-        Time::Now += 500;
-        Poll();
-        check(pending.Length == 1 && processed == load("after"), "expired during index stabilization");
-        check(!IO::FileExists("storage/Ghosts/second-finish.Ghost.Gbx"), "tie survives expiry");
+    enum Eviction { DuringUpdate, BeforeFinish, FullQueue, AlreadyEvicted }
 
-        Stop();
+    void VerifyLateTie(Eviction when)
+    {
         Configure(true);
-        OnFinish(event, PlayerObservation(), "track");
-        for (uint i = 1; i < MaxPending; i++) {
-            OnFinish(event, PlayerObservation(), "other" + i);
-        }
-        event.entry.attemptId = "third";
-        OnFinish(event, PlayerObservation(), "track");
-        check(pending.Length == MaxPending && pending[0].map != "track", "oldest finish evicted");
-        check(FindFinish(ReadResult(load("ghost"), false), Time::Now) is null, "tie survives capacity eviction");
-        Stop();
-    }
-
-    void VerifyLateTie(bool expire)
-    {
-        enabled = true;
         indexPath = "game/MapsGhosts/";
         string index = indexPath + "FileList.Gbx";
         IO::files[index] = load("before");
@@ -55,31 +22,33 @@ namespace RunGhost {
         CapturedEvent event;
         event.entry.attemptId = "old";
         OnFinish(event, PlayerObservation(), "track");
-        if (expire) {
+        if (when == DuringUpdate) {
+            Time::Now += LifetimeMs - 200;
+        } else if (when == BeforeFinish) {
             Time::Now += LifetimeMs + 1;
             Poll();
         } else {
-            for (uint i = 0; i < MaxPending; i++) {
-                OnFinish(event, PlayerObservation(), "other" + i);
-            }
+            uint count = when == FullQueue ? MaxPending - 1 : MaxPending;
+            for (uint i = 0; i < count; i++) OnFinish(event, PlayerObservation(), "other" + i);
         }
         auto result = ReadResult(load("ghost"), false);
-        check(FindFinish(result, Time::Now) is null, "first run left queue before second finish");
-        event.entry.attemptId = expire ? "after-expiry" : "after-capacity";
+        bool alreadyGone = when == BeforeFinish || when == AlreadyEvicted;
+        check((FindFinish(result, Time::Now) is null) == alreadyGone, "first run before second finish");
+        event.entry.attemptId = "new";
         OnFinish(event, PlayerObservation(), "track");
         IO::files[index] = load("after");
         IO::files[indexPath + "1.Ghost.Gbx"] = load("ghost");
         Poll();
         Time::Now += 500;
         Poll();
+        if (when == FullQueue || when == AlreadyEvicted)
+            check(pending.Length == MaxPending && pending[0].map != "track", "oldest finish evicted");
+        else check(pending.Length == 1, "oldest finish expired");
         check(processed == load("after"), "processed delayed leaderboard update");
-        check(!IO::FileExists("storage/Ghosts/" + event.entry.attemptId + "-finish.Ghost.Gbx"),
-            "late ghost with identical newer finish");
+        check(!IO::FileExists("storage/Ghosts/new-finish.Ghost.Gbx"), "late ghost tie");
         check(FindFinish(ReadResult(load("replay"), true), Time::Now) is null, "late replay tie");
 
-        PlayerObservation different;
-        different.racer.CurRace.Checkpoints[0]++;
-        OnFinish(event, different, "track");
+        Drive("driver", 12346);
         result.splits[0]++;
         check(FindFinish(result, Time::Now) !is null, "same time with a different split remains eligible");
         Stop();
@@ -102,16 +71,11 @@ namespace RunGhost {
         Configure(true);
         OnFinish(CapturedEvent(), PlayerObservation(), "track");
         check(FindFinish(pending[0], Time::Now) !is null, "new capture starts with empty history");
-        string original = Setting_AuthenticationToken;
         Setting_AuthenticationToken = "temporary";
-        CapturedEvent other;
-        other.entry.attemptId = "other";
-        other.eventId = "other-finish";
-        OnFinish(other, PlayerObservation(), "track");
-        Setting_AuthenticationToken = original;
+        Drive("driver", 12345);
+        Setting_AuthenticationToken = "changed";
         check(Active() && pending.Length == 1, "setting reverted without a poll");
-        check(FindFinish(ReadResult(load("ghost"), false), Time::Now) is null,
-            "unqueued tie disqualifies the earlier pending finish");
+        check(FindFinish(pending[0], Time::Now) is null, "unqueued tie disqualifies the earlier pending finish");
         Stop();
     }
 
@@ -120,23 +84,38 @@ namespace RunGhost {
         Setting_UploadGhosts = true;
         Setting_ManualReplays = true;
         SyncSettings();
+        indexPath = "game/MapsGhosts/";
+        IO::unreadable = indexPath + "FileList.Gbx";
+        IO::files[IO::unreadable] = load("before");
         IO::paths = {"old.Replay.Gbx"};
-        PollReplays("game/");
-        OnFinish(CapturedEvent(), PlayerObservation(), "track");
+        Poll();
+        IO::unreadable = "";
+        CapturedEvent event;
+        event.eventId = "manual";
+        OnFinish(event, PlayerObservation(), "track");
         string path = "game/Replays/Replays/new.Replay.Gbx";
         IO::paths.InsertLast("missing.Replay.Gbx");
         IO::paths.InsertLast(path);
         string bytes = load("replay");
         IO::files[path] = bytes.SubStr(0, 50);
-        for (uint i = 0; i < 8; i++) {
-            if (i == 4) {
-                check(replayPaths.Length == 2, "retry partial replay, ignore existing replay");
-                IO::files[path] = bytes;
-            }
-            PollReplays("game/");
-            Time::Now += 500;
-        }
-        check(string(IO::files["storage/Ghosts/attempt-finish.Replay.Gbx"]) == bytes, "completed manual save");
+        Poll();
+        check(replayPaths.Length == 2, "retry missing replay, ignore existing replay");
+        Time::Now += 11000; // The second save waited behind a slow decode.
+        Poll();
+        check(replayPaths.Length > 0, "retry partial replay after a long queue wait");
+        IO::files[path] = bytes;
+        for (uint i = 0; i < 4; i++) Poll();
+        string archive = "storage/Ghosts/attempt-manual.Replay.Gbx";
+        check(string(IO::files[archive]) == bytes, "completed manual save");
+        Deliver();
+        uploads[0].request.done = true;
+        Deliver();
+        IO::files.delete(archive);
+        IO::paths.InsertLast("second.Replay.Gbx");
+        IO::files["game/Replays/Replays/second.Replay.Gbx"] = bytes;
+        Poll();
+        check(uploads.Length == 0 && !IO::FileExists(archive), "do not resend a moved replay");
+        Archive(pending[0], load("ghost"), false);
         Deliver();
         auto request = uploads[0].request;
         Setting_ArchiveGhosts = false;
@@ -210,7 +189,6 @@ namespace RunGhost {
         Drive("driver", 12345);
         Drive("driver", 12346);
         check(FindFinish(result, Time::Now) is pending[1], "earlier attempt, split screen and repeated times");
-        check(FindFinish(ReadResult(load("replay"), true), Time::Now) is pending[1], "manual replay");
         result.respawns = 0;
         check(FindFinish(result, Time::Now) is null, "respawn mismatch");
         result.respawns = 1;
@@ -231,9 +209,10 @@ void test()
 {
     VerifyDelivery();
     RunGhost::Verify();
-    RunGhost::VerifyEviction();
-    RunGhost::VerifyLateTie(true);
-    RunGhost::VerifyLateTie(false);
+    RunGhost::VerifyLateTie(RunGhost::DuringUpdate);
+    RunGhost::VerifyLateTie(RunGhost::BeforeFinish);
+    RunGhost::VerifyLateTie(RunGhost::FullQueue);
+    RunGhost::VerifyLateTie(RunGhost::AlreadyEvicted);
     RunGhost::VerifyHistoryLifetime();
     RunGhost::VerifyArchive();
     RunGhost::VerifyManualReplay();

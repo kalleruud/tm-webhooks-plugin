@@ -116,11 +116,10 @@ try {
     const source = [
       'tests/ghosts/host.as',
       'src/Settings.as',
-      'src/services/WebhookDelivery.as',
+      'src/services/Requests.as',
       'tests/ghosts/delivery.as',
       'src/ghosts/Archive.as',
       'src/ghosts/Turbo.as',
-      'src/ghosts/Attempt.as',
       'src/ghosts/TurboGbx.as',
       'src/ghosts/Next.as',
       game === 'TURBO' ? 'tests/ghosts/test.as' : 'tests/ghosts/next.as',

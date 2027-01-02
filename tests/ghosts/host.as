@@ -3,20 +3,11 @@ namespace Meta {
     class Plugin { string Version = "1.2.3"; }
     Plugin@ ExecutingPlugin() { return Plugin(); }
 }
-namespace Time {
-    uint64 Now = 100;
-    int64 Stamp = 0;
-    int64 ParseFormatString(const string &in format, const string &in value) { return 0; }
-}
-namespace Math { uint Min(uint a, uint b) { return a < b ? a : b; } }
-namespace Text { int ParseInt(const string &in s) { return 0; } }
+namespace Time { uint64 Now = 100; }
 class PendingWebhook
 {
-    string eventId, eventType, payload;
-    uint eventSequence, attempts;
-    uint64 startedAt, nextAttemptAt;
-    Net::HttpRequest@ request;
-    PendingWebhook(CapturedEvent@ event) { eventId = event.eventId; eventType = "finish"; }
+    string eventId = "abc", eventType = "finish", payload = "{}";
+    uint eventSequence = 7;
 }
 void sleep(uint ms) { Time::Now += ms; }
 void print(const string &in message) {}
@@ -73,8 +64,6 @@ namespace Net
         void Start() {}
         void Cancel() { cancelled = true; }
         bool Finished() { return done; }
-        string String() { return ""; }
-        string ResponseHeader(const string &in key) { return ""; }
         int ResponseCode() { return 204; }
     }
 }
@@ -90,6 +79,7 @@ class MemoryBuffer
 namespace IO
 {
     dictionary files;
+    string unreadable;
     string FromUserGameFolder(const string &in file) { return "game/" + file; }
     string FromStorageFolder(const string &in file) { return "storage/" + file; }
     bool FileExists(const string &in path) { return files.exists(path); }
@@ -102,13 +92,16 @@ namespace IO
         files[target] = string(files[path]);
         files.delete(path);
     }
-    uint64 FileSize(const string &in path) { return string(files[path]).Length; }
     enum FileMode { Read, Write }
     class File
     {
         string path;
-        File(const string &in file, FileMode mode) { path = file; }
-        uint64 Size() { return FileSize(path); }
+        File(const string &in file, FileMode mode)
+        {
+            check(mode == FileMode::Write || (FileExists(file) && file != unreadable), "unreadable file");
+            path = file;
+        }
+        uint64 Size() { return string(files[path]).Length; }
         MemoryBuffer@ Read(uint64 size)
         {
             MemoryBuffer buffer;

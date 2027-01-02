@@ -20,20 +20,14 @@ string load(const string& path) {
 void message(const asSMessageInfo* m, void*) {
     cerr << m->section << ':' << m->row << ' ' << m->message << endl;
 }
-string lower(string s) {
+string lowercase(const string& input) {
+    string s = input;
     transform(s.begin(), s.end(), s.begin(), [](unsigned char c){return tolower(c);});
     return s;
 }
-string lowercase(const string& s) { return lower(s); }
 bool starts(const string& x, const string& s) { return s.starts_with(x); }
 bool endsWith(const string& x, const string& s) { return s.ends_with(x); }
 bool containsText(const string& x, const string& s) { return s.find(x) != string::npos; }
-string replaced(const string& from, const string& to, const string& s) {
-    string result = s;
-    if (!from.empty()) for (size_t i = 0; (i = result.find(from,i)) != string::npos; i += to.size())
-        result.replace(i,from.size(),to);
-    return result;
-}
 void check(bool b, const string& test) {
     if (!b) asGetActiveContext()->SetException(test.c_str());
 }
@@ -45,7 +39,6 @@ int main(int argc, char** argv) {
     RegisterScriptArray(engine,true);
     RegisterScriptDictionary(engine);
     engine->RegisterObjectMethod("string","bool Contains(const string &in) const", asFUNCTION(containsText), asCALL_CDECL_OBJLAST);
-    engine->RegisterObjectMethod("string","string Replace(const string &in,const string &in) const", asFUNCTION(replaced), asCALL_CDECL_OBJLAST);
     engine->RegisterObjectMethod("string","string ToLower() const", asFUNCTION(lowercase), asCALL_CDECL_OBJLAST);
     engine->RegisterObjectMethod("string","bool StartsWith(const string &in) const", asFUNCTION(starts), asCALL_CDECL_OBJLAST);
     engine->RegisterObjectMethod("string","bool EndsWith(const string &in) const", asFUNCTION(endsWith), asCALL_CDECL_OBJLAST);

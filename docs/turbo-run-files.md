@@ -1,8 +1,7 @@
 # Ghosts and replays in Trackmania Turbo
 
 **To keep a specific finish, press R and save a replay before you retry.**
-Turbo can save an Arcade record automatically, but it
-doesn't write a ghost for every finish.
+Turbo can save an Arcade record automatically, but many finishes have no ghost file.
 
 |                                   | Ghost (`.Ghost.Gbx`)                                           | Replay (`.Replay.Gbx`)                                               |
 | --------------------------------- | -------------------------------------------------------------- | -------------------------------------------------------------------- |
@@ -16,10 +15,9 @@ doesn't write a ghost for every finish.
 2. **For manual saves**, also enable **Include manually saved replays** before racing. Save a replay with exactly one ghost. The plugin skips overwritten filenames and multi-ghost replays.
 3. **After finishing**, keep the plugin running through results. Look for `[ghost] Archived` in the Openplanet log.
 
-The plugin copies the original file to its Openplanet storage folder as
+The plugin copies the entire GBX v6 file to Openplanet storage under
 `Ghosts/<attemptId>-<finishEventId>` with the original suffix.
-It keeps the whole replay, including its ghost.
-Leave [**Upload archived files**](webhook-contract.md#file-request) off to keep files local.
+[Uploads](webhook-contract.md#file-request) are off by default.
 
 ## Why the newest ghost can be the wrong one
 
@@ -29,10 +27,4 @@ Turbo can also renumber older ghosts during the same update.
 
 - **Find new records.** The plugin reads `MapsGhosts/FileList.Gbx` for a single profile. It ignores map and time pairs already in the index, even if the slot number changes.
 - **Match the run.** For either file type, the map UID, profile login, exact milliseconds, respawn count and every checkpoint time must match one of the last 128 captured finishes within 15 minutes.
-- **Skip uncertain matches.** If two finishes match on every field, the plugin skips the file even after the first finish leaves the queue.
-
-The plugin remembers a SHA-256 fingerprint of each distinct finish until
-capture stops or the plugin unloads. Changing delivery settings preserves that history.
-
-The plugin reads supported Turbo GBX v6 files only. Seeing a ghost in the
-results screen doesn't guarantee Turbo wrote a file.
+- **Skip uncertain matches.** Identical finishes remain ambiguous after queue eviction or delivery settings changes. The plugin keeps their fingerprints until capture stops or the plugin unloads.

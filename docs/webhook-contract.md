@@ -19,9 +19,8 @@ the additional fields. A verified Turbo Arcade turn also has a top-level
 
 ## Transport
 
-Set **Webhook → Base URL** once. Both routes use the same optional
-**Authentication token**. With `https://example.org/api` as the base, the
-plugin sends these requests.
+Both routes share **Webhook → Base URL** and the optional **Authentication token**.
+For example, set the base to `https://example.org/api` to use these routes.
 
 | Payload                                | Destination                            | Requirement                          |
 | -------------------------------------- | -------------------------------------- | ------------------------------------ |
@@ -29,7 +28,7 @@ plugin sends these requests.
 | [Ghost or replay](#optional-run-files) | `POST https://example.org/api/ghost`   | HTTPS, archiving and uploads enabled |
 
 Use an HTTP or HTTPS base without a query or fragment. A trailing slash is
-optional. Leave the base empty to pause capture.
+optional. Leave the base empty to pause capture. Neither route follows redirects.
 
 **Upgrading from Endpoint URL**
 
@@ -82,9 +81,8 @@ Deduplicate by `eventId`. Retries keep the same [sequence](#common-fields).
 
 ## Optional run files
 
-**Process each [`finish`](#checkpoint-lap-respawn-and-finish) immediately.**
-Files can arrive before or after the event, or never. Each finish can have
-at most one file per format, excluding retries.
+**Process [`finish`](#checkpoint-lap-respawn-and-finish) immediately.**
+Expect zero or one file per format, plus retries. Files can arrive before or after the event.
 
 | Game                        | `format` | When a file is available                                               |
 | --------------------------- | -------- | ---------------------------------------------------------------------- |
@@ -94,21 +92,16 @@ at most one file per format, excluding retries.
 
 Next requires replay permissions. At finish the plugin checks the controlled
 player, map, time, respawns and splits, then waits up to 60 seconds for the save.
+Uploading leaves both copies on disk in the game's `Replays/TMWebhooks/` and
+the plugin's `Ghosts/` folder.
 
 ### File request
 
-Enable **Ghosts → Archive finished runs** to keep original files locally.
-To send new archives to the [same receiver](#transport), also enable
-**Upload archived files**. Uploads default to off and require HTTPS.
+**Ghosts → Archive finished runs** keeps files local by default.
+Enable **Upload archived files** to send new archives over HTTPS.
 
-```http
-POST /api/ghost
-Content-Type: application/json; charset=utf-8
-[Authorization: Bearer <token>]
-```
-
-Each request carries one original GBX file. It has no race event headers
-or sequence number. All JSON fields are required.
+For each original GBX file, send only the [event request](#event-request)'s
+`Content-Type` and optional `Authorization` headers. All JSON fields are required.
 
 | Field                               | Value                                                  |
 | ----------------------------------- | ------------------------------------------------------ |
@@ -131,14 +124,14 @@ Restrict access and retention. Files can contain account identifiers, inputs and
 
 ### File delivery and retries
 
-| Condition                           | Plugin behavior                                                                    |
-| ----------------------------------- | ---------------------------------------------------------------------------------- |
-| Normal delivery                     | Sends one request at a time with a 30-second timeout                               |
-| Any `2xx`                           | Marks the file delivered                                                           |
-| Other status or network error       | Retries the file at least 60 seconds after starting the last attempt. No redirects |
-| 128 files already queued in memory  | Keeps additional files local                                                       |
-| Archive missing or changed          | Skips the file                                                                     |
-| Capture stops or the plugin unloads | Cancels pending file work                                                          |
+| Condition                           | Plugin behavior                                             |
+| ----------------------------------- | ----------------------------------------------------------- |
+| Normal delivery                     | Sends one request at a time with a 30-second timeout        |
+| Any `2xx`                           | Marks the file delivered                                    |
+| Other status or network error       | Starts attempts for the same file at least 60 seconds apart |
+| 128 files already queued in memory  | Keeps additional files local                                |
+| Archive missing or changed          | Skips the file                                              |
+| Capture stops or the plugin unloads | Cancels pending file work                                   |
 
 Changing the base URL, shared token, upload setting or manual replay setting
 also cancels pending file work. The plugin never backfills old files or recalls sent files.

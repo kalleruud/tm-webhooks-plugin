@@ -8,7 +8,7 @@ string Setting_EndpointUrl = "";
 [Setting name="Authentication token" description="Optional bearer token shared by events and file uploads. The value is never logged." category="Webhook" password]
 string Setting_AuthenticationToken = "";
 
-[Setting name="Archive finished runs" category="Ghosts" description="Save original local run files in plugin storage while webhooks are enabled. Turbo needs an Arcade save. Next also saves a game replay."]
+[Setting name="Archive finished runs" category="Ghosts" description="Save original local run files in plugin storage while webhooks are enabled. Turbo supports Arcade ghosts and optional manual replays. Next also saves a game replay."]
 bool Setting_ArchiveGhosts = false;
 
 #if TURBO
@@ -45,16 +45,3 @@ void MigrateWebhookEndpoint()
 }
 
 bool CaptureEnabled() { return ReceiverBaseUrl(Setting_BaseUrl).Length > 0; }
-
-Net::HttpRequest@ ReceiverPost(const string &in path, const string &in payload)
-{
-    auto request = Net::HttpRequest();
-    request.Url = ReceiverBaseUrl(Setting_BaseUrl) + path;
-    request.Redirect = false;
-    request.Method = Net::HttpMethod::Post;
-    request.Headers["Content-Type"] = "application/json; charset=utf-8";
-    if (Setting_AuthenticationToken.Length > 0)
-        request.Headers["Authorization"] = "Bearer " + Setting_AuthenticationToken;
-    request.Body = payload;
-    return request;
-}

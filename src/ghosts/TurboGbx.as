@@ -4,13 +4,6 @@
 namespace RunGhost {
     const uint MaxBody = 16 * 1024 * 1024;
 
-    uint Word(const string &in data, uint at)
-    {
-        if (at + 4 > uint(data.Length)) return 0xffffffff;
-        return uint(data[at]) | (uint(data[at + 1]) << 8) |
-            (uint(data[at + 2]) << 16) | (uint(data[at + 3]) << 24);
-    }
-
     class Reader
     {
         string data;
@@ -70,12 +63,11 @@ namespace RunGhost {
             data = file;
             string dst = file;
             while (uint(dst.Length) < size) dst += dst;
-            uint written = 0, state = 0, slice = 0;
-            bool first = true;
+            uint written = 0, state = 0;
             while (pos < uint(data.Length)) {
                 uint op = Byte();
                 uint literals;
-                if (first && op > 17) {
+                if (written == 0 && op > 17) {
                     literals = op - 17;
                 } else if (op < 16 && state == 0) {
                     literals = Count(op, 15) + 3;
@@ -103,15 +95,14 @@ namespace RunGhost {
                     for (uint j = 0; j < length; j++) {
                         dst[written] = dst[written - distance];
                         written++;
-                        if (++slice == 16384) { yield(); slice = 0; }
+                        if (written % 16384 == 0) yield();
                     }
                 }
-                first = false;
                 if (!valid || literals > size - written || pos + literals > uint(data.Length)) return "";
                 state = literals < 4 ? literals : uint(4);
                 for (uint j = 0; j < literals; j++) {
                     dst[written++] = data[pos++];
-                    if (++slice == 16384) { yield(); slice = 0; }
+                    if (written % 16384 == 0) yield();
                 }
             }
             return "";
@@ -191,16 +182,6 @@ namespace RunGhost {
         int first = body.IndexOf(marker);
         if (first < 0 || first != body.LastIndexOf(marker)) return -1;
         return first;
-    }
-
-    bool SameAttempt(Attempt@ a, Attempt@ b)
-    {
-        if (a.map != b.map || a.time != b.time || a.login != b.login ||
-            a.respawns != b.respawns || a.splits.Length != b.splits.Length) return false;
-        for (uint i = 0; i < a.splits.Length; i++) {
-            if (a.splits[i] != b.splits[i]) return false;
-        }
-        return true;
     }
 
     bool Known(array<Slot@>@ slots, Slot@ entry)

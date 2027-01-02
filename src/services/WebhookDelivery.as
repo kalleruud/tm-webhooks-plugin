@@ -46,27 +46,12 @@ class WebhookDelivery
         for (uint i = 0; i < queue.Length && inFlight < 4; i++) {
             PendingWebhook@ pending = queue[i];
             if (pending.request !is null || now < pending.nextAttemptAt) continue;
-            @pending.request = CreateRequest(pending.eventId, pending.eventType, pending.eventSequence, pending.payload);
+            @pending.request = EventPost(pending);
             if (pending.attempts < 4294967295) pending.attempts++;
             pending.startedAt = now;
             pending.request.Start();
             inFlight++;
         }
-    }
-
-    Net::HttpRequest@ CreateRequest(
-        const string &in eventId,
-        const string &in eventType,
-        uint eventSequence,
-        const string &in payload
-    )
-    {
-        auto request = ReceiverPost("/webhook", payload);
-        request.Headers["event-type"] = eventType;
-        request.Headers["event-id"] = eventId;
-        request.Headers["event-sequence"] = tostring(eventSequence);
-        request.Headers["schema-version"] = Meta::ExecutingPlugin().Version;
-        return request;
     }
 
     uint64 RetryDelayMs(Net::HttpRequest@ request, uint retry)

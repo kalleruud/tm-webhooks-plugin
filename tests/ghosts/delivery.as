@@ -21,8 +21,7 @@ void VerifyDelivery()
     check(ReceiverBaseUrl(Setting_BaseUrl) == "https://webhook", "preserve hostname");
     Setting_ArchiveGhosts = true;
     Setting_BaseUrl = "http://127.0.0.1:8766";
-    WebhookDelivery delivery;
-    auto local = delivery.CreateRequest("finish", "finish", 1, "{}");
+    auto local = EventPost(PendingWebhook());
     check(local.Url == "http://127.0.0.1:8766/webhook" && !local.Headers.Exists("Authorization"), "LAN events");
     Setting_UploadGhosts = true;
     RunGhost::SyncSettings();
@@ -34,7 +33,7 @@ void VerifyDelivery()
     Setting_BaseUrl = base + "/";
     Setting_AuthenticationToken = "test-token";
     RunGhost::SyncSettings();
-    auto race = delivery.CreateRequest("abc", "finish", 7, "{}");
+    auto race = EventPost(PendingWebhook());
     event.eventId = "secure";
     RunGhost::Archive(RunGhost::Finish(event, "track"), load("replay"), true);
     RunGhost::Deliver();
@@ -54,8 +53,13 @@ void VerifyDelivery()
     Setting_BaseUrl = base;
     Setting_AuthenticationToken = "";
     RunGhost::SyncSettings();
+    event.eventId = "deleted";
+    RunGhost::Archive(RunGhost::Finish(event, "track"), load("replay"), true);
+    IO::files.delete(RunGhost::uploads[0].path);
     event.eventId = "anonymous";
     RunGhost::Archive(RunGhost::Finish(event, "track"), load("replay"), true);
+    RunGhost::Deliver();
+    check(RunGhost::uploads.Length == 1, "drop missing archive");
     RunGhost::Deliver();
     @file = RunGhost::uploads[0].request;
     check(file.Url == base + "/ghost" && !file.Headers.Exists("Authorization"), "no token on anonymous upload");

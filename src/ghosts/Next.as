@@ -1,5 +1,17 @@
 #if TMNEXT
 namespace RunGhost {
+    bool SameRun(CGameGhostScript@ ghost, CSmScriptPlayer@ driver, uint time)
+    {
+        auto result = ghost.Result;
+        if (result is null || result.Time != time || result.NbRespawns != driver.CurrentRaceRespawns) return false;
+        if (driver.RaceWaypointTimes.Length == 0 ||
+            driver.RaceWaypointTimes.Length != result.Checkpoints.Length) return false;
+        for (uint i = 0; i < driver.RaceWaypointTimes.Length; i++) {
+            if (driver.RaceWaypointTimes[i] != result.Checkpoints[i]) return false;
+        }
+        return true;
+    }
+
     class Save
     {
         Finish@ finish;
@@ -72,20 +84,10 @@ namespace RunGhost {
             } catch {}
             saves.RemoveAt(i);
             try { save.Release(); } catch {}
-            if (ready && IO::FileExists(save.path)) {
-                string raw = ReadFile(save.path);
-                if (raw.Length >= 33 && IsNextReplay(raw)) {
-                    Archive(save.finish, raw, true);
-                    continue;
-                }
-            }
-            warn("[ghost] No completed replay for " + save.finish.eventId);
+            string raw = ready && IO::FileExists(save.path) ? ReadFile(save.path) : "";
+            if (Word(raw, 9) == 0x03093000) Archive(save.finish, raw, true);
+            else warn("[ghost] No completed replay for " + save.finish.eventId);
         }
-    }
-
-    bool IsNextReplay(const string &in raw)
-    {
-        return raw[9] == 0 && raw[10] == 0x30 && raw[11] == 0x09 && raw[12] == 0x03;
     }
 }
 #endif

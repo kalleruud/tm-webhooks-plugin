@@ -6,6 +6,9 @@ info:
 servers:
   - url: https://webhook-receiver.example.org/api
     description: Receiver base URL shared by events and optional run files.
+security:
+  - bearerAuth: []
+  - {}
 paths:
   /webhook:
     post:
@@ -19,9 +22,6 @@ paths:
         requests. Retry-After is honored; otherwise retry delays increase by five
         seconds per failed attempt up to 60 seconds. There is no retry or queue
         size limit. Pending events are lost on plugin unload or game exit.
-      security:
-        - bearerAuth: []
-        - {}
       parameters:
         - name: event-type
           in: header
@@ -136,9 +136,6 @@ paths:
         Handle files before or after the finish event. Verify decoded size and digest
         and deduplicate by finishEventId and format. Any 2xx acknowledges receipt.
         Other responses retry without redirects while the file remains queued.
-      security:
-        - bearerAuth: []
-        - {}
       requestBody:
         required: true
         content:
