@@ -5,7 +5,10 @@ info:
   description: Webhook contract for Trackmania Turbo and Trackmania Next.
 servers:
   - url: https://webhook-receiver.example.org/api
-    description: Example webhook consumer endpoint.
+    description: Receiver base URL shared by events and run files.
+security:
+  - bearerAuth: []
+  - {}
 paths:
   /webhook:
     post:
@@ -19,9 +22,6 @@ paths:
         requests. Retry-After is honored; otherwise retry delays increase by five
         seconds per failed attempt up to 60 seconds. There is no retry or queue
         size limit. Pending events are lost on plugin unload or game exit.
-      security:
-        - bearerAuth: []
-        - {}
       parameters:
         - name: event-type
           in: header
@@ -127,18 +127,93 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+  /ghost:
+    post:
+      operationId: receiveTrackmaniaRunFile
+      summary: Receive the original ghost or replay for a finished run
+      description: >-
+        Run files use HTTPS and share the base URL and bearer token with /webhook.
+        Handle files before or after the finish event. Verify decoded size and digest
+        and deduplicate by finishEventId and format. Any 2xx acknowledges receipt.
+        Other responses retry without redirects while the file remains queued.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RunFile'
+      responses:
+        '204':
+          description: File accepted.
+        '4XX':
+          description: File rejected or authentication failed.
+        '5XX':
+          description: Receiver failed to save the file.
 components:
   securitySchemes:
     bearerAuth:
       type: http
       scheme: bearer
-      description: Optional. Omit authentication when the plugin token setting is empty.
+      description: Both routes use the same optional bearer token. Omit the header when empty.
   headers:
     RetryAfter:
       description: Delay as integer seconds or an HTTP date.
       schema:
         type: string
   schemas:
+    RunFile:
+      type: object
+      if:
+        properties: { game: { const: next } }
+      then:
+        properties: { format: { const: replay } }
+      required:
+        [
+          game,
+          sessionId,
+          roundId,
+          attemptId,
+          playerId,
+          finishEventId,
+          format,
+          size,
+          sha256,
+          data,
+        ]
+      properties:
+        game:
+          type: string
+          enum: [turbo, next]
+        sessionId:
+          type: string
+          format: uuid
+        roundId:
+          type: string
+          format: uuid
+        attemptId:
+          $ref: '#/components/schemas/AttemptId'
+        playerId:
+          type: string
+          format: uuid
+        finishEventId:
+          type: string
+          format: uuid
+        format:
+          type: string
+          enum: [ghost, replay]
+        size:
+          type: integer
+          minimum: 33
+          maximum: 8388608
+        sha256:
+          type: string
+          pattern: '^[a-f0-9]{64}$'
+        data:
+          type: string
+          contentEncoding: base64
+          contentMediaType: application/octet-stream
+          minLength: 44
+          maxLength: 11184812
     Event:
       oneOf:
         - $ref: '#/components/schemas/RoundStartEvent'

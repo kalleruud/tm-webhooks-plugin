@@ -73,6 +73,8 @@ class DriverAttempt
         start = startTime;
     }
 
+    CGamePlayer@ Driver() const { return driver; }
+
     bool Matches(const DriverAttempt@ other) const
     {
         return other !is null && driver is other.driver && id == other.id && start == other.start;

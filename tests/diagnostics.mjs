@@ -595,13 +595,10 @@ test('prints pasteable receiver URLs with the actual listener ports', async t =>
   const { service } = await receiver(t)
   const urls = receiverUrls(service)
   assert.equal(urls.diagnostics, 'tcp://127.0.0.1:' + service.tcpPort)
-  assert.equal(
-    urls.webhook,
-    'http://127.0.0.1:' + service.httpPort + '/webhook'
-  )
+  assert.equal(urls.base, 'http://127.0.0.1:' + service.httpPort)
   assert.equal(
     (
-      await fetch(urls.webhook, {
+      await fetch(urls.base + '/webhook', {
         method: 'POST',
         body: '{"type":"round_start"}',
       })

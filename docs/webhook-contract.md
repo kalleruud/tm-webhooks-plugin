@@ -20,10 +20,21 @@ the additional fields. A verified Turbo Arcade turn also has a top-level
 
 ## Transport
 
-The plugin sends each event directly to the configured URL:
+Both routes share **Webhook → Base URL** and the optional **Authentication token**.
+For example, set the base to `https://example.org/api` to use these routes.
+
+| Payload                   | Destination                            | Requirement                          |
+| ------------------------- | -------------------------------------- | ------------------------------------ |
+| Race, name or score event | `POST https://example.org/api/webhook` | Base URL set                         |
+| [Run files](#run-files)   | `POST https://example.org/api/ghost`   | HTTPS, archiving and uploads enabled |
+
+Use an HTTP or HTTPS base without a query or fragment. A trailing slash is
+optional. Leave the base empty to pause capture. Neither route follows redirects.
+
+### Event request
 
 ```http
-POST /
+POST /api/webhook
 Content-Type: application/json; charset=utf-8
 event-type: <type>
 event-id: <eventId>
@@ -63,6 +74,57 @@ limit. Plugin unload or game exit discards pending events.
 
 Events may arrive before `round_start`, out of order or more than once.
 Deduplicate by `eventId`. Retries keep the same [sequence](#common-fields).
+
+## Run files
+
+The [run file guide](run-files.md) explains which files each game sends and how to enable uploads.
+
+| Game  | Supported `format` values                      |
+| ----- | ---------------------------------------------- |
+| Turbo | `ghost`, `replay` or both in separate requests |
+| Next  | `replay` only                                  |
+
+**Process [`finish`](#checkpoint-lap-respawn-and-finish) immediately.**
+Expect zero or one file per format, plus retries. Files can arrive before or after the event.
+
+### File request
+
+The plugin sends one original GBX file per request to the [`/ghost` route](#transport). It uses the same
+`Content-Type` and optional `Authorization` as [events](#event-request).
+File requests omit event headers and sequence numbers. All JSON fields are required.
+
+| Field                               | Value                                                  |
+| ----------------------------------- | ------------------------------------------------------ |
+| `game`                              | `turbo` or `next`                                      |
+| `sessionId`, `roundId`, `attemptId` | Same UUIDs as the finish                               |
+| `playerId`                          | `finish.player.playerId`                               |
+| `finishEventId`                     | `finish.eventId`                                       |
+| `format`                            | `ghost` for `.Ghost.Gbx` or `replay` for `.Replay.Gbx` |
+| `data`                              | Complete file encoded as standard base64               |
+| `size`                              | Decoded length in bytes, 33 to 8,388,608 inclusive     |
+| `sha256`                            | Lowercase hexadecimal SHA-256 of the decoded bytes     |
+
+### Receiving a file
+
+1. Decode `data` and verify `size` and `sha256`.
+2. Deduplicate by `(finishEventId, format)`. Treat a different digest for the same key as an error.
+3. Link the file by `finishEventId` when both requests have arrived. Check the game, session, round, attempt and player against the finish.
+
+Restrict access and retention. Files can contain account identifiers, inputs and map data.
+
+### File delivery and retries
+
+| Condition                           | Plugin behavior                                             |
+| ----------------------------------- | ----------------------------------------------------------- |
+| Normal delivery                     | Sends one request at a time with a 30-second timeout        |
+| Any `2xx`                           | Marks the file delivered                                    |
+| Other status or network error       | Starts attempts for the same file at least 60 seconds apart |
+| 128 files already queued in memory  | Keeps additional files local                                |
+| Archive missing or changed          | Skips the file                                              |
+| Capture stops or the plugin unloads | Cancels pending file work                                   |
+
+Changing the base URL, shared token, upload setting or manual replay setting
+also cancels pending file work. The plugin never backfills old files or recalls sent files.
 
 ## Models
 

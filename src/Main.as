@@ -21,6 +21,9 @@ void Main()
     @g_arcadeCapture = TurboArcadeCapture(g_delivery);
     @g_hotSeatCapture = TurboHotSeatCapture(g_delivery);
 #endif
+    RunGhost::SyncSettings();
+    startnew(CoroutineFunc(RunGhost::Run));
+    startnew(CoroutineFunc(RunGhost::RunUploads));
 }
 
 #if TMNEXT
@@ -61,11 +64,11 @@ void Update(float dt)
 
 void LogConfigurationState()
 {
-    int state = Setting_EndpointUrl.Length == 0 ? 0 : (Setting_AuthenticationToken.Length == 0 ? 1 : 2);
+    int state = !CaptureEnabled() ? 0 : (Setting_AuthenticationToken.Length == 0 ? 1 : 2);
     if (state == g_configurationState) return;
     g_configurationState = state;
     if (state == 0) {
-        warn("[config] capture disabled: endpoint URL is empty");
+        warn("[config] capture disabled: base URL is empty or invalid");
     } else if (state == 1) {
         print("[config] capture enabled without authentication; waiting for a supported local round");
     } else {
@@ -73,7 +76,10 @@ void LogConfigurationState()
     }
 }
 
+void OnSettingsChanged() { RunGhost::SyncSettings(); }
+
 void OnDestroyed()
 {
     if (g_tracker !is null) g_tracker.Stop("unknown");
+    RunGhost::Stop();
 }

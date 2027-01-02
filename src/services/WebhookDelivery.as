@@ -46,34 +46,12 @@ class WebhookDelivery
         for (uint i = 0; i < queue.Length && inFlight < 4; i++) {
             PendingWebhook@ pending = queue[i];
             if (pending.request !is null || now < pending.nextAttemptAt) continue;
-            @pending.request = CreateRequest(pending.eventId, pending.eventType, pending.eventSequence, pending.payload);
+            @pending.request = EventPost(pending);
             if (pending.attempts < 4294967295) pending.attempts++;
             pending.startedAt = now;
             pending.request.Start();
             inFlight++;
         }
-    }
-
-    Net::HttpRequest@ CreateRequest(
-        const string &in eventId,
-        const string &in eventType,
-        uint eventSequence,
-        const string &in payload
-    )
-    {
-        Net::HttpRequest@ request = Net::HttpRequest();
-        request.Url = Setting_EndpointUrl;
-        request.Method = Net::HttpMethod::Post;
-        request.Headers["Content-Type"] = "application/json; charset=utf-8";
-        request.Headers["event-type"] = eventType;
-        request.Headers["event-id"] = eventId;
-        request.Headers["event-sequence"] = tostring(eventSequence);
-        request.Headers["schema-version"] = Meta::ExecutingPlugin().Version;
-        if (Setting_AuthenticationToken.Length > 0) {
-            request.Headers["Authorization"] = "Bearer " + Setting_AuthenticationToken;
-        }
-        request.Body = payload;
-        return request;
     }
 
     uint64 RetryDelayMs(Net::HttpRequest@ request, uint retry)

@@ -111,7 +111,7 @@ void main()
     b.User.Id.Value = 1;
     MLFeed::data.b.Login = "b";
     MLFeed::data.b.LoginMwId.Value = 1;
-    Setting_EndpointUrl = "";
+    capture = false;
     CSmPlayer duplicate;
     duplicate.User.Name = a.User.Name;
     duplicate.User.Id.Value = 2;
@@ -120,7 +120,7 @@ void main()
     if (visible.length() != 1 || visible[0].player.profileName != "b") throw("Ambiguous feed owner");
     app.CurrentPlayground.Players.resize(2);
     tick();
-    Setting_EndpointUrl = "test";
+    capture = true;
     MLFeed::data.missing = true;
     tick();
     if (!events.isEmpty()) throw("Started without drivers");
