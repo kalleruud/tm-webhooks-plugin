@@ -2,6 +2,8 @@ enum LaunchPedal { Unknown, Consumed, Released }
 
 class LaunchThrottle
 {
+    CGamePlayer@ driver;
+    uint playerId;
     uint startTime;
     LaunchPedal state = LaunchPedal::Unknown;
     private int pendingPressMs = -1;
@@ -18,7 +20,7 @@ class LaunchThrottle
         return time;
     }
 
-    void Observe(uint start, int raceTime, float pedal, const VehicleSnapshot@ vehicle = null, int pedalStartTime = 0)
+    void Observe(uint start, int raceTime, float pedal, const VehicleSnapshot@ vehicle = null)
     {
         if (startTime != start) {
             startTime = start;
@@ -26,8 +28,6 @@ class LaunchThrottle
             pendingPressMs = -1;
             @pendingVehicle = null;
         }
-        // In Next, the pedal can belong to a new car before MLFeed catches up.
-        if (pedalStartTime > 0 && uint(pedalStartTime) != start) return;
         if (pedal < 0) return; // No vehicle reading.
         if (raceTime < 0) {
             // Turbo can briefly report zero as a held pedal crosses the start.

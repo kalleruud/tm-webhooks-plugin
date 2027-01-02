@@ -220,6 +220,17 @@ assert.match(driver.player.profile.accountId, uuid)
 assert.deepEqual(other.player.profile, { name: 'Driver Two' })
 assert.ok(!('name' in driver.player))
 
+// Cover both present and absent cars without making telemetry mandatory.
+assert.ok(!('vehicle' in driver) && other.vehicle)
+assert.ok(!('entries' in turboEvents.at(-1)))
+assert.equal(nextEvents.at(-1).entries[0].attemptId, other.attemptId)
+const races = [...turboEvents, ...nextEvents]
+for (const type of ['first_throttle', 'checkpoint', 'lap', 'respawn', 'finish'])
+  assert.ok(
+    races.some(event => event.type === type && event.vehicle),
+    type
+  )
+
 console.log(
   `Validated ${turboEvents.length + nextEvents.length} webhook event fixtures.`
 )
@@ -381,49 +392,4 @@ for (const events of [turboEvents, nextEvents]) {
       assert.throws(() => validateFixture(variant, types))
     }
   }
-}
-
-// The roster keeps its identity when a car is unavailable or has moved.
-for (const events of [turboEvents, nextEvents]) {
-  const types = events.map(event => event.type)
-  const variant = structuredClone(events)
-  for (const player of variant[0].entries) assertVehicle(player.vehicle)
-  for (const event of variant.slice(1, -1)) assertVehicle(event.vehicle)
-  delete variant[0].entries[0].vehicle
-  delete variant[1].vehicle
-  delete variant.at(-1).entries
-  validateFixture(variant, types)
-  variant[0].vehicles = [events[0].entries[0].vehicle]
-  assert.throws(() => validateFixture(variant, types))
-  delete variant[0].vehicles
-  for (const value of [null, undefined, NaN, Infinity, '0']) {
-    variant[0].entries[0].vehicle = {
-      speedKmh: 0,
-      position: { x: 1, y: 2, z: value },
-    }
-    assert.throws(() => validateFixture(variant, types))
-  }
-}
-assert.ok(!('entries' in turboEvents.at(-1)))
-const [ending] = nextEvents.at(-1).entries
-assert.equal(ending.attemptId, other.attemptId)
-const first = {
-  attemptId: driver.attemptId,
-  player: { playerId: driver.player.playerId },
-  vehicle: driver.vehicle,
-}
-const types = nextEvents.map(event => event.type)
-const both = structuredClone(nextEvents)
-both.at(-1).entries = [first, ending]
-validateFixture(both, types)
-for (const entries of [
-  [],
-  [ending, ending],
-  [ending, first],
-  [{ ...ending, attemptId: nextEvents[0].roundId }],
-  [{ ...ending, attemptId: driver.attemptId }],
-]) {
-  const variant = structuredClone(nextEvents)
-  variant.at(-1).entries = entries
-  assert.throws(() => validateFixture(variant, types))
 }

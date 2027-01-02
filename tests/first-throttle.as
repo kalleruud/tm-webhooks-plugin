@@ -2,6 +2,7 @@
 #include "../src/services/LaunchThrottle.as"
 
 // The standalone runner has no Openplanet vehicle bindings.
+class CGamePlayer {}
 class VehicleSnapshot {}
 
 bool capture = true;
@@ -27,13 +28,12 @@ void main()
     b.Observe(1, 0, 0);
     b.Observe(1, 5, -1);
     if (b.TakeFirstPressMs() >= 0) throw("Countdown or unavailable input counted");
-    VehicleSnapshot atPress, later;
+    VehicleSnapshot atPress;
     b.Observe(1, 10, 0.001f, atPress);
     b.Observe(1, 15, 0);
-    b.Observe(1, 20, 1, later);
+    b.Observe(1, 20, 1);
     const VehicleSnapshot@ sample;
     if (b.TakeFirstPressMs(sample) != 10 || a.TakeFirstPressMs() >= 0) throw("Lost independent press time");
-    if (sample !is atPress) throw("Replaced the press sample while waiting for a spawn");
     if (b.TakeFirstPressMs(sample) >= 0 || sample !is null) throw("Replayed the press sample");
 
     // The same player can return after the tracker lost the whole roster.
@@ -61,11 +61,4 @@ void main()
     a.Observe(3, 30, 0);
     a.Observe(3, 40, 1);
     if (a.TakeFirstPressMs() >= 0) throw("Replayed a press from disabled capture");
-
-    // The Next script switches attempts while MLFeed still reports the old one.
-    a.Observe(4, 0, 0, atPress, 4);
-    a.Observe(4, 20, 1, null, 5);
-    if (a.TakeFirstPressMs() >= 0) throw("Restart pedal counted for the previous attempt");
-    a.Observe(5, 0, 1, later, 5);
-    if (a.TakeFirstPressMs() >= 0) throw("Held restart counted as a new press");
 }

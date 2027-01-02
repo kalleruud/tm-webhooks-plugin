@@ -9,7 +9,7 @@ class NextGameAdapter : GameAdapter
     uint observationIndex;
     uint replacementObservedAt;
     uint replacementSpawnIndex;
-    array<DriverThrottle@> throttles;
+    array<LaunchThrottle@> throttles;
 
     GameObservation@ Observe()
     {
@@ -67,8 +67,9 @@ class NextGameAdapter : GameAdapter
             LaunchThrottle@ throttle;
             if (raceTime < 0 || readyToStart) {
                 @throttle = ThrottleFor(throttles, smPlayer, smPlayer.User.Id.Value);
-                throttle.Observe(feedPlayer.StartTime, raceTime, ReadNextPlayerThrottle(app, smPlayer),
-                    state.vehicle, script is null ? 0 : script.StartTime);
+                bool staleFeed = script !is null && script.StartTime > 0 && uint(script.StartTime) != feedPlayer.StartTime;
+                float pedal = staleFeed ? -1.0f : ReadNextPlayerThrottle(app, smPlayer);
+                throttle.Observe(feedPlayer.StartTime, raceTime, pedal, state.vehicle);
             }
             if (roundActive && readyToStart && feedPlayer.SpawnIndex != activeSpawnIndex) {
                 replacementCandidateObserved = true;
@@ -91,7 +92,7 @@ class NextGameAdapter : GameAdapter
             if (feedPlayer.Login.Length > 0) player.localId = "" + feedPlayer.LoginMwId.Value;
             player.accountId = feedPlayer.WebServicesUserId;
             state.durationMs = Math::Max(0, raceTime);
-            if (readyToStart && throttle !is null) state.firstThrottleMs = throttle.TakeFirstPressMs(state.firstThrottleVehicle);
+            if (readyToStart) state.firstThrottleMs = throttle.TakeFirstPressMs(state.firstThrottleVehicle);
             state.checkpointDurationMs = Math::Max(0, feedPlayer.LastCpTime);
             state.checkpointIndex = Math::Max(0, feedPlayer.CpCount);
             state.checkpointLapIndex = race.CPCount == 0 ? state.checkpointIndex : state.checkpointIndex % race.CPCount;

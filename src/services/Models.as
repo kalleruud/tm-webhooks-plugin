@@ -23,6 +23,14 @@ class RoundEntry
     PlayerSnapshot player;
     string attemptId;
     const VehicleSnapshot@ vehicle;
+
+    RoundEntry@ WithVehicle(const VehicleSnapshot@ sample) const
+    {
+        RoundEntry snapshot;
+        snapshot = this;
+        @snapshot.vehicle = sample;
+        return snapshot;
+    }
 }
 
 class MapSnapshot
@@ -115,15 +123,6 @@ class CapturedEvent
     array<string> attemptIds;
     string playerId;
     string confirmedName;
-
-    // Copy the frozen identity so later events cannot inherit a start sample.
-    void AddEntry(RoundEntry@ identity, const VehicleSnapshot@ vehicle)
-    {
-        RoundEntry@ snapshot = RoundEntry();
-        snapshot = identity;
-        @snapshot.vehicle = vehicle;
-        entries.InsertLast(snapshot);
-    }
 
     CapturedEvent(const string &in type, EventSession@ session)
     {

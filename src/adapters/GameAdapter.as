@@ -80,18 +80,12 @@ class DriverAttempt
 }
 
 // A delayed press can precede the roster. Discard it if the ID gets reused.
-class DriverThrottle : LaunchThrottle
-{
-    CGamePlayer@ driver;
-    uint playerId;
-}
-
-LaunchThrottle@ ThrottleFor(array<DriverThrottle@>@ players, CGamePlayer@ driver, uint id)
+LaunchThrottle@ ThrottleFor(array<LaunchThrottle@>@ players, CGamePlayer@ driver, uint id)
 {
     uint slot = 0;
     while (slot < players.Length && players[slot].playerId != id) slot++;
     if (slot < players.Length && players[slot].driver is driver) return players[slot];
-    DriverThrottle@ input = DriverThrottle();
+    LaunchThrottle@ input = LaunchThrottle();
     @input.driver = driver;
     input.playerId = id;
     if (slot == players.Length) players.InsertLast(input);

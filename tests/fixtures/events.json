@@ -22,15 +22,7 @@
             "login": "player-one"
           }
         },
-        "attemptId": "657ac0da-d1d5-4071-94f8-99dc0917636b",
-        "vehicle": {
-          "speedKmh": 0,
-          "position": {
-            "x": 32,
-            "y": 8,
-            "z": 64
-          }
-        }
+        "attemptId": "657ac0da-d1d5-4071-94f8-99dc0917636b"
       }
     ],
     "map": {
@@ -71,15 +63,7 @@
     "player": {
       "playerId": "6799a01b-238b-44a4-9cb3-f9df73d5f5c7"
     },
-    "attemptId": "657ac0da-d1d5-4071-94f8-99dc0917636b",
-    "vehicle": {
-      "speedKmh": 0,
-      "position": {
-        "x": 32,
-        "y": 8,
-        "z": 64
-      }
-    }
+    "attemptId": "657ac0da-d1d5-4071-94f8-99dc0917636b"
   },
   {
     "schemaVersion": "1.1.0",
@@ -103,15 +87,7 @@
       "checkpointLapIndex": 1,
       "lapNumber": 1
     },
-    "attemptId": "657ac0da-d1d5-4071-94f8-99dc0917636b",
-    "vehicle": {
-      "speedKmh": 180,
-      "position": {
-        "x": 32,
-        "y": 8.5,
-        "z": 256
-      }
-    }
+    "attemptId": "657ac0da-d1d5-4071-94f8-99dc0917636b"
   },
   {
     "schemaVersion": "1.1.0",

@@ -8,6 +8,15 @@ class TrackedPlayer
     bool scoreHandled;
     uint checkpointIndex;
     uint respawnCount = NO_RESPAWN_COUNT;
+
+    // The first available reading establishes a baseline, even while paused.
+    uint AdvanceRespawns(uint count)
+    {
+        if (count == NO_RESPAWN_COUNT) return 0;
+        uint previous = respawnCount == NO_RESPAWN_COUNT ? count : respawnCount;
+        respawnCount = Math::Max(previous, count);
+        return respawnCount - previous;
+    }
 }
 
 class RoundTracker
@@ -67,10 +76,7 @@ class RoundTracker
             if (previous is null) continue;
             lastDurationMs = Math::Max(lastDurationMs, state.durationMs);
             previous.checkpointIndex = Math::Max(previous.checkpointIndex, state.checkpointIndex);
-            if (state.respawnCount != NO_RESPAWN_COUNT &&
-                (previous.respawnCount == NO_RESPAWN_COUNT || state.respawnCount > previous.respawnCount)) {
-                previous.respawnCount = state.respawnCount;
-            }
+            previous.AdvanceRespawns(state.respawnCount);
             if (state.finished) previous.finishedWhilePaused = true;
         }
     }
@@ -78,6 +84,7 @@ class RoundTracker
     void Start(GameObservation@ observation)
     {
         array<TrackedPlayer@> starters;
+        array<RoundEntry@> entries;
         for (uint i = 0; i < observation.playerStates.Length; i++) {
             auto state = observation.playerStates[i];
             auto starter = FindRacer(state, true);
@@ -89,7 +96,7 @@ class RoundTracker
             if (observation.unverifiedSharedRacer) {
                 entry.player.playerId = CreateUuidV4();
             }
-            @entry.vehicle = state.vehicle;
+            entries.InsertLast(entry.WithVehicle(state.vehicle));
             starters.InsertLast(starter);
         }
         if (starters.IsEmpty()) return;
@@ -99,11 +106,7 @@ class RoundTracker
         turnId = observation.turnId;
         lastDurationMs = 0;
         CapturedEvent@ event = NewEvent("round_start", 0);
-        for (uint i = 0; i < tracked.Length; i++) {
-            auto entry = tracked[i].entry;
-            event.AddEntry(entry, entry.vehicle);
-            @entry.vehicle = null;
-        }
+        event.entries = entries;
         @roundMap = observation.map;
         if (roundMap !is null) @roundMap.landmarks = ReadMapLandmarks();
         @event.map = observation.map;
@@ -149,17 +152,10 @@ class RoundTracker
                 EmitPlayerEvent(type, previous.entry, state, eventDurationMs, state.vehicle);
                 previous.finishEmitted = state.finished;
             }
-            if (state.respawnCount != NO_RESPAWN_COUNT) {
-                // A first observation mid-race establishes a baseline. Only the
-                // last action in a counter jump has an observable destination.
-                if (previous.respawnCount == NO_RESPAWN_COUNT) {
-                    previous.respawnCount = state.respawnCount;
-                }
-                while (previous.respawnCount < state.respawnCount) {
-                    previous.respawnCount++;
-                    EmitPlayerEvent("respawn", previous.entry, state, state.durationMs,
-                        previous.respawnCount == state.respawnCount ? state.vehicle : null);
-                }
+            // Only the last respawn in a jump has an observable destination.
+            uint respawns = previous.AdvanceRespawns(state.respawnCount);
+            for (uint remaining = respawns; remaining > 0; remaining--) {
+                EmitPlayerEvent("respawn", previous.entry, state, state.durationMs, remaining == 1 ? state.vehicle : null);
             }
         }
     }
@@ -194,7 +190,7 @@ class RoundTracker
                 auto state = observation.endingPlayers[j];
                 if (!driver.attempt.Matches(state.attempt)) continue;
                 lastDurationMs = Math::Max(lastDurationMs, state.durationMs);
-                if (event !is null && state.vehicle !is null) event.AddEntry(driver.entry, state.vehicle);
+                if (event !is null && state.vehicle !is null) event.entries.InsertLast(driver.entry.WithVehicle(state.vehicle));
                 break;
             }
         }

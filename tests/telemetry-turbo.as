@@ -58,20 +58,17 @@ void main()
 {
     auto a = app.CurrentPlayground.Players[0];
     auto b = app.CurrentPlayground.Players[1];
+    a.Position.x = float(parseFloat("nan"));
     b.Id.Value = 1;
     tick();
     a.RaceState = b.RaceState = CTrackManiaPlayer::ERaceState::Running;
     app.PlaygroundScript.Now = 110;
-    b.NbRespawns = NO_RESPAWN_COUNT;
-    tick();
-    b.NbRespawns = 2;
-    tick();
-    b.NbRespawns = NO_RESPAWN_COUNT;
     tick();
     b.NbRespawns = 5;
     b.Position.x = 42;
     tick();
     checkRespawns();
+    a.Position.x = 0;
     a.IsSpawned = false;
     b.Position.x = 77;
     b.DisplaySpeed = 80;

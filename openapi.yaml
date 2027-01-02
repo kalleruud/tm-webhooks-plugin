@@ -226,7 +226,7 @@ components:
               type: integer
               format: int64
               minimum: 0
-              description: Elapsed race time in milliseconds. For round_end, the greatest valid time for the original roster, including the ending frame when available.
+              description: Elapsed race time in milliseconds. For round_end, the highest time for the starting roster. Next uses MLFeed during play and the matching script clock at the end.
     Source:
       type: object
       additionalProperties: true
@@ -327,11 +327,11 @@ components:
                   $ref: '#/components/schemas/Profile'
         attemptId:
           $ref: '#/components/schemas/AttemptId'
-    EndEntry:
+    AttemptEntry:
+      description: The starting entry with only playerId retained on the player.
       allOf:
         - $ref: '#/components/schemas/Entry'
         - type: object
-          required: [vehicle]
           properties:
             player:
               properties:
@@ -340,21 +340,7 @@ components:
     PlayerEvent:
       allOf:
         - $ref: '#/components/schemas/TimedRaceEvent'
-        - type: object
-          required: [player, attemptId]
-          properties:
-            vehicle:
-              $ref: '#/components/schemas/Vehicle'
-            player:
-              description: Only the playerId from the corresponding starting entry.
-              allOf:
-                - $ref: '#/components/schemas/Player'
-                - type: object
-                  properties:
-                    name: false
-                    profile: false
-            attemptId:
-              $ref: '#/components/schemas/AttemptId'
+        - $ref: '#/components/schemas/AttemptEntry'
     Checkpoint:
       type: object
       additionalProperties: true
@@ -545,6 +531,7 @@ components:
           additionalProperties: true
           required: [type, entries, map, mode]
           properties:
+            vehicle: false
             type:
               type: string
               minLength: 1
@@ -556,7 +543,7 @@ components:
               minItems: 1
               items:
                 $ref: '#/components/schemas/Entry'
-              description: One entry per starting player. Array length gives the player count. Later player events repeat player.playerId and attemptId.
+              description: One entry per captured starter. Next skips drivers with duplicate display names.
             map:
               oneOf:
                 - $ref: '#/components/schemas/Map'
@@ -602,9 +589,8 @@ components:
                 Possible values are `checkpoint` when the player validates an
                 intermediate checkpoint, `lap` when the player starts a new lap,
                 `respawn` when a respawn is detected, and `finish` when the player
-                finishes the round. Respawn uses Turbo NbRespawns or Next
-                CurrentRaceRespawns. Requests alone do not count. Only the last
-                action in a counter jump can include the observed destination.
+                finishes the round. Only the last respawn in a counter jump can
+                include the observed destination.
             checkpoint:
               $ref: '#/components/schemas/Checkpoint'
     RoundEndEvent:
@@ -614,6 +600,7 @@ components:
           additionalProperties: true
           required: [type, endReason]
           properties:
+            vehicle: false
             type:
               type: string
               minLength: 1
@@ -623,7 +610,8 @@ components:
               type: array
               minItems: 1
               items:
-                $ref: '#/components/schemas/EndEntry'
+                $ref: '#/components/schemas/AttemptEntry'
+                required: [vehicle]
               description: Fresh samples for observable cars in starting order. Omitted when none remain.
             endReason:
               type: string
@@ -661,6 +649,7 @@ components:
         - type: object
           required: [player]
           properties:
+            vehicle: false
             type:
               type: string
               enum: [player_name]

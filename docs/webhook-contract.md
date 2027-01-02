@@ -88,9 +88,10 @@ event types share one sequence. A `player_name` can precede the first
 ### Round
 
 Everyone starting the same timed race shares a top-level `roundId` (UUID v4).
-Count the starting players with `round_start.entries.length`. Each player has
+Count captured players with `round_start.entries.length`. Each player has
 a separate [attempt](#attempt). A `finish` records one player's result.
-The `round_end` event closes the round for everyone.
+`round_end` closes the round. Next skips drivers with duplicate MLFeed
+display names and emits no round if it cannot identify any starters.
 
 | Example                                        | Rounds | Attempts |
 | ---------------------------------------------- | -----: | -------: |
@@ -117,23 +118,15 @@ player leaves.
 
 ### Vehicle
 
-Round events keep samples with each driver's identity in `entries[].vehicle`.
-Individual race events carry `vehicle` alongside `player` and `attemptId`.
-A Hot Seat score can include a fresh sample for its single verified attempt.
-Name events and Arcade scores have no single observable attempt.
-
 | Field      | Type                 | Description             | Rules                                                             |
 | ---------- | -------------------- | ----------------------- | ----------------------------------------------------------------- |
 | `speedKmh` | non-negative integer | Displayed speed in km/h | Required, including zero                                          |
 | `position` | Position             | World coordinates       | Required, with finite numeric `x`, `y` and `z` in game axis order |
 
-The plugin copies `DisplaySpeed` and `Position` from the spawned
-`CTrackManiaPlayer` in Turbo or the driver's spawned `CSmScriptPlayer` in
-Next with entity state available. The sample describes the observation that
-triggered the event. A checkpoint or finish time can refer to an earlier
-crossing. A missing car, invalid position or different attempt leaves the
-sample absent. In particular, `round_end` never reuses the finish sample or
-reports a replacement car.
+The plugin reads `DisplaySpeed` and `Position` from the spawned driver
+when it observes the event, which can be after a timed crossing. It omits
+`vehicle` for missing cars, invalid coordinates and mismatched attempts.
+Name events and Arcade scores omit telemetry.
 
 ### Player
 
@@ -405,7 +398,6 @@ a replacement spawn later, the sample still comes from the press.
   "player": {
     "playerId": "6799a01b-238b-44a4-9cb3-f9df73d5f5c7"
   },
-  "vehicle": { "speedKmh": 0, "position": { "x": 32, "y": 8, "z": 64 } },
   "attemptId": "657ac0da-d1d5-4071-94f8-99dc0917636b"
 }
 ```
@@ -426,12 +418,9 @@ a replacement spawn later, the sample still comes from the press.
 | `attemptId`      | UUID string         | Run by this player             | Required, matches the same starting entry    |
 | `checkpoint`     | Checkpoint          | Checkpoint state for the event | Required                                     |
 
-For `respawn`, `vehicle.position` is the observed destination. Turbo uses
-`NbRespawns` and Next uses the spawned script player's `CurrentRaceRespawns`.
-An MLFeed request alone does not establish a respawn. The first available
-counter reading establishes a baseline. If the count advances by several,
-only the last event can include the observed vehicle. The observation can
-follow the actual reset, so the coordinates can differ from the map landmark.
+The first `NbRespawns` (Turbo) or `CurrentRaceRespawns` (Next) sets the
+baseline. Requests alone do not count. Only the last `respawn` in a jump
+can include `vehicle.position`, the observed destination after the reset.
 
 #### Example
 
@@ -465,20 +454,11 @@ follow the actual reset, so the coordinates can differ from the map landmark.
 
 ### `round_end`
 
-Emitted when capture of the round ends. Each ending entry contains the
-original `player.playerId`, `attemptId` and a fresh `vehicle`.
-Only observable cars are included, in starting order. Match each entry to
-`round_start.entries` by `attemptId`. If no cars remain, the event omits
-`entries`.
-Next can still read a spawned car from the original driver's script after
-MLFeed removes the race record. A replacement attempt cannot supply a sample.
+Match observable cars to starters by `attemptId`. The event preserves
+starting order and omits `entries` when no cars are observable.
 
-`durationMs` is the greatest race time observed for the original roster,
-including the ending frame. Turbo uses the playground clock minus the
-driver's start time. Next uses the matching spawned script's nonnegative
-`CurrentRaceTime` at the end. If the clock is unavailable or has reset,
-the last observed time is retained. Vehicle samples always come from the
-ending frame.
+`durationMs` keeps the highest time for the starting roster even if the clock resets.
+Next reads MLFeed during play and the matching driver's script at round end.
 
 | Additional field | Type              | Description                     | Rules                                             |
 | ---------------- | ----------------- | ------------------------------- | ------------------------------------------------- |
@@ -487,10 +467,9 @@ ending frame.
 
 - **Turbo** reports elimination and an unfinished Arcade attempt that consumes
   a credit as `aborted`. The end-turn button also closes the entire turn.
-  Phase and credit updates can lag a reset, so the plugin waits up to 250 ms
-  to distinguish an abort from a restart. The wait does not advance the
-  race clock. Any vehicle sample comes from the frame that confirms the end.
-  The plugin reports `unknown` if the evidence remains inconclusive.
+  Arcade waits up to 250 ms for credit or phase changes before reporting
+  `unknown`. The clock stops at the first inactive frame. The plugin samples
+  the car when it confirms the outcome.
 - **Next** reports a captured finish as `completed`, a stable replacement
   spawn as `restarted` and other exits as `aborted`.
 

@@ -58,6 +58,7 @@ NextGameAdapter adapter;
 void delayedPress(bool replaceDriver)
 {
     events.resize(0);
+    VehicleState::vis.AsyncState.InputGasPedal = 0;
     app.CurrentPlayground.Players.resize(1);
     auto driver = app.CurrentPlayground.Players[0];
     driver.User.Name = "a";
@@ -69,9 +70,14 @@ void delayedPress(bool replaceDriver)
     feed.StartTime = driver.ScriptAPI.StartTime = replaceDriver ? 500 : 400;
     feed.SpawnIndex++;
     tick();
+    // The script changes cars before MLFeed. Ignore the new pedal on the old attempt.
+    driver.ScriptAPI.StartTime += 10;
+    VehicleState::vis.AsyncState.InputGasPedal = 1;
+    tick();
+    if (events.length() != 1) throw("Restart pedal counted for the previous attempt");
     feed.SpawnIndex++;
-    feed.StartTime += 10;
-    driver.ScriptAPI.StartTime = feed.StartTime;
+    feed.StartTime = driver.ScriptAPI.StartTime;
+    VehicleState::vis.AsyncState.InputGasPedal = 0;
     tick();
     driver.ScriptAPI.DisplaySpeed = 70;
     VehicleState::vis.AsyncState.InputGasPedal = 1;
@@ -83,7 +89,6 @@ void delayedPress(bool replaceDriver)
         driver.ScriptAPI.StartTime = feed.StartTime;
     }
     driver.ScriptAPI.DisplaySpeed = 42;
-    VehicleState::vis.AsyncState.InputGasPedal = 0;
     tick();
     if (events.length() < 3 || events[2].eventType != "round_start") throw("Missing replacement round");
     if (replaceDriver) {
@@ -102,10 +107,18 @@ void main()
     auto b = app.CurrentPlayground.Players[1];
     a.User.Name = "a";
     b.User.Name = "b";
+    a.ScriptAPI.Position.x = float(parseFloat("nan"));
     b.User.Id.Value = 1;
     MLFeed::data.b.Login = "b";
     MLFeed::data.b.LoginMwId.Value = 1;
     Setting_EndpointUrl = "";
+    CSmPlayer duplicate;
+    duplicate.User.Name = a.User.Name;
+    duplicate.User.Id.Value = 2;
+    app.CurrentPlayground.Players.insertLast(duplicate);
+    auto visible = adapter.Observe().playerStates;
+    if (visible.length() != 1 || visible[0].player.profileName != "b") throw("Ambiguous feed owner");
+    app.CurrentPlayground.Players.resize(2);
     tick();
     Setting_EndpointUrl = "test";
     MLFeed::data.missing = true;
@@ -114,13 +127,10 @@ void main()
     MLFeed::data.missing = false;
     b.ScriptAPI.CurrentRaceRespawns = NO_RESPAWN_COUNT;
     tick();
-    b.ScriptAPI.CurrentRaceRespawns = 2;
-    tick();
     MLFeed::data.missing = true;
     tick();
     MLFeed::data.missing = false;
     MLFeed::data.b.NbRespawnsRequested = 1;
-    b.ScriptAPI.CurrentRaceRespawns = NO_RESPAWN_COUNT;
     tick();
     if (events.length() != 1 || events[0].entries.length() != 2) throw("Lost roster or counted a request");
     MLFeed::data.b.LoginMwId.Value = 2;
@@ -131,6 +141,7 @@ void main()
     b.ScriptAPI.Position.x = 42;
     tick();
     checkRespawns();
+    a.ScriptAPI.Position.x = 0;
     MLFeed::data.b.IsFinished = true;
     MLFeed::data.b.CpCount = 1;
     tick();

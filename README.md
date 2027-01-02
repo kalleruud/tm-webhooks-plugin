@@ -37,9 +37,6 @@ Starting entries separate the confirmed `player.name` from the game's
 `player.profile.name`. Later player race events send only `player.playerId`
 and `attemptId` to identify the run.
 
-A spawned car's [speed and position](docs/webhook-contract.md#vehicle) appear in
-`entries[].vehicle` on round events and in `vehicle` on individual race events.
-
 Events can arrive out of order or more than once. Deduplicate by `eventId` and
 sort by `sequence` within each `sessionId`. Rounds, names and scores share
 one sequence until the local game, map, mode or Hot Seat roster changes. Delivery retries
@@ -49,7 +46,8 @@ until a `2xx` response. Unloading the plugin or exiting discards pending events.
 
 When present, `durationMs` uses the in-game clock.
 
-- `round_start` omits `durationMs`. `round_end` uses the last observed race time.
+- `round_start` omits `durationMs`. [`round_end`](docs/webhook-contract.md#round_end)
+  keeps the highest race time for the starting roster.
 - `first_throttle` and `respawn` use the first frame showing the change. Missing
   readings can delay detection. Holding throttle through the start suppresses
   `first_throttle` for that attempt.

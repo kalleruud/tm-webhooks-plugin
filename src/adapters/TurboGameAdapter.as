@@ -8,7 +8,7 @@ class TurboGameAdapter : GameAdapter
     bool roundCompleted;
     string pendingEndReason;
     string launchModeHint;
-    array<DriverThrottle@> throttles;
+    array<LaunchThrottle@> throttles;
     int arcadeRoundCredits = -1;
     bool observedRound;
     bool waitingForEnd;
@@ -95,20 +95,20 @@ class TurboGameAdapter : GameAdapter
                 activeRoundKey = "";
                 continue;
             }
-            if ((!playingSequence || tmPlayer.RaceState == CTrackManiaPlayer::ERaceState::Eliminated) &&
-                session.mapUid + ":" + tmPlayer.RaceStartTime == observation.roundKey) {
+            string candidateRoundKey = session.mapUid + ":" + tmPlayer.RaceStartTime;
+            bool eliminated = tmPlayer.RaceState == CTrackManiaPlayer::ERaceState::Eliminated;
+            if ((!playingSequence || eliminated) && candidateRoundKey == observation.roundKey) {
                 // Once Arcade is waiting for credits only the car can change.
                 uint clock = waitingForEnd ? uint(0) : app.PlaygroundScript.Now;
                 observation.endingPlayers.InsertLast(ReadTurboVehicle(tmPlayer, clock));
             }
-            if (tmPlayer.RaceState == CTrackManiaPlayer::ERaceState::Eliminated) {
+            if (eliminated) {
                 if (activeRoundKey.Length > 0) pendingEndReason = "aborted";
                 continue;
             }
             bool racing = tmPlayer.RaceState == CTrackManiaPlayer::ERaceState::Running ||
                 tmPlayer.RaceState == CTrackManiaPlayer::ERaceState::Finished;
             if (!racing || tmPlayer.RaceStartTime == 0) continue;
-            string candidateRoundKey = session.mapUid + ":" + tmPlayer.RaceStartTime;
             // A missing UI can bridge the same timer but cannot start a race.
             bool continuing = uiConfig is null && observedRound && candidateRoundKey == activeRoundKey;
             if (!playingSequence && !continuing) continue;

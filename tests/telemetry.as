@@ -13,7 +13,7 @@ uint serial;
 string CreateUuidV4() { return "id-" + serial++; }
 string OccurredAtUtc() { return ""; }
 MapLandmarks@ ReadMapLandmarks() { return null; }
-bool IsFinitePosition(const vec3 &in) { return true; }
+bool IsFinitePosition(const vec3 &in p) { return p.x == p.x; } // Reject the NaN test input.
 array<CapturedEvent@> events;
 class WebhookDelivery { void Enqueue(CapturedEvent@ event) { events.insertLast(event); } }
 RoundTracker tracker(WebhookDelivery());
@@ -22,6 +22,7 @@ void tick() { tracker.Update(adapter.Observe()); }
 void checkRespawns()
 {
     if (events.length() != 4 || events[0].eventType != "round_start") throw("Invalid baseline or jump");
+    if (events[0].entries[0].vehicle !is null) throw("Reported invalid coordinates");
     for (uint i = 1; i <= 3; i++) {
         if (events[i].eventType != "respawn") throw("Expected respawn");
         if ((events[i].vehicle !is null) != (i == 3)) throw("Reused destination");
