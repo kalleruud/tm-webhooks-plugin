@@ -151,6 +151,7 @@ class TurboHotSeatCapture
             // owns this result. Do not relabel earlier serialized payloads.
             CapturedEvent@ event = NewEvent("score", owner.id);
             event.durationMs = uint(state.finishDurationMs);
+            if (state.player.playerId == owner.id) @event.vehicle = state.vehicle;
             event.attemptIds.InsertLast(tracked.entry.attemptId);
             event.confirmedName = owner.name;
             delivery.Enqueue(event);

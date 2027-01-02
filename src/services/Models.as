@@ -22,6 +22,15 @@ class RoundEntry
 {
     PlayerSnapshot player;
     string attemptId;
+    const VehicleSnapshot@ vehicle;
+
+    RoundEntry@ WithVehicle(const VehicleSnapshot@ sample) const
+    {
+        RoundEntry snapshot;
+        snapshot = this;
+        @snapshot.vehicle = sample;
+        return snapshot;
+    }
 }
 
 class MapSnapshot
@@ -48,9 +57,19 @@ class ModeSnapshot
     string modeType;
 }
 
+class VehicleSnapshot
+{
+    uint speedKmh;
+    vec3 position;
+}
+
+const uint NO_RESPAWN_COUNT = 0xffffffff;
+
 class PlayerObservation
 {
-    CGamePlayer@ racer;
+    const DriverAttempt@ attempt;
+    const VehicleSnapshot@ vehicle;
+    const VehicleSnapshot@ firstThrottleVehicle;
     PlayerSnapshot@ player = PlayerSnapshot();
     uint durationMs;
     int checkpointDurationMs = -1;
@@ -59,7 +78,7 @@ class PlayerObservation
     uint checkpointIndex;
     uint checkpointLapIndex;
     uint lapNumber = 1;
-    uint respawnCount;
+    uint respawnCount = NO_RESPAWN_COUNT;
     bool finished;
     int theoreticalDurationMs = -1;
     int lostMs = -1;
@@ -75,17 +94,9 @@ class GameObservation
     string roundKey; // Adapter timer or spawn key used to detect a new round.
     string endReason = "unknown";
     array<PlayerObservation@> playerStates;
+    array<PlayerObservation@> endingPlayers;
     MapSnapshot@ map;
     ModeSnapshot@ mode;
-
-    PlayerObservation@ AddPlayer(CGamePlayer@ racer)
-    {
-        PlayerObservation@ state = PlayerObservation();
-        @state.racer = racer;
-        state.player.playerId = session.PlayerId(racer);
-        playerStates.InsertLast(state);
-        return state;
-    }
 }
 
 class CapturedEvent
@@ -99,6 +110,7 @@ class CapturedEvent
     string occurredAt;
     uint durationMs;
     RoundEntry@ entry;
+    const VehicleSnapshot@ vehicle;
     array<RoundEntry@> entries;
     MapSnapshot@ map;
     ModeSnapshot@ mode;

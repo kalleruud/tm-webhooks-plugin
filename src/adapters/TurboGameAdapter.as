@@ -80,10 +80,11 @@ class TurboGameAdapter : GameAdapter
         bool playingSequence = uiConfig !is null &&
             (uiConfig.UISequence == CGamePlaygroundUIConfig::EUISequence::Playing ||
             uiConfig.UISequence == CGamePlaygroundUIConfig::EUISequence::EndRound);
+        observation.roundKey = activeRoundKey;
         for (uint i = 0; i < playground.Players.Length; i++) {
             auto tmPlayer = cast<CTrackManiaPlayer>(playground.Players[i]);
             if (tmPlayer is null || tmPlayer.EnableOnlineMode || tmPlayer.AutoPilotEnabled) continue;
-            auto throttle = ThrottleFor(throttles, tmPlayer.Id.Value);
+            auto throttle = ThrottleFor(throttles, tmPlayer, tmPlayer.Id.Value);
             if (tmPlayer.RaceState == CTrackManiaPlayer::ERaceState::BeforeStart) {
                 throttle.Observe(tmPlayer.RaceStartTime, -1, tmPlayer.InputGasPedal);
                 if (activeRoundKey.Length > 0) {
@@ -94,14 +95,20 @@ class TurboGameAdapter : GameAdapter
                 activeRoundKey = "";
                 continue;
             }
-            if (tmPlayer.RaceState == CTrackManiaPlayer::ERaceState::Eliminated) {
+            string candidateRoundKey = session.mapUid + ":" + tmPlayer.RaceStartTime;
+            bool eliminated = tmPlayer.RaceState == CTrackManiaPlayer::ERaceState::Eliminated;
+            if ((!playingSequence || eliminated) && candidateRoundKey == observation.roundKey) {
+                // Once Arcade is waiting for credits only the car can change.
+                uint clock = waitingForEnd ? uint(0) : app.PlaygroundScript.Now;
+                observation.endingPlayers.InsertLast(ReadTurboVehicle(tmPlayer, clock));
+            }
+            if (eliminated) {
                 if (activeRoundKey.Length > 0) pendingEndReason = "aborted";
                 continue;
             }
             bool racing = tmPlayer.RaceState == CTrackManiaPlayer::ERaceState::Running ||
                 tmPlayer.RaceState == CTrackManiaPlayer::ERaceState::Finished;
             if (!racing || tmPlayer.RaceStartTime == 0) continue;
-            string candidateRoundKey = session.mapUid + ":" + tmPlayer.RaceStartTime;
             // A missing UI can bridge the same timer but cannot start a race.
             bool continuing = uiConfig is null && observedRound && candidateRoundKey == activeRoundKey;
             if (!playingSequence && !continuing) continue;
@@ -116,17 +123,14 @@ class TurboGameAdapter : GameAdapter
                 if (ReadArcadeEndState(app, phase, credits)) arcadeRoundCredits = credits;
             }
             if (candidateRoundKey != activeRoundKey) continue;
-            auto state = observation.AddPlayer(playground.Players[i]);
-            auto player = state.player;
-            player.profileName = tmPlayer.Name;
-            player.login = tmPlayer.Login;
-
-            state.durationMs = app.PlaygroundScript.Now > tmPlayer.RaceStartTime
-                ? app.PlaygroundScript.Now - tmPlayer.RaceStartTime
-                : 0;
+            auto state = ReadTurboVehicle(tmPlayer, app.PlaygroundScript.Now);
+            observation.playerStates.InsertLast(state);
+            state.player.playerId = session.PlayerId(tmPlayer);
+            state.player.profileName = tmPlayer.Name;
+            state.player.login = tmPlayer.Login;
             throttle.Observe(tmPlayer.RaceStartTime,
-                app.PlaygroundScript.Now < tmPlayer.RaceStartTime ? -1 : int(state.durationMs), tmPlayer.InputGasPedal);
-            state.firstThrottleMs = throttle.TakeFirstPressMs();
+                app.PlaygroundScript.Now < tmPlayer.RaceStartTime ? -1 : int(state.durationMs), tmPlayer.InputGasPedal, state.vehicle);
+            state.firstThrottleMs = throttle.TakeFirstPressMs(state.firstThrottleVehicle);
             state.respawnCount = tmPlayer.NbRespawns;
             state.finished = tmPlayer.RaceState == CTrackManiaPlayer::ERaceState::Finished;
             state.lapNumber = tmPlayer.CurLapIndex == 0 ? uint(1) : tmPlayer.CurLapIndex;
@@ -226,6 +230,15 @@ CGamePlaygroundUIConfig@ TurboLocalUI(CGamePlaygroundScript@ script)
 {
     if (script.UIManager is null) return null;
     return script.UIManager.LocalPlayerConfig;
+}
+
+PlayerObservation@ ReadTurboVehicle(CTrackManiaPlayer@ driver, uint now)
+{
+    PlayerObservation@ state = PlayerObservation();
+    @state.attempt = DriverAttempt(driver, driver.Id.Value, driver.RaceStartTime);
+    if (now > driver.RaceStartTime) state.durationMs = now - driver.RaceStartTime;
+    if (driver.IsSpawned) @state.vehicle = CaptureVehicle(driver.DisplaySpeed, driver.Position);
+    return state;
 }
 
 MapSnapshot@ ReadTurboMap(CGameManiaPlanet@ app)

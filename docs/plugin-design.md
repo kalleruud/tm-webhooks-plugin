@@ -36,7 +36,7 @@ the session.
 
 Each session assigns [player IDs](webhook-contract.md#player-id-lifetime)
 and sequences every event. `RoundTracker` keeps the original session and
-matches entries by engine handle even when the roster shrinks.
+matches attempts by engine handle, engine ID and start time.
 
 ### Player metadata
 
@@ -76,13 +76,13 @@ follow the in-game timer, including pauses. Delivery delays affect neither.
 
 ## Round Lifecycle
 
-- Freeze the entries and any Arcade `turnId` at `round_start`. Keep them through `round_end`.
+- Freeze identity and any Arcade `turnId` at `round_start`. Sample the vehicle at each event.
 - Emit [`first_throttle`](webhook-contract.md#first_throttle) once per eligible attempt.
 - Emit [checkpoint and lap events](webhook-contract.md#checkpoint-lap-respawn-and-finish)
   only on validation changes. Use the [checkpoint indices](webhook-contract.md#checkpoint)
   for the current lap.
-- Count every respawn, including repeats at the same destination. Respawning
-  at the start with the timer running preserves the attempt.
+- Count increases after the first valid respawn reading, including repeats
+  at the same destination. Respawns preserve the attempt while the timer runs.
 - Emit at most one `finish` per player on the final crossing. Some modes
   allow only the winner to finish.
 - Close the round with one [`round_end`](webhook-contract.md#round_end) after all observed

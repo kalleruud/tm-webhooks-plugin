@@ -226,7 +226,7 @@ components:
               type: integer
               format: int64
               minimum: 0
-              description: Elapsed race time in milliseconds. For round_end, the last observed race time.
+              description: Elapsed race time in milliseconds. For round_end, the highest time for the starting roster. Next uses MLFeed during play and the matching script clock at the end.
     Source:
       type: object
       additionalProperties: true
@@ -297,10 +297,27 @@ components:
       type: string
       format: uuid
       description: One player's run. Respawns keep the ID and a timer restart assigns a fresh UUID.
+    Vehicle:
+      type: object
+      additionalProperties: true
+      required: [speedKmh, position]
+      description: >-
+        Spawned car at event observation, which can be later than a timed
+        crossing. Omitted when no valid same-driver, same-attempt sample exists.
+      properties:
+        speedKmh:
+          type: integer
+          minimum: 0
+          description: Game DisplaySpeed in km/h, including zero.
+        position:
+          $ref: '#/components/schemas/Position'
+          description: For respawn, the observed destination after the counter advances.
     Entry:
       type: object
       required: [player, attemptId]
       properties:
+        vehicle:
+          $ref: '#/components/schemas/Vehicle'
         player:
           allOf:
             - $ref: '#/components/schemas/Player'
@@ -310,22 +327,20 @@ components:
                   $ref: '#/components/schemas/Profile'
         attemptId:
           $ref: '#/components/schemas/AttemptId'
+    AttemptEntry:
+      description: The starting entry with only playerId retained on the player.
+      allOf:
+        - $ref: '#/components/schemas/Entry'
+        - type: object
+          properties:
+            player:
+              properties:
+                name: false
+                profile: false
     PlayerEvent:
       allOf:
         - $ref: '#/components/schemas/TimedRaceEvent'
-        - type: object
-          required: [player, attemptId]
-          properties:
-            player:
-              description: Only the playerId from the corresponding starting entry.
-              allOf:
-                - $ref: '#/components/schemas/Player'
-                - type: object
-                  properties:
-                    name: false
-                    profile: false
-            attemptId:
-              $ref: '#/components/schemas/AttemptId'
+        - $ref: '#/components/schemas/AttemptEntry'
     Checkpoint:
       type: object
       additionalProperties: true
@@ -516,6 +531,7 @@ components:
           additionalProperties: true
           required: [type, entries, map, mode]
           properties:
+            vehicle: false
             type:
               type: string
               minLength: 1
@@ -527,7 +543,7 @@ components:
               minItems: 1
               items:
                 $ref: '#/components/schemas/Entry'
-              description: One entry per starting player. Array length gives the player count. Later player events repeat player.playerId and attemptId.
+              description: One entry per captured starter. Next skips drivers with duplicate display names.
             map:
               oneOf:
                 - $ref: '#/components/schemas/Map'
@@ -557,7 +573,7 @@ components:
                 Emitted once per player on the first positive throttle reading
                 of the race unless the last valid countdown sample or first
                 valid race sample was positive. A restart re-arms it. Laps and
-                respawns do not.
+                respawns do not. The sample is from the press even if Next confirms a replacement spawn later.
     PlayerCheckpointEvent:
       allOf:
         - $ref: '#/components/schemas/PlayerEvent'
@@ -573,7 +589,8 @@ components:
                 Possible values are `checkpoint` when the player validates an
                 intermediate checkpoint, `lap` when the player starts a new lap,
                 `respawn` when a respawn is detected, and `finish` when the player
-                finishes the round.
+                finishes the round. Only the last respawn in a counter jump can
+                include the observed destination.
             checkpoint:
               $ref: '#/components/schemas/Checkpoint'
     RoundEndEvent:
@@ -583,11 +600,19 @@ components:
           additionalProperties: true
           required: [type, endReason]
           properties:
+            vehicle: false
             type:
               type: string
               minLength: 1
               enum: [round_end]
               description: Closes the round for all players.
+            entries:
+              type: array
+              minItems: 1
+              items:
+                $ref: '#/components/schemas/AttemptEntry'
+                required: [vehicle]
+              description: Fresh samples for observable cars in starting order. Omitted when none remain.
             endReason:
               type: string
               minLength: 1
@@ -598,7 +623,8 @@ components:
                 before completion (including the Trackmania Turbo arcade end-turn button; standard arcade
                 uses its postgame/final phase or consumed credit to distinguish this from a restart), and
                 `unknown` when no more specific reason is available. Standard arcade can wait
-                up to 250 ms for delayed phase/credit state before emitting round_end. Trackmania
+                up to 250 ms for delayed phase/credit state before emitting round_end.
+                This wait does not advance durationMs. Vehicle samples remain current. Trackmania
                 Next uses completed for a captured finish, restarted for a stable
                 replacement spawn, and aborted for other exits.
     NameOrScoreEvent:
@@ -623,6 +649,7 @@ components:
         - type: object
           required: [player]
           properties:
+            vehicle: false
             type:
               type: string
               enum: [player_name]
@@ -660,10 +687,14 @@ components:
             properties:
               player: { properties: { name: true }, required: [name] }
               durationMs: false
+              vehicle: false
           else:
             required: [durationMs]
             properties:
               durationMs: true
+              vehicle:
+                $ref: '#/components/schemas/Vehicle'
+                description: Hot Seat only, when the same spawned driver is observable at score capture.
               attemptIds: { maxItems: 1 }
     ErrorResponse:
       type: object

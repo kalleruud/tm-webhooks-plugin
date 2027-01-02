@@ -11,11 +11,11 @@ Json::Value@ SerializePlayer(const string &in playerId, const string &in confirm
     return json;
 }
 
-Json::Value@ SerializeEntry(RoundEntry@ entry)
+Json::Value@ SerializeEntry(RoundEntry@ entry, bool includeProfile)
 {
     PlayerSnapshot@ player = entry.player;
-    Json::Value@ snapshot = SerializePlayer(player.playerId, player.confirmedName);
-    if (player.profileName.Length > 0 || player.login.Length > 0 || player.localId.Length > 0 || player.accountId.Length > 0) {
+    Json::Value@ snapshot = SerializePlayer(player.playerId, includeProfile ? player.confirmedName : "");
+    if (includeProfile && (player.profileName.Length > 0 || player.login.Length > 0 || player.localId.Length > 0 || player.accountId.Length > 0)) {
         Json::Value@ profile = Json::Object();
         PutNonEmptyString(profile, "name", player.profileName);
         PutNonEmptyString(profile, "login", player.login);
@@ -26,6 +26,7 @@ Json::Value@ SerializeEntry(RoundEntry@ entry)
     Json::Value@ json = Json::Object();
     json["player"] = snapshot;
     json["attemptId"] = entry.attemptId;
+    if (entry.vehicle !is null) json["vehicle"] = SerializeVehicle(entry.vehicle);
     return json;
 }
 
@@ -96,6 +97,14 @@ Json::Value@ SerializeMode(ModeSnapshot@ mode)
     return json;
 }
 
+Json::Value@ SerializeVehicle(const VehicleSnapshot@ vehicle)
+{
+    Json::Value@ json = Json::Object();
+    json["speedKmh"] = vehicle.speedKmh;
+    json["position"] = SerializePosition(vehicle.position);
+    return json;
+}
+
 string SerializeEvent(CapturedEvent@ event)
 {
     Json::Value@ json = Json::Object();
@@ -112,6 +121,7 @@ string SerializeEvent(CapturedEvent@ event)
     PutNonEmptyString(source, "pluginVersion", version);
     PutNonEmptyString(source, "game", AdapterGameName());
     json["source"] = source;
+    if (event.vehicle !is null) json["vehicle"] = SerializeVehicle(event.vehicle);
 
     if (event.eventType == "player_name" || event.eventType == "score") {
         json["player"] = SerializePlayer(event.playerId, event.confirmedName);
@@ -125,10 +135,12 @@ string SerializeEvent(CapturedEvent@ event)
     }
 
     json["roundId"] = event.roundId;
-    if (event.eventType == "round_start") {
+    if (!event.entries.IsEmpty()) {
         Json::Value@ entries = Json::Array();
-        for (uint i = 0; i < event.entries.Length; i++) entries.Add(SerializeEntry(event.entries[i]));
+        for (uint i = 0; i < event.entries.Length; i++) entries.Add(SerializeEntry(event.entries[i], event.eventType == "round_start"));
         json["entries"] = entries;
+    }
+    if (event.eventType == "round_start") {
         json["map"] = SerializeMap(event.map);
         json["mode"] = SerializeMode(event.mode);
         return Json::Write(json);

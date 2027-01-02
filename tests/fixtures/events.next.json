@@ -32,7 +32,15 @@
             "name": "Driver Two"
           }
         },
-        "attemptId": "015e4898-1eb8-45d6-bd72-0ab9432132cf"
+        "attemptId": "015e4898-1eb8-45d6-bd72-0ab9432132cf",
+        "vehicle": {
+          "speedKmh": 0,
+          "position": {
+            "x": 36,
+            "y": 8,
+            "z": 64
+          }
+        }
       }
     ],
     "map": {
@@ -73,7 +81,15 @@
     "player": {
       "playerId": "3bd56fdc-3985-4691-a1f8-349f0cdcec7f"
     },
-    "attemptId": "7238e214-6f45-4287-ac15-bb8e08f8684f"
+    "attemptId": "7238e214-6f45-4287-ac15-bb8e08f8684f",
+    "vehicle": {
+      "speedKmh": 1,
+      "position": {
+        "x": 0,
+        "y": -1,
+        "z": 32
+      }
+    }
   },
   {
     "schemaVersion": "1.1.0",
@@ -99,7 +115,15 @@
       "theoreticalDurationMs": 11800,
       "lostMs": 0
     },
-    "attemptId": "015e4898-1eb8-45d6-bd72-0ab9432132cf"
+    "attemptId": "015e4898-1eb8-45d6-bd72-0ab9432132cf",
+    "vehicle": {
+      "speedKmh": 122,
+      "position": {
+        "x": 40,
+        "y": 3.25,
+        "z": 70
+      }
+    }
   },
   {
     "schemaVersion": "1.1.0",
@@ -141,6 +165,22 @@
       "pluginVersion": "1.1.0",
       "game": "next"
     },
-    "endReason": "completed"
+    "endReason": "completed",
+    "entries": [
+      {
+        "player": {
+          "playerId": "33a390c6-cc3d-456b-aff9-fe627f24c86c"
+        },
+        "attemptId": "015e4898-1eb8-45d6-bd72-0ab9432132cf",
+        "vehicle": {
+          "speedKmh": 105,
+          "position": {
+            "x": 42,
+            "y": 4,
+            "z": 88
+          }
+        }
+      }
+    ]
   }
 ]

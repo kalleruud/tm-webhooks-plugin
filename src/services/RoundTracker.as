@@ -1,13 +1,22 @@
 class TrackedPlayer
 {
-    CGamePlayer@ racer;
+    const DriverAttempt@ attempt;
     RoundEntry entry;
     bool throttled;
     bool finishEmitted;
     bool finishedWhilePaused;
     bool scoreHandled;
     uint checkpointIndex;
-    uint respawnCount;
+    uint respawnCount = NO_RESPAWN_COUNT;
+
+    // The first available reading establishes a baseline, even while paused.
+    uint AdvanceRespawns(uint count)
+    {
+        if (count == NO_RESPAWN_COUNT) return 0;
+        uint previous = respawnCount == NO_RESPAWN_COUNT ? count : respawnCount;
+        respawnCount = Math::Max(previous, count);
+        return respawnCount - previous;
+    }
 }
 
 class RoundTracker
@@ -32,9 +41,12 @@ class RoundTracker
             return;
         }
         if (game !is null && game !is observation.session) Stop("aborted");
-        if (observation.pendingEnd) return;
+        if (observation.pendingEnd) {
+            ObserveEnd(observation);
+            return;
+        }
         if (!observation.active) {
-            Stop(observation.endReason);
+            Stop(observation.endReason, observation);
             return;
         }
         if (game !is null && observation.roundKey != roundKey) Stop("restarted");
@@ -64,7 +76,7 @@ class RoundTracker
             if (previous is null) continue;
             lastDurationMs = Math::Max(lastDurationMs, state.durationMs);
             previous.checkpointIndex = Math::Max(previous.checkpointIndex, state.checkpointIndex);
-            previous.respawnCount = Math::Max(previous.respawnCount, state.respawnCount);
+            previous.AdvanceRespawns(state.respawnCount);
             if (state.finished) previous.finishedWhilePaused = true;
         }
     }
@@ -72,6 +84,7 @@ class RoundTracker
     void Start(GameObservation@ observation)
     {
         array<TrackedPlayer@> starters;
+        array<RoundEntry@> entries;
         for (uint i = 0; i < observation.playerStates.Length; i++) {
             auto state = observation.playerStates[i];
             auto starter = FindRacer(state, true);
@@ -83,6 +96,7 @@ class RoundTracker
             if (observation.unverifiedSharedRacer) {
                 entry.player.playerId = CreateUuidV4();
             }
+            entries.InsertLast(entry.WithVehicle(state.vehicle));
             starters.InsertLast(starter);
         }
         if (starters.IsEmpty()) return;
@@ -92,7 +106,7 @@ class RoundTracker
         turnId = observation.turnId;
         lastDurationMs = 0;
         CapturedEvent@ event = NewEvent("round_start", 0);
-        for (uint i = 0; i < tracked.Length; i++) event.entries.InsertLast(tracked[i].entry);
+        event.entries = entries;
         @roundMap = observation.map;
         if (roundMap !is null) @roundMap.landmarks = ReadMapLandmarks();
         @event.map = observation.map;
@@ -102,13 +116,13 @@ class RoundTracker
 
     TrackedPlayer@ FindRacer(PlayerObservation@ state, bool create = false)
     {
-        if (state is null || state.racer is null) return null;
+        if (state is null || state.attempt is null) return null;
         for (uint i = 0; i < tracked.Length; i++) {
-            if (tracked[i].racer is state.racer) return tracked[i];
+            if (tracked[i].attempt.Matches(state.attempt)) return tracked[i];
         }
         if (!create) return null;
         TrackedPlayer@ player = TrackedPlayer();
-        @player.racer = state.racer;
+        @player.attempt = state.attempt;
         tracked.InsertLast(player);
         return player;
     }
@@ -124,7 +138,7 @@ class RoundTracker
             lastDurationMs = Math::Max(lastDurationMs, state.durationMs);
             if (!previous.throttled && state.firstThrottleMs >= 0) {
                 previous.throttled = true;
-                EmitPlayerEvent("first_throttle", previous.entry, state, uint(state.firstThrottleMs));
+                EmitPlayerEvent("first_throttle", previous.entry, state, uint(state.firstThrottleMs), state.firstThrottleVehicle);
             }
             if (!previous.finishEmitted && state.checkpointIndex > previous.checkpointIndex) {
                 string type = state.finished ? "finish" : (state.checkpointLapIndex == 0 ? "lap" : "checkpoint");
@@ -135,20 +149,22 @@ class RoundTracker
                 } else if (state.checkpointDurationMs >= 0) {
                     eventDurationMs = uint(state.checkpointDurationMs);
                 }
-                EmitPlayerEvent(type, previous.entry, state, eventDurationMs);
+                EmitPlayerEvent(type, previous.entry, state, eventDurationMs, state.vehicle);
                 previous.finishEmitted = state.finished;
             }
-            while (previous.respawnCount < state.respawnCount) {
-                previous.respawnCount++;
-                EmitPlayerEvent("respawn", previous.entry, state, state.durationMs);
+            // Only the last respawn in a jump has an observable destination.
+            uint respawns = previous.AdvanceRespawns(state.respawnCount);
+            for (uint remaining = respawns; remaining > 0; remaining--) {
+                EmitPlayerEvent("respawn", previous.entry, state, state.durationMs, remaining == 1 ? state.vehicle : null);
             }
         }
     }
 
-    void EmitPlayerEvent(const string &in type, RoundEntry@ entry, PlayerObservation@ state, uint durationMs)
+    void EmitPlayerEvent(const string &in type, RoundEntry@ entry, PlayerObservation@ state, uint durationMs, const VehicleSnapshot@ vehicle)
     {
         CapturedEvent@ event = NewEvent(type, durationMs);
         @event.entry = entry;
+        @event.vehicle = vehicle;
         event.checkpointIndex = state.checkpointIndex;
         if (type == "lap") {
             event.checkpointLapIndex = 0;
@@ -163,12 +179,31 @@ class RoundTracker
         Enqueue(event);
     }
 
-    void Stop(const string &in reason)
+    // Keep the first inactive clock even if the racer disappears before
+    // Arcade confirms the result. Only the confirming frame supplies cars.
+    void ObserveEnd(GameObservation@ observation, CapturedEvent@ event = null)
+    {
+        if (!running || observation is null || observation.roundKey != roundKey || session !is game.events) return;
+        for (uint i = 0; i < tracked.Length; i++) {
+            auto driver = tracked[i];
+            for (uint j = 0; j < observation.endingPlayers.Length; j++) {
+                auto state = observation.endingPlayers[j];
+                if (!driver.attempt.Matches(state.attempt)) continue;
+                lastDurationMs = Math::Max(lastDurationMs, state.durationMs);
+                if (event !is null && state.vehicle !is null) event.entries.InsertLast(driver.entry.WithVehicle(state.vehicle));
+                break;
+            }
+        }
+    }
+
+    void Stop(const string &in reason, GameObservation@ observation = null)
     {
         if (game is null) return;
         if (running && CaptureEnabled()) {
             CapturedEvent@ event = NewEvent("round_end", lastDurationMs);
             event.endReason = NormalizeEndReason(reason);
+            ObserveEnd(observation, event);
+            event.durationMs = lastDurationMs;
             Enqueue(event);
         }
         running = false;

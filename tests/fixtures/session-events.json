@@ -56,6 +56,14 @@
       "name": "7777"
     },
     "attemptIds": ["657ac0da-d1d5-4071-94f8-99dc0917636b"],
-    "durationMs": 28000
+    "durationMs": 28000,
+    "vehicle": {
+      "speedKmh": 212,
+      "position": {
+        "x": 32,
+        "y": 8,
+        "z": 64
+      }
+    }
   }
 ]

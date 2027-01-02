@@ -41,6 +41,12 @@ function assertPosition(position) {
   }
 }
 
+function assertVehicle(vehicle) {
+  assert.ok(Number.isInteger(vehicle.speedKmh) && vehicle.speedKmh >= 0)
+  assert.ok(!('playerIndex' in vehicle))
+  assertPosition(vehicle.position)
+}
+
 async function readFixture(name) {
   const url = new URL(`fixtures/${name}`, import.meta.url)
   return JSON.parse(await readFile(url, 'utf8'))
@@ -77,12 +83,16 @@ function validateFixture(events, expectedEventTypes) {
     if (event === start) assert.ok(!('durationMs' in event))
     else assert.ok(Number.isInteger(event.durationMs) && event.durationMs >= 0)
 
+    assert.ok(!('vehicles' in event))
     if (event.type === 'round_start') {
+      assert.ok(!('vehicle' in event))
       assert.ok(!('players' in event) && !('attempts' in event))
       assert.ok(event.entries.length > 0)
       const players = new Set()
       const attempts = new Set()
       for (const entry of event.entries) {
+        assert.ok(!('playerIndex' in entry))
+        if ('vehicle' in entry) assertVehicle(entry.vehicle)
         assertEntry(entry)
         assert.ok(!('attempt' in entry) && !('turnId' in entry))
         assert.notEqual(entry.attemptId, event.roundId)
@@ -135,12 +145,30 @@ function validateFixture(events, expectedEventTypes) {
       assert.notEqual(event.mode.type, 'script')
       if (event.mode.name === 'secret') assert.ok(event.mode.type)
     } else if (event.type === 'round_end') {
+      assert.ok(!('vehicle' in event) && !('players' in event))
+      if ('entries' in event) {
+        assert.ok(Array.isArray(event.entries) && event.entries.length > 0)
+        let previous = -1
+        for (const entry of event.entries) {
+          assert.ok(!('playerIndex' in entry))
+          const index = start.entries.findIndex(
+            e => e.attemptId === entry.attemptId
+          )
+          assert.ok(index > previous)
+          assert.deepEqual(entry.player, {
+            playerId: start.entries[index].player.playerId,
+          })
+          assertVehicle(entry.vehicle)
+          previous = index
+        }
+      }
       assert.ok(
         ['completed', 'restarted', 'aborted', 'unknown'].includes(
           event.endReason
         )
       )
     } else {
+      if ('vehicle' in event) assertVehicle(event.vehicle)
       const { player, attemptId } = event
       const entry = start.entries.find(
         e => e.player.playerId === player.playerId
@@ -191,6 +219,17 @@ assert.equal(driver.player.profile.localId, '123456789')
 assert.match(driver.player.profile.accountId, uuid)
 assert.deepEqual(other.player.profile, { name: 'Driver Two' })
 assert.ok(!('name' in driver.player))
+
+// Cover both present and absent cars without making telemetry mandatory.
+assert.ok(!('vehicle' in driver) && other.vehicle)
+assert.ok(!('entries' in turboEvents.at(-1)))
+assert.equal(nextEvents.at(-1).entries[0].attemptId, other.attemptId)
+const races = [...turboEvents, ...nextEvents]
+for (const type of ['first_throttle', 'checkpoint', 'lap', 'respawn', 'finish'])
+  assert.ok(
+    races.some(event => event.type === type && event.vehicle),
+    type
+  )
 
 console.log(
   `Validated ${turboEvents.length + nextEvents.length} webhook event fixtures.`
@@ -251,6 +290,8 @@ for (const event of [arcade, score]) {
   for (const key of ['playerIds', 'attemptId', 'mapUid', 'captureComplete'])
     assert.ok(!(key in event))
 }
+assertVehicle(score.vehicle)
+assert.ok(!('vehicle' in arcade) && !('vehicle' in name))
 assert.match(arcade.turnId, uuid)
 assert.ok(arcade.player.name)
 assert.equal(name.type, 'player_name')

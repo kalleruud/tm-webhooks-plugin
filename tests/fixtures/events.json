@@ -111,7 +111,15 @@
       "checkpointLapIndex": 0,
       "lapNumber": 2
     },
-    "attemptId": "657ac0da-d1d5-4071-94f8-99dc0917636b"
+    "attemptId": "657ac0da-d1d5-4071-94f8-99dc0917636b",
+    "vehicle": {
+      "speedKmh": 200,
+      "position": {
+        "x": 32,
+        "y": 8,
+        "z": 64
+      }
+    }
   },
   {
     "schemaVersion": "1.1.0",
@@ -135,7 +143,15 @@
       "checkpointLapIndex": 0,
       "lapNumber": 2
     },
-    "attemptId": "657ac0da-d1d5-4071-94f8-99dc0917636b"
+    "attemptId": "657ac0da-d1d5-4071-94f8-99dc0917636b",
+    "vehicle": {
+      "speedKmh": 0,
+      "position": {
+        "x": 32,
+        "y": 8,
+        "z": 64
+      }
+    }
   },
   {
     "schemaVersion": "1.1.0",
@@ -159,7 +175,15 @@
       "checkpointLapIndex": 4,
       "lapNumber": 2
     },
-    "attemptId": "657ac0da-d1d5-4071-94f8-99dc0917636b"
+    "attemptId": "657ac0da-d1d5-4071-94f8-99dc0917636b",
+    "vehicle": {
+      "speedKmh": 212,
+      "position": {
+        "x": 32,
+        "y": 8,
+        "z": 64
+      }
+    }
   },
   {
     "schemaVersion": "1.1.0",

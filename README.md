@@ -46,7 +46,8 @@ until a `2xx` response. Unloading the plugin or exiting discards pending events.
 
 When present, `durationMs` uses the in-game clock.
 
-- `round_start` omits `durationMs`. `round_end` uses the last observed race time.
+- `round_start` omits `durationMs`. [`round_end`](docs/webhook-contract.md#round_end)
+  keeps the highest race time for the starting roster.
 - `first_throttle` and `respawn` use the first frame showing the change. Missing
   readings can delay detection. Holding throttle through the start suppresses
   `first_throttle` for that attempt.

@@ -1,6 +1,10 @@
 // Run with the AngelScript SDK sample runner: asrun tests/first-throttle.as
 #include "../src/services/LaunchThrottle.as"
 
+// The standalone runner has no Openplanet vehicle bindings.
+class CGamePlayer {}
+class VehicleSnapshot {}
+
 bool capture = true;
 bool CaptureEnabled() { return capture; }
 
@@ -24,10 +28,13 @@ void main()
     b.Observe(1, 0, 0);
     b.Observe(1, 5, -1);
     if (b.TakeFirstPressMs() >= 0) throw("Countdown or unavailable input counted");
-    b.Observe(1, 10, 0.001f);
+    VehicleSnapshot atPress;
+    b.Observe(1, 10, 0.001f, atPress);
     b.Observe(1, 15, 0);
     b.Observe(1, 20, 1);
-    if (b.TakeFirstPressMs() != 10 || a.TakeFirstPressMs() >= 0) throw("Lost independent press time");
+    const VehicleSnapshot@ sample;
+    if (b.TakeFirstPressMs(sample) != 10 || a.TakeFirstPressMs() >= 0) throw("Lost independent press time");
+    if (b.TakeFirstPressMs(sample) >= 0 || sample !is null) throw("Replayed the press sample");
 
     // The same player can return after the tracker lost the whole roster.
     b.Observe(1, 30, 0);
