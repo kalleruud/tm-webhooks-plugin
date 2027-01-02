@@ -8,14 +8,15 @@ Every event includes the [common fields](#common-fields). The table lists
 the additional fields. A verified Turbo Arcade turn also has a top-level
 `turnId` on every race event and its score.
 
-| Event                                                                          | Scope         | Additional fields                                                                 |
-| ------------------------------------------------------------------------------ | ------------- | --------------------------------------------------------------------------------- |
-| [`round_start`](#round_start)                                                  | Round         | `roundId`, `entries`, `map`, `mode`                                               |
-| [`first_throttle`](#first_throttle)                                            | Attempt       | `roundId`, `attemptId`, `player`, `durationMs`, optional `vehicle`                |
-| [`checkpoint`, `lap`, `respawn`, `finish`](#checkpoint-lap-respawn-and-finish) | Attempt       | `roundId`, `attemptId`, `player`, `durationMs`, `checkpoint`, optional `vehicle`  |
-| [`round_end`](#round_end)                                                      | Round         | `roundId`, `durationMs`, `endReason`, optional `entries`                          |
-| [`player_name`](#player_name-standard-turbo-hot-seat)                          | Hot Seat slot | `player`                                                                          |
-| [`score`](#score)                                                              | Player        | `player`, `attemptIds`, plus `durationMs` and optional `vehicle` only in Hot Seat |
+| Event                                                               | Scope         | Additional fields                                                                 |
+| ------------------------------------------------------------------- | ------------- | --------------------------------------------------------------------------------- |
+| [`round_start`](#round_start)                                       | Round         | `roundId`, `entries`, `map`, `mode`                                               |
+| [`first_throttle`](#first_throttle)                                 | Attempt       | `roundId`, `attemptId`, `player`, `durationMs`, optional `vehicle`                |
+| [`checkpoint`, `lap`, `finish`](#checkpoint-lap-respawn-and-finish) | Attempt       | `roundId`, `attemptId`, `player`, `durationMs`, `checkpoint`, optional `vehicle`  |
+| [`respawn`](#checkpoint-lap-respawn-and-finish)                     | Attempt       | Checkpoint event fields, optional `respawn`                                       |
+| [`round_end`](#round_end)                                           | Round         | `roundId`, `durationMs`, `endReason`, optional `entries`                          |
+| [`player_name`](#player_name-standard-turbo-hot-seat)               | Hot Seat slot | `player`                                                                          |
+| [`score`](#score)                                                   | Player        | `player`, `attemptIds`, plus `durationMs` and optional `vehicle` only in Hot Seat |
 
 ## Transport
 
@@ -411,16 +412,18 @@ a replacement spawn later, the sample still comes from the press.
 | `respawn`    | A respawn action is detected for a player                | Indices identify the destination and are both `0` at start   |
 | `finish`     | A player finishes the round                              | Once per finisher, with the final `durationMs`               |
 
-| Additional field | Type                | Description                    | Rules                                        |
-| ---------------- | ------------------- | ------------------------------ | -------------------------------------------- |
-| `vehicle`        | [Vehicle](#vehicle) | Spawned car at observation     | Optional                                     |
-| `player`         | [Player](#player)   | Player reference               | Only `playerId`, matching the starting entry |
-| `attemptId`      | UUID string         | Run by this player             | Required, matches the same starting entry    |
-| `checkpoint`     | Checkpoint          | Checkpoint state for the event | Required                                     |
+| Additional field       | Type                | Description                    | Rules                                        |
+| ---------------------- | ------------------- | ------------------------------ | -------------------------------------------- |
+| `vehicle`              | [Vehicle](#vehicle) | Spawned car at observation     | Optional                                     |
+| `player`               | [Player](#player)   | Player reference               | Only `playerId`, matching the starting entry |
+| `attemptId`            | UUID string         | Run by this player             | Required, matches the same starting entry    |
+| `checkpoint`           | Checkpoint          | Checkpoint state for the event | Required                                     |
+| `respawn.fromPosition` | Position            | Position one frame earlier     | Optional on a single respawn with `vehicle`  |
 
-The first `NbRespawns` (Turbo) or `CurrentRaceRespawns` (Next) sets the
-baseline. Requests alone do not count. Only the last `respawn` in a jump
-can include `vehicle.position`, the observed destination after the reset.
+The first respawn count sets the baseline. Requests alone don't count.
+If the count rises by more than one, only the last event can include
+`vehicle`. Its position normally shows the destination. In Next, both
+samples may come before the reset or both after it.
 
 #### Example
 

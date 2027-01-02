@@ -84,6 +84,12 @@ function validateFixture(events, expectedEventTypes) {
     else assert.ok(Number.isInteger(event.durationMs) && event.durationMs >= 0)
 
     assert.ok(!('vehicles' in event))
+    if ('respawn' in event) {
+      assert.equal(event.type, 'respawn')
+      assert.ok(event.vehicle)
+      assert.deepEqual(Object.keys(event.respawn), ['fromPosition'])
+      assertPosition(event.respawn.fromPosition)
+    }
     if (event.type === 'round_start') {
       assert.ok(!('vehicle' in event))
       assert.ok(!('players' in event) && !('attempts' in event))

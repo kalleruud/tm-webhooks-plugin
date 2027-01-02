@@ -141,6 +141,16 @@ void main()
     b.ScriptAPI.Position.x = 42;
     tick();
     checkRespawns();
+    b.ScriptAPI.CurrentRaceRespawns++;
+    b.ScriptAPI.Position.x = 7;
+    tick();
+    if (events[4].respawnOrigin.position.x != 42) throw("Wrong Next origin");
+    b.ScriptAPI.IsEntityStateAvailable = false;
+    tick();
+    b.ScriptAPI.IsEntityStateAvailable = true;
+    b.ScriptAPI.CurrentRaceRespawns++;
+    tick();
+    if (events[5].respawnOrigin !is null) throw("Reused stale Next origin");
     a.ScriptAPI.Position.x = 0;
     MLFeed::data.b.IsFinished = true;
     MLFeed::data.b.CpCount = 1;

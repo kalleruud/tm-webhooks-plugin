@@ -68,6 +68,17 @@ void main()
     b.Position.x = 42;
     tick();
     checkRespawns();
+    b.NbRespawns++;
+    b.Position.x = 7;
+    tick();
+    b.NbRespawns++;
+    tick();
+    if (events.length() != 6 || events[4].respawnOrigin.position.x != 42 ||
+        events[5].respawnOrigin.position.x != 7) throw("Lost origin on repeated respawn");
+    Time::FrameCount++;
+    b.NbRespawns++;
+    tick();
+    if (events[6].respawnOrigin !is null) throw("Used an origin across a frame gap");
     a.Position.x = 0;
     a.IsSpawned = false;
     b.Position.x = 77;

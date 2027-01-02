@@ -111,6 +111,7 @@ class CapturedEvent
     uint durationMs;
     RoundEntry@ entry;
     const VehicleSnapshot@ vehicle;
+    const VehicleSnapshot@ respawnOrigin;
     array<RoundEntry@> entries;
     MapSnapshot@ map;
     ModeSnapshot@ mode;

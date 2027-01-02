@@ -8,6 +8,8 @@ class TrackedPlayer
     bool scoreHandled;
     uint checkpointIndex;
     uint respawnCount = NO_RESPAWN_COUNT;
+    uint64 vehicleFrame;
+    const VehicleSnapshot@ lastVehicle;
 
     // The first available reading establishes a baseline, even while paused.
     uint AdvanceRespawns(uint count)
@@ -154,17 +156,25 @@ class RoundTracker
             }
             // Only the last respawn in a jump has an observable destination.
             uint respawns = previous.AdvanceRespawns(state.respawnCount);
+            const VehicleSnapshot@ origin;
+            if (respawns == 1 && state.vehicle !is null && previous.vehicleFrame + 1 == Time::FrameCount)
+                @origin = previous.lastVehicle;
             for (uint remaining = respawns; remaining > 0; remaining--) {
-                EmitPlayerEvent("respawn", previous.entry, state, state.durationMs, remaining == 1 ? state.vehicle : null);
+                EmitPlayerEvent("respawn", previous.entry, state, state.durationMs, remaining == 1 ? state.vehicle : null, origin);
             }
+            // A missing or regressed counter cannot establish the next origin.
+            @previous.lastVehicle = state.respawnCount == previous.respawnCount ? state.vehicle : null;
+            previous.vehicleFrame = Time::FrameCount;
         }
     }
 
-    void EmitPlayerEvent(const string &in type, RoundEntry@ entry, PlayerObservation@ state, uint durationMs, const VehicleSnapshot@ vehicle)
+    void EmitPlayerEvent(const string &in type, RoundEntry@ entry, PlayerObservation@ state, uint durationMs,
+                         const VehicleSnapshot@ vehicle, const VehicleSnapshot@ respawnOrigin = null)
     {
         CapturedEvent@ event = NewEvent(type, durationMs);
         @event.entry = entry;
         @event.vehicle = vehicle;
+        @event.respawnOrigin = respawnOrigin;
         event.checkpointIndex = state.checkpointIndex;
         if (type == "lap") {
             event.checkpointLapIndex = 0;
