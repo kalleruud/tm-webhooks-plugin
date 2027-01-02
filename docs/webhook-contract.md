@@ -242,7 +242,7 @@ to connect runs by the same player.
 | `level`               | string               | Game-reported map difficulty               | Optional; white, green, blue, red, black, custom |
 | `medalTimesMs`        | MedalTimes           | Target medal times in milliseconds         | Required; zero values mean unknown/not exposed   |
 | `isLaps`              | boolean              | Whether the map uses multiple laps         | Required                                         |
-| `totalLaps`           | positive integer     | Number of laps required to finish          | Optional; emitted only for lap maps when `> 0`   |
+| `totalLaps`           | positive integer     | Number of laps set by the map              | Optional; emitted only for lap maps when `> 0`   |
 | `checkpointsPerLap`   | non-negative integer | Number of intermediate checkpoints per lap | Required; excludes start and finish              |
 | `startPosition`       | Position             | Start line or sole player spawn            | Optional when unambiguous                        |
 | `checkpointPositions` | Position[]           | Intermediate checkpoint landmarks          | Optional, non-empty                              |

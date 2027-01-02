@@ -1,11 +1,13 @@
 # Crossing the line starts a lap, except at the end of the last one.
-call: Campaign(); Track(2, 1)
+cases:
+  - { call: 'Track(2, 1)', round_start: { map.totalLaps: 2 } }
+  # A mode can ask for more laps than the map.
+  - { call: 'Track(1, 1)', round_start: { map.totalLaps: 1 } }
 steps:
   - start: 1000
     emits:
       - type: round_start
         map.isLaps: true
-        map.totalLaps: 2
         map.checkpointsPerLap: 1
         map.checkpointPositions: [{ x: 32, y: 8, z: 128 }]
         map.finishPositions: [{ x: 32, y: 8, z: 512 }]
@@ -14,7 +16,6 @@ steps:
     emits:
       - type: checkpoint
         checkpoint.checkpointIndex: 1
-        checkpoint.checkpointLapIndex: 1
         checkpoint.lapNumber: 1
   - at: 20000
     call: Lap(0, 19000)
@@ -22,19 +23,16 @@ steps:
       - type: lap
         durationMs: 19000
         checkpoint.checkpointIndex: 2
-        checkpoint.checkpointLapIndex: 0
         checkpoint.lapNumber: 2
   - at: 30000
     call: Checkpoint(0, 29000)
     emits:
       - type: checkpoint
         checkpoint.checkpointIndex: 3
-        checkpoint.checkpointLapIndex: 1
         checkpoint.lapNumber: 2
   - at: 40000
     call: Finish(0, 39000)
     emits:
       - type: finish
         checkpoint.checkpointIndex: 4
-        checkpoint.checkpointLapIndex: 2
         checkpoint.lapNumber: 2

@@ -69,4 +69,3 @@ steps:
         entries.0.vehicle:
           speedKmh: 80
           position: { x: 77, y: 8, z: 64 }
-        without: [entries.0.player.profile]

@@ -30,16 +30,19 @@ steps:
         checkpoint.checkpointIndex: 1
 ```
 
-| Key     | Meaning                                                                            |
-| ------- | ---------------------------------------------------------------------------------- |
-| `cars`  | Number of drivers, one by default                                                  |
-| `call`  | Commands from `fakes/`, such as `Checkpoint(0, 8990)` for the first car            |
-| `set`   | Game fields, settings and `Net::status`. The compiler checks each name and type    |
-| `files` | Ghosts, replays and indexes from `gbx.mjs`, by name                                |
-| `steps` | One game frame each, `at` a time in ms. `repeat` and `every` replay a list of them |
-| `start` | A step that stands for `Countdown()`, then 100 ms later `Go()` and a `round_start` |
-| `emits` | What comes out in that frame, in order                                             |
-| `cases` | Runs the scenario once per entry, with other values and expected fields            |
+| Key     | Meaning                                                                                                                              |
+| ------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| `cars`  | Number of drivers, one by default                                                                                                    |
+| `call`  | Commands from `fakes/`, such as `Checkpoint(0, 8990)` for the first car. Runs before `set`                                           |
+| `set`   | Game fields, settings and `Net::status`. A value with `::` is an enum and `null` clears an object                                    |
+| `files` | Ghosts, replays and indexes from `gbx.mjs`. Each name is a variable for `call`                                                       |
+| `steps` | One game frame each, `at` a time in ms. `repeat` and `every` replay a list of them                                                   |
+| `start` | A step that stands for `Countdown()`, then 100 ms later `Go()` and a `round_start`                                                   |
+| `emits` | What comes out in that frame, in order                                                                                               |
+| `cases` | Runs the scenario once per entry, with its own `call`, `set` and `files`. An event type adds expected fields to **every** such event |
+
+The receiver is `https://receiver.test/api`. After the last step the plugin gets
+another minute, in which nothing else may come out.
 
 An expected event needs only the fields that the scenario is about:
 

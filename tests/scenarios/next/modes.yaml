@@ -2,7 +2,6 @@
 # name, or from the older mode number.
 cases:
   - { round_start: { mode: { name: solo } } }
-  - { call: Campaign(), round_start: { mode: { name: campaign } } }
   - set: { script.ServerModeName: TM_TimeAttack_Local }
     round_start: { mode: { name: solo, type: time-attack } }
   - set: { server.CurGameModeStr: TM_RoyalTimeAttack_Local }

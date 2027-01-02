@@ -18,6 +18,7 @@ const [filter = ''] = process.argv.slice(2)
 const show = process.env.SHOW
 const out = 'dist/tests'
 const problems = loadContract(read('openapi.yaml'))
+const contractNames = new Set(read('openapi.yaml').match(/\w+(?=:)/g))
 const defines = { turbo: 'TURBO', next: 'TMNEXT' }
 
 // A compiler explains its own errors, so stop without a stack trace.
@@ -99,10 +100,17 @@ function compile(name, scenario, files) {
   ].join('\n')
 }
 
+// A misspelled key would otherwise check nothing.
+function onlyKeys(allowed, node) {
+  const unknown = Object.keys(node).filter(k => !allowed.split(' ').includes(k))
+  assert.ok(!unknown.length, `Unknown ${unknown} in ${JSON.stringify(node)}`)
+}
+
 // { start } is a countdown, then a start 100 ms later that opens a round.
 // { repeat, every, steps } plays its steps again, every so many ms later.
 const expand = steps =>
   steps.flatMap(({ start, repeat, every, steps: inner, ...step }) => {
+    onlyKeys('at call set emits', step)
     if (repeat)
       return Array.from({ length: repeat }, (_, i) =>
         expand(inner).map(s => ({ ...s, at: s.at + i * every }))
@@ -115,16 +123,18 @@ const expand = steps =>
 
 // { set, round_start: {…} } runs the scenario once more, with that difference.
 function variants({ cases = [{}], ...scenario }) {
+  onlyKeys('cars call set files steps', scenario)
   const steps = expand(scenario.steps)
   const types = steps.flatMap(s => s.emits ?? []).map(want => want.type ?? want)
-  for (const { set, call, ...expected } of cases)
+  for (const { set, call, files, ...expected } of cases)
     for (const type of Object.keys(expected))
       assert.ok(types.includes(type), 'No step emits ' + type)
-  return cases.map(({ set, call = '', ...expected }) => ({
+  return cases.map(({ set, call = '', files, ...expected }) => ({
     ...scenario,
-    label: [call, JSON.stringify(set)].filter(Boolean).join(' '),
+    label: [call, JSON.stringify(set ?? files)].filter(Boolean).join(' '),
     call: [scenario.call, call].filter(Boolean).join('; '),
     set: { ...scenario.set, ...set },
+    files: { ...scenario.files, ...files },
     steps: steps.map(step => ({
       ...step,
       emits: (step.emits ?? []).map(want => {
@@ -157,8 +167,14 @@ function compare(steps, outputs, files) {
     const { type, retry, file, without = [], ...fields } = want
     const where = `${at} ${type}.`
     const find = path => path.split('.').reduce((o, k) => o?.[k], actual[i])
-    for (const path of without)
+    for (const path of without) {
+      const names = path.split('.').filter(name => !/^\d+$/.test(name))
+      assert.ok(
+        names.every(name => contractNames.has(name)),
+        'Not in the contract: ' + path
+      )
       assert.equal(find(path), undefined, where + path)
+    }
     for (const [path, value] of Object.entries(fields)) {
       // $name stands for a generated ID: the same one everywhere.
       const id = typeof value === 'string' && value.startsWith('$')
@@ -208,8 +224,8 @@ function play(game, files, sources) {
   const folder = `${out}/${game}`
   const scenarios = files.flatMap(file => {
     const scenario = Bun.YAML.parse(read(file))
-    const files = buildFiles(scenario.files)
     return variants(scenario).map((variant, i) => {
+      const files = buildFiles(variant.files)
       const name = `Scenario_${file.replace(/\W/g, '_')}_${i}`
       const script = `${folder}/${name}.as`
       writeFileSync(script, compile(name, variant, files))

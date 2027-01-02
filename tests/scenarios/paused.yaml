@@ -33,3 +33,14 @@ steps:
   - at: 7200
     call: Results()
     emits: [{ type: round_end, endReason: completed }]
+  # A round that ends without a receiver gets no round_end.
+  - { start: 8000 }
+  - at: 9000
+    call: Countdown()
+    set: { Setting_BaseUrl: '' }
+    emits: ['[config]']
+  - { at: 9100, call: Go() }
+  - { at: 9150 }
+  - at: 9200
+    set: { Setting_BaseUrl: https://receiver.test }
+    emits: [round_start]

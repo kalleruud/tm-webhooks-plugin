@@ -10,7 +10,6 @@ steps:
         sessionId: $session
         player.playerId: $one
         player.name: '7777'
-        without: [roundId, durationMs, turnId]
   - start: 1000
     emits:
       - type: round_start
@@ -29,7 +28,6 @@ steps:
         player.name: '7777'
         attemptIds.0: $a
         vehicle.speedKmh: 95
-        without: [turnId]
   - { at: 9050, call: Results(), emits: [round_end] }
   # A slot change and a confirmation in one frame are ambiguous.
   - { at: 10000, call: TurnTo(1); Confirm("7777") }

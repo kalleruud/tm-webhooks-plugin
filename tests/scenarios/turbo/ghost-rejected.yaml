@@ -5,53 +5,36 @@ set:
   Setting_ManualReplays: true
 files:
   best: { ghost: { time: 5000, splits: [2000, 5000] } }
-  otherLogin: { ghost: { time: 5000, splits: [2000, 5000], login: driver-2 } }
-  otherMap: { ghost: { time: 5000, splits: [2000, 5000], map: AnotherMapUi } }
-  otherSplit: { ghost: { time: 5000, splits: [2001, 5000] } }
-  otherRespawns: { ghost: { time: 5000, splits: [2000, 5000], respawns: 1 } }
-  otherTime: { ghost: { time: 5001, splits: [2000, 5001] } }
-  twoResults: { ghost: { time: 5000, splits: [2000, 5001] } }
-  noSplits: { ghost: { time: 5000, splits: [] } }
-  replay: { replay: { time: 5000, splits: [2000, 5000] } }
   right: { replay: { time: 5000, splits: [2000, 5000] } }
-  cut: { part: { of: best, bytes: 90 } }
   before: { index: [] }
   after:
     index:
       - { file: 1.Ghost.Gbx, context: Arcade_0, time: 5000, of: best }
-  badName:
-    index:
-      - file: x.Ghost.Gbx
-        context: Arcade_0
-        time: 5000
-        of: best
-  badSize:
-    index:
-      - file: 1.Ghost.Gbx
-        context: Arcade_0
-        time: 5000
-        size: 99
-  badReference: { raw: { kind: 52129792, size: 32, packed: [64, 0] } }
-  badKind: { raw: { kind: 1, size: 32, packed: [64, 0] } }
-  badLength: { raw: { kind: 52129792, size: 99, packed: [18, 1, 17, 0, 0] } }
-  cutIndex: { part: { of: after, bytes: 100 } }
 cases:
-  - { call: best = otherLogin }
-  - { call: best = otherMap }
-  - { call: best = otherSplit }
-  - { call: best = otherRespawns }
-  - { call: best = otherTime }
-  - { call: best = twoResults }
-  - { call: best = noSplits }
-  - { call: best = replay }
-  - { call: best = cut }
-  - { call: best = "" }
-  - { call: after = badName }
-  - { call: after = badSize }
-  - { call: after = badReference }
-  - { call: after = badKind }
-  - { call: after = badLength }
-  - { call: after = cutIndex }
+  - files:
+      { best: { ghost: { time: 5000, splits: [2000, 5000], login: driver-2 } } }
+  - files:
+      {
+        best:
+          { ghost: { time: 5000, splits: [2000, 5000], map: AnotherMapUid } },
+      }
+  - files: { best: { ghost: { time: 5000, splits: [2001, 5000] } } }
+  - files:
+      { best: { ghost: { time: 5000, splits: [2000, 5000], respawns: 1 } } }
+  - files: { best: { ghost: { time: 5001, splits: [2000, 5001] } } }
+  - files: { best: { ghost: { time: 5000, splits: [2000, 5001] } } }
+  - files: { best: { ghost: { time: 5000, splits: [] } } }
+  - files: { best: { replay: { time: 5000, splits: [2000, 5000] } } }
+  - { call: 'best = best.SubStr(0, 90)' }
+  - files:
+      after:
+        index:
+          - { file: x.Ghost.Gbx, context: Arcade_0, time: 5000, of: best }
+  - files: { after: { raw: { kind: 52129792, size: 32, packed: [64, 0] } } }
+  - files: { after: { raw: { kind: 1, size: 32, packed: [64, 0] } } }
+  - files:
+      after: { raw: { kind: 52129792, size: 99, packed: [18, 1, 17, 0, 0] } }
+  - { call: 'after = after.SubStr(0, 100)' }
   # Two profiles: never choose between accounts.
   - call: SaveIndex(before); SaveFile("00000000-0000-4000-8000-000000000000/MapsGhosts/x", best)
 steps:

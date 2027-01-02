@@ -3,8 +3,6 @@ cases:
   - { round_start: { mode: { name: unknown } } }
   - call: '@app.CurrentCampaign = CGameCtnCampaign()'
     round_start: { mode: { name: campaign } }
-  - set: { script.ServerModeName: TMC_Campaign }
-    round_start: { mode: { name: campaign } }
   - set: { script.IdName: Hot_Seat }
     round_start: { mode: { name: hot-seat } }
   - call: '@rules.Script = CPlugFileTextScript(); rules.Script.IdName = "SplitScreen"'

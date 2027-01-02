@@ -114,28 +114,28 @@ const builders = {
   // Turbo's list of saved ghosts. `of` names the file that an entry describes.
   index: (entries, files) => {
     const ids = []
-    const slots = entries.map(({ file, context, of, time, ...entry }, i) => {
-      const { map = 'ExampleMapUid', size = files[of]?.length ?? 99 } = entry
-      const known = ids.indexOf(map) + 1
-      if (!known) ids.push(map)
-      return bytes(
-        text(file),
-        Buffer.alloc(9),
-        u32(size),
-        u32(0),
-        u32(context ? 1 : 0),
-        context ? bytes(text(context), [0]) : [],
-        i ? [] : u32(3),
-        known ? u32(0x40000000 + known) : reference(map),
-        context ? u32(time) : bytes(text('note'), [0])
-      )
-    })
+    const slots = entries.map(
+      ({ file, context, of, time, map = 'ExampleMapUid' }, i) => {
+        const known = ids.indexOf(map) + 1
+        if (!known) ids.push(map)
+        return bytes(
+          text(file),
+          Buffer.alloc(9),
+          u32(files[of]?.length ?? 99),
+          u32(0),
+          u32(context ? 1 : 0),
+          context ? bytes(text(context), [0]) : [],
+          i ? [] : u32(3),
+          known ? u32(0x40000000 + known) : reference(map),
+          context ? u32(time) : bytes(text('note'), [0])
+        )
+      }
+    )
     return pack(
       0x031b7000,
       bytes(u32(0x031b7000), u32(1), u32(entries.length), ...slots, end)
     )
   },
-  part: ({ of, bytes: length }, files) => files[of].subarray(0, length),
   raw: ({ kind, size, packed }) => container(kind, size, Buffer.from(packed)),
 }
 

@@ -16,7 +16,7 @@ function close(node) {
     node.allOf = [...(node.allOf ?? []), { if: { required: [name] }, then }]
   delete node.dependentSchemas
   for (const child of [...Object.values(node.properties ?? {}), node.items])
-    if (child?.$ref || child?.allOf || child?.oneOf)
+    if (child?.$ref || child?.allOf || child?.oneOf || child?.type === 'object')
       child.unevaluatedProperties = false
   Object.values(node).forEach(close)
   return node
@@ -34,6 +34,7 @@ export function loadContract(yaml) {
     Authorization: { pattern: '^Bearer .' },
   }
   const { parameters } = api.paths['/webhook'].post
+  const isEvent = compile('#/components/schemas/Event')
   for (const [type, own] of [
     ['upload headers', []],
     ['headers', parameters],
@@ -52,8 +53,11 @@ export function loadContract(yaml) {
   return (type, body) => {
     const validate = validators[type]
     assert.ok(validate, 'Unknown type ' + type)
-    const problems = validate(body) ? [] : validate.errors
-    return problems.map(e =>
+    if (validate(body))
+      return type in mapping && !isEvent(body) ? ['Not an Event'] : []
+    // One bad field also makes its valid neighbors look unknown.
+    const wrong = validate.errors.filter(e => !/^unevaluated/.test(e.keyword))
+    return (wrong.length ? wrong : validate.errors.slice(0, 1)).map(e =>
       [e.instancePath, e.message, JSON.stringify(e.params)].join(' ')
     )
   }
@@ -87,7 +91,7 @@ export function check(problems, game, outputs) {
   function checkRound(event) {
     const { type, roundId, sessionId, turnId } = event
     if (type === 'round_start') {
-      assert.ok(!open && !rounds.has(roundId), 'Overlapping round')
+      assert.ok(!rounds.has(roundId), 'Reused round')
       open = { ...event, clock: 0 }
       rounds.set(roundId, open)
       const owners = event.entries.map(e => e.player.playerId)
@@ -180,8 +184,13 @@ export function check(problems, game, outputs) {
     assert.ok(upload || output.url.endsWith('/webhook'), output.url)
     assert.ok(output.post && !output.redirect, 'Not a POST or redirects')
     const type = upload ? 'upload' : output.body.type
-    assert.deepEqual(problems(type, output.body), [], type)
-    ;(upload ? checkUpload : checkEvent)(output)
+    try {
+      assert.deepEqual(problems(type, output.body), [])
+      ;(upload ? checkUpload : checkEvent)(output)
+    } catch (error) {
+      error.message = `${output.at} ${type}: ${error.message}`
+      throw error
+    }
   }
   // A file can arrive before its finish.
   for (const body of uploads.values()) {

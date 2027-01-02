@@ -8,7 +8,6 @@ files:
   run: { replay: { time: 5000, splits: [2000, 5000] } }
   ghost: { ghost: { time: 5000, splits: [2000, 5000] } }
   two: { replay: { time: 5000, splits: [2000, 5000], ghosts: 2 } }
-  cut: { part: { of: run, bytes: 90 } }
   before: { index: [] }
   after:
     index:
@@ -25,7 +24,7 @@ steps:
   - { at: 6050, call: Results(), emits: [round_end] }
   # The first file never completes. The second waits behind it for a while.
   - at: 10000
-    call: SaveFile("Replays/Replays/a.Replay.Gbx", cut); SaveFile("Replays/Replays/b.Replay.Gbx", cut); SaveFile("Replays/Replays/two.Replay.Gbx", two); SaveFile("Replays/Replays/notes.txt", two)
+    call: SaveFile("Replays/Replays/a.Replay.Gbx", run.SubStr(0, 90)); SaveFile("Replays/Replays/b.Replay.Gbx", run.SubStr(0, 90)); SaveFile("Replays/Replays/two.Replay.Gbx", two); SaveFile("Replays/Replays/notes.txt", two)
   - { at: 21000 }
   - { at: 21500 }
   - at: 22000

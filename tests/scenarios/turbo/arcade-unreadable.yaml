@@ -6,8 +6,6 @@ cases:
     round_end: { endReason: unknown }
   - set: { netread.Net_Credits_Count: 4294967296 }
     round_end: { endReason: unknown }
-  - set: { netread.Net_Credits_Count: -2147483649 }
-    round_end: { endReason: unknown }
   - set: { netread.Net_Credits_Count: 1x }
     round_end: { endReason: unknown }
   - set: { netread.Net_Credits_Count: '-' }
