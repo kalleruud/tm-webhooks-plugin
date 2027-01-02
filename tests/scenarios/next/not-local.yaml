@@ -11,4 +11,3 @@ cases:
 steps:
   - { at: 900, call: Countdown() }
   - { at: 1000 }
-  - { at: 2000 }

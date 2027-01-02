@@ -77,10 +77,6 @@ paths:
         '3XX':
           $ref: '#/components/responses/Retried'
           description: Delivery failure. The plugin retries the event and does not follow the redirect.
-        '408':
-          $ref: '#/components/responses/Retried'
-        '429':
-          $ref: '#/components/responses/Retried'
         '4XX':
           $ref: '#/components/responses/Retried'
           description: Delivery failure. The plugin retries the event, even if the receiver can never accept it.

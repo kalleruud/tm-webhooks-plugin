@@ -184,7 +184,10 @@ function compare(steps, outputs, files) {
       assert.deepEqual(find(path), id ? names[value] : value, where + path)
     }
     if (file)
-      assert.ok(files[file].equals(Buffer.from(actual[i].data, 'base64')))
+      assert.ok(
+        files[file].equals(Buffer.from(actual[i].data, 'base64')),
+        where + 'file'
+      )
   }
   const ids = Object.values(names)
   assert.equal(
@@ -225,14 +228,19 @@ const reached = new Map()
 function play(game, files, sources) {
   const folder = `${out}/${game}`
   const scenarios = files.flatMap(file => {
-    const scenario = Bun.YAML.parse(read(file))
-    return variants(scenario).map((variant, i) => {
-      const files = buildFiles(variant.files)
-      const name = `Scenario_${file.replace(/\W/g, '_')}_${i}`
-      const script = `${folder}/${name}.as`
-      writeFileSync(script, compile(name, variant, files))
-      return { file, files, script, variant, path: `${folder}/${name}` }
-    })
+    try {
+      const scenario = Bun.YAML.parse(read(file))
+      return variants(scenario).map((variant, i) => {
+        const files = buildFiles(variant.files)
+        const name = `Scenario_${file.replace(/\W/g, '_')}_${i}`
+        const script = `${folder}/${name}.as`
+        writeFileSync(script, compile(name, variant, files))
+        return { file, files, script, variant, path: `${folder}/${name}` }
+      })
+    } catch (error) {
+      error.message = `${file}: ${error.message}`
+      throw error
+    }
   })
   const scripts = scenarios.map(s => s.script)
   run(out + '/host', [folder, ...sources, ...scripts])
