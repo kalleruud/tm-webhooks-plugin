@@ -438,7 +438,7 @@ components:
         lapNumber:
           type: integer
           minimum: 1
-          description: One-based current lap.
+          description: One-based current lap. A mode can exceed map.totalLaps.
         theoreticalDurationMs:
           type: integer
           format: int64
