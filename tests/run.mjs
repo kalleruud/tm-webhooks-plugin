@@ -233,16 +233,16 @@ function play(game, files, sources) {
       return variants(scenario).map((variant, i) => {
         const files = buildFiles(variant.files)
         const name = `Scenario_${file.replace(/\W/g, '_')}_${i}`
-        const script = `${folder}/${name}.as`
-        writeFileSync(script, compile(name, variant, files))
-        return { file, files, script, variant, path: `${folder}/${name}` }
+        const path = `${folder}/${name}`
+        writeFileSync(path + '.as', compile(name, variant, files))
+        return { file, files, variant, path }
       })
     } catch (error) {
       error.message = `${file}: ${error.message}`
       throw error
     }
   })
-  const scripts = scenarios.map(s => s.script)
+  const scripts = scenarios.map(s => s.path + '.as')
   run(out + '/host', [folder, ...sources, ...scripts])
   for (const { file, files, variant, path } of scenarios) {
     try {

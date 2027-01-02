@@ -98,7 +98,8 @@ export function check(problems, game, outputs) {
         assert.ok(!attempts.has(attemptId), 'Reused attempt')
         attempts.set(attemptId, { ...player, roundId, turnId, progress: 0 })
       }
-      if (event.mode.name === 'secret') assert.ok(event.mode.type)
+      if (event.mode.name === 'secret')
+        assert.ok(event.mode.type, 'Secret mode without a type')
       return
     }
     assert.equal(roundId, open?.roundId, 'Event outside its round')
@@ -108,7 +109,8 @@ export function check(problems, game, outputs) {
     const entries = event.entries ?? (event.attemptId ? [event] : [])
     const positions = entries.map(e => order.indexOf(e.attemptId))
     assert.ok(!positions.includes(-1), 'Unknown attempt')
-    assert.deepEqual(positions, positions.toSorted(), 'Entries out of order')
+    const inOrder = positions.every((p, i) => !i || p > positions[i - 1])
+    assert.ok(inOrder, 'Entries repeated or out of order')
     for (const { attemptId, player } of entries)
       assert.equal(player.playerId, attempts.get(attemptId).playerId)
     // Timed crossings report the crossing, so only the end is the last clock.
@@ -129,8 +131,9 @@ export function check(problems, game, outputs) {
     attempt.progress = checkpointIndex
     const earlier = (lapNumber - 1) * (perLap + 1)
     assert.equal(checkpointIndex, earlier + checkpointLapIndex, 'Lap position')
-    if (type === 'checkpoint') assert.ok(checkpointLapIndex <= perLap)
-    if (type === 'lap') assert.ok(open.map.isLaps)
+    if (type === 'checkpoint')
+      assert.ok(checkpointLapIndex <= perLap, 'More checkpoints than the map')
+    if (type === 'lap') assert.ok(open.map.isLaps, 'Lap on a map without laps')
     if (type === 'finish') {
       assert.equal(checkpointLapIndex, perLap + 1)
       attempt.finish = event.durationMs

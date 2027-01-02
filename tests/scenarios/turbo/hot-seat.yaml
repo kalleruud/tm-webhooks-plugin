@@ -1,5 +1,5 @@
 # Two people share a car. Names, runs and scores follow the slot.
-call: HotSeat(); Track(0, 0)
+call: HotSeat()
 steps:
   - { at: 800 }
   - at: 850

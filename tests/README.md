@@ -17,16 +17,16 @@ the plugin must send, save or warn about. Nothing else may come out.
 
 [This short scenario](scenarios/laps-without-checkpoints.yaml) shows the format.
 
-| Key     | Meaning                                                                                                                              |
-| ------- | ------------------------------------------------------------------------------------------------------------------------------------ |
-| `cars`  | Number of drivers, one by default                                                                                                    |
-| `call`  | Commands from `fakes/`, such as `Checkpoint(0, 8990)` for the first car. Runs before `set`                                           |
-| `set`   | Game fields, settings and `Net::status`. A value with `::` is an enum and `null` clears an object                                    |
-| `files` | Ghosts, replays and indexes from `gbx.mjs`. Each name is a variable for `call`                                                       |
-| `steps` | One game frame each, `at` a time in ms. Times in `call` count from the start of the race. `repeat` and `every` replay a list of them |
-| `start` | `start: 1000` runs `Countdown()` at 900 and `Go()` at 1000. It expects a `round_start` unless it has its own `emits`                 |
-| `emits` | What comes out in that frame, in order                                                                                               |
-| `cases` | Runs the scenario once per entry, with its own `call`, `set` and `files`. An event type adds expected fields to **every** such event |
+| Key     | Meaning                                                                                                                                                              |
+| ------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `cars`  | Number of drivers, one by default                                                                                                                                    |
+| `call`  | Commands from `fakes/`, such as `Checkpoint(0, 8990)` for the first car. `Track(laps, checkpoints)` sets up the map, which has neither by default. Runs before `set` |
+| `set`   | Game fields, settings and `Net::status`. A value with `::` is an enum and `null` clears an object                                                                    |
+| `files` | Ghosts, replays and indexes from `gbx.mjs`. Each name is a variable for `call`                                                                                       |
+| `steps` | One game frame each, `at` a time in ms. Times in `call` count from the start of the race. `repeat` and `every` replay a list of them                                 |
+| `start` | `start: 1000` runs `Countdown()` at 900 and `Go()` at 1000. It expects a `round_start` unless it has its own `emits`                                                 |
+| `emits` | What comes out in that frame, in order                                                                                                                               |
+| `cases` | Runs the scenario once per entry, with its own `call`, `set` and `files`. An event type adds expected fields to **every** such event                                 |
 
 The receiver is `https://receiver.test/api`. After the last step the plugin gets
 another minute, in which nothing else may come out.

@@ -1,5 +1,4 @@
 # A run that finished before capture began is not a round.
-call: Track(0, 0)
 set:
   Setting_BaseUrl: ''
 steps:
