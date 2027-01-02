@@ -48,7 +48,6 @@ static CScriptArray *split(const S &by, const S &s) {
     }
     return parts;
 }
-static bool get(const S &key, void *value, int type, CScriptDictionary *d) { return d->Get(key, value, type); }
 
 // Output and codecs used by the fakes.
 static void emit(const S &line) { std::cout << line << "\n"; }
@@ -185,7 +184,7 @@ int main(int argc, char **argv) {
     auto dictionary = [&](const char *d, asSFuncPtr f, asDWORD call) { require(engine->RegisterObjectMethod("dictionary", d, f, call)); };
     dictionary("bool Exists(const string &in) const", asMETHOD(CScriptDictionary, Exists), asCALL_THISCALL);
     dictionary("void DeleteAll()", asMETHOD(CScriptDictionary, DeleteAll), asCALL_THISCALL);
-    dictionary("bool Get(const string &in, ?&out) const", asFUNCTION(get), asCALL_CDECL_OBJLAST);
+    dictionary("bool Get(const string &in, ?&out) const", asMETHODPR(CScriptDictionary, Get, (const S &, void *, int) const, bool), asCALL_THISCALL);
     auto string = [&](const char *d, asSFuncPtr f) { require(engine->RegisterObjectMethod("string", d, f, asCALL_CDECL_OBJLAST)); };
     string("int get_Length() const property", asFUNCTION(length));
     string("string SubStr(int, int = -1) const", asFUNCTION(substr));

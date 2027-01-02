@@ -79,10 +79,8 @@ paths:
           description: Delivery failure. The plugin retries the event and does not follow the redirect.
         '408':
           $ref: '#/components/responses/Retried'
-          description: Request timeout. The plugin retries the event.
         '429':
           $ref: '#/components/responses/Retried'
-          description: Too many requests. The plugin retries the event.
         '4XX':
           $ref: '#/components/responses/Retried'
           description: Delivery failure. The plugin retries the event, even if the receiver can never accept it.
@@ -95,14 +93,11 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-              examples:
-                noActiveSession:
-                  value:
-                    code: NO_ACTIVE_SESSION
-                    message: No active receiver session can register this event.
+              example:
+                code: NO_ACTIVE_SESSION
+                message: No active receiver session can register this event.
         '5XX':
           $ref: '#/components/responses/Retried'
-          description: Temporary receiver failure. The plugin retries the event.
   /ghost:
     post:
       operationId: receiveTrackmaniaRunFile

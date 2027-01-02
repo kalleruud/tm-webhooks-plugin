@@ -14,10 +14,9 @@ const list = pattern => [...new Bun.Glob(pattern).scanSync('.')].sort()
 const [filter = ''] = process.argv.slice(2)
 const show = process.env.SHOW
 const out = 'dist/tests'
-const problems = loadContract(read('openapi.yaml'))
-const contractNames = new Set(read('openapi.yaml').match(/\w+(?=:)/g)).add(
-  'token'
-)
+const openapi = read('openapi.yaml')
+const problems = loadContract(openapi)
+const contractNames = new Set(openapi.match(/\w+(?=:)/g)).add('token')
 const defines = { turbo: 'TURBO', next: 'TMNEXT' }
 
 // A compiler explains its own errors, so stop without a stack trace.

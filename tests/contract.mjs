@@ -44,6 +44,9 @@ export function loadContract(yaml) {
       additionalProperties: false,
     })
   const { mapping } = api.components.schemas.Event.discriminator
+  assert.ok(parameters.every(p => p.in === 'header' && p.required))
+  const eventType = parameters.find(p => p.name === 'event-type')
+  assert.deepEqual(eventType.schema.enum, Object.keys(mapping))
   for (const [type, ref] of Object.entries(mapping))
     validators[type] = compile(ref)
   return (type, body) => {
@@ -80,7 +83,6 @@ export function check(problems, game, outputs) {
   const attempts = new Map()
   const finishes = new Map()
   const uploads = new Map()
-  const archives = []
   const sequences = {}
   let open
 
@@ -123,14 +125,8 @@ export function check(problems, game, outputs) {
     assert.ok(attempt.finish === undefined, 'Event after the finish')
     assert.ok(checkpointIndex >= attempt.progress, 'Progress went backwards')
     attempt.progress = checkpointIndex
-    if (type !== 'respawn') {
-      const earlier = (lapNumber - 1) * (perLap + 1)
-      assert.equal(
-        checkpointIndex,
-        earlier + checkpointLapIndex,
-        'Lap position'
-      )
-    }
+    const earlier = (lapNumber - 1) * (perLap + 1)
+    assert.equal(checkpointIndex, earlier + checkpointLapIndex, 'Lap position')
     if (type === 'checkpoint') assert.ok(checkpointLapIndex <= perLap)
     if (type === 'lap') assert.ok(open.map.isLaps)
     if (type === 'finish') {
@@ -181,7 +177,6 @@ export function check(problems, game, outputs) {
   }
 
   for (const output of outputs) {
-    if (output.type === 'archive') archives.push(output)
     if (!output.body) continue
     const upload = output.url.endsWith('/ghost')
     assert.ok(upload || output.url.endsWith('/webhook'), output.url)
@@ -202,7 +197,7 @@ export function check(problems, game, outputs) {
       assert.equal(body[id], finish?.[id], 'File without its finish')
     assert.equal(body.playerId, finish.player.playerId)
   }
-  for (const { path } of archives) {
+  for (const { path } of outputs.filter(o => o.type === 'archive')) {
     const [, attempt, finish] =
       path.match(/^storage\/Ghosts\/(.{36})-(.{36})\.(Ghost|Replay)\.Gbx$/) ??
       assert.fail(path)

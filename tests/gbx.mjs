@@ -42,19 +42,17 @@ function compress(body) {
   tokens.push({ literals: body.subarray(from) })
 
   const out = []
-  let state = 0
   for (const [i, { literals, distance, length }] of tokens.entries()) {
     const n = literals.length
     if (i === 0 && n <= 238) out.push(17 + n)
     else if (n > 3) out.push(...count(n - 3, 15))
     for (const byte of literals) out.push(byte)
-    state = Math.min(n, 4)
     if (!distance) break
     // Up to three following literals travel in the match itself.
     const next = tokens[i + 1].literals.length
     const tail = next < 4 ? next : 0
     const pair = d => [((d << 2) & 255) | tail, d >> 6]
-    if (length === 3 && state === 4 && distance > 2048 && distance <= 3072) {
+    if (length === 3 && n >= 4 && distance > 2048 && distance <= 3072) {
       const d = distance - 2049
       out.push(((d & 3) << 2) | tail, d >> 2)
     } else if (length <= 8 && distance <= 2048) {

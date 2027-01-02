@@ -17,11 +17,12 @@ steps:
       - type: checkpoint
         checkpoint.lapNumber: 1
   - at: 20000
-    call: Lap(0, 19000)
+    call: Lap(0, 19000); Respawn(0, 1)
     emits:
       - type: lap
         durationMs: 19000
         checkpoint.lapNumber: 2
+      - respawn
   - at: 30000
     call: Checkpoint(0, 29000)
     emits:
