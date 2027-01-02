@@ -28,7 +28,8 @@ steps:
       - type: checkpoint
         checkpoint.lapNumber: 2
   - at: 40000
-    call: Finish(0, 39000)
+    call: Finish(0, 39000); Respawn(0, 1)
     emits:
       - type: finish
         checkpoint.lapNumber: 2
+      - respawn

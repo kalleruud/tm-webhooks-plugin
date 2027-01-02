@@ -15,18 +15,7 @@ the plugin must send, save or warn about. Nothing else may come out.
 - `scenarios/*.yaml` runs in both games. Start here.
 - `scenarios/turbo/` and `scenarios/next/` hold what only one game can do.
 
-```yaml
-# One sentence about what matters here.
-call: Campaign(); Track(0, 0)
-steps:
-  - start: 1000
-  - at: 9000
-    call: Finish(0, 7990)
-    emits:
-      - type: finish
-        durationMs: 7990
-        checkpoint.checkpointIndex: 1
-```
+[This short scenario](scenarios/laps-without-checkpoints.yaml) shows the format.
 
 | Key     | Meaning                                                                                                                              |
 | ------- | ------------------------------------------------------------------------------------------------------------------------------------ |

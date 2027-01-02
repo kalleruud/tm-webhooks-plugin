@@ -53,7 +53,7 @@ namespace Crypto {
     string Sha256(const string &in data) { string digest; return digests.get(data, digest) ? digest : data; }
 }
 namespace Meta {
-    class Plugin { string Version = "1.1.0"; }
+    class Plugin { string Version = "9.8.7"; }
     Plugin plugin;
     Plugin@ ExecutingPlugin() { return plugin; }
 }

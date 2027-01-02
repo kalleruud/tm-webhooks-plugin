@@ -94,7 +94,7 @@ function compile(name, scenario, files) {
       'Frame();',
     ]),
     // Anything still queued appears here.
-    '  for (int i = 0; i < 120; i++) { Clock(frame + 500); Resume(Time::Now); }',
+    '  for (int i = 0; i < 120; i++) { Clock(frame + 500); Frame(); }',
     '  CheckReleased();',
     '}',
   ].join('\n')

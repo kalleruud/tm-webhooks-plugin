@@ -51,12 +51,13 @@ steps:
     call: Checkpoint(1, 8990)
     emits: [{ type: checkpoint, attemptId: $second }]
   - at: 20000
-    call: Finish(1, 18990); Move(1, 50, 90)
+    call: Finish(1, 18990); Respawn(1, 1); Move(1, 50, 90)
     emits:
       - type: finish
         attemptId: $second
         durationMs: 18990
         vehicle.speedKmh: 90
+      - respawn
   - at: 20100
     call: Results(); Move(1, 77, 80)
     emits:

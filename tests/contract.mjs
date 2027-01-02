@@ -122,7 +122,9 @@ export function check(problems, game, outputs) {
     const attempt = attempts.get(event.attemptId)
     const { checkpointIndex, checkpointLapIndex, lapNumber } = event.checkpoint
     const perLap = open.map.checkpointsPerLap
-    assert.ok(attempt.finish === undefined, 'Event after the finish')
+    // One frame can hold a finish and then a respawn.
+    if (type !== 'respawn')
+      assert.ok(attempt.finish === undefined, 'Event after the finish')
     assert.ok(checkpointIndex >= attempt.progress, 'Progress went backwards')
     attempt.progress = checkpointIndex
     const earlier = (lapNumber - 1) * (perLap + 1)

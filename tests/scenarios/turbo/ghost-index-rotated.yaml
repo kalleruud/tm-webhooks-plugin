@@ -1,5 +1,5 @@
 # The index can change again while the plugin decodes a ghost. Start over then.
-call: Arcade(); Track(0, 1)
+call: Arcade(); Track(0, 1); SaveIndex(before)
 set: { Setting_ArchiveGhosts: true }
 files:
   best: { ghost: { time: 5000, splits: [2000, 5000], padding: 17000 } }
@@ -11,8 +11,7 @@ files:
     index:
       - { file: 2.Ghost.Gbx, context: Arcade_0, time: 5000, of: best }
 steps:
-  - { at: 900, call: Countdown(); SaveIndex(before) }
-  - { at: 1000, call: Go(), emits: [round_start] }
+  - start: 1000
   - at: 6000
     call: Checkpoint(0, 2000); Finish(0, 5000)
     emits: [finish]

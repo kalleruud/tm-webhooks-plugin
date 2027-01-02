@@ -1,5 +1,5 @@
 # Turbo rewrites its index before the ghost file. Archive the right bytes.
-call: Arcade(); Track(0, 1)
+call: Arcade(); Track(0, 1); SaveIndex(before); SaveGhost("1.Ghost.Gbx", old)
 set:
   Setting_ArchiveGhosts: true
   Setting_UploadGhosts: true
@@ -32,9 +32,7 @@ files:
       - { file: 2.Ghost.Gbx, context: Arcade_1, time: 33000, of: old }
       - { file: 3.Ghost.Gbx, map: AnotherMapUid }
 steps:
-  - at: 900
-    call: Countdown(); SaveIndex(before); SaveGhost("1.Ghost.Gbx", old)
-  - { at: 1000, call: Go(), emits: [round_start] }
+  - start: 1000
   - at: 10000
     call: Checkpoint(0, 9000); Respawn(0, 1)
     emits: [checkpoint, respawn]
@@ -57,4 +55,3 @@ steps:
         url: https://receiver.test/api/ghost
         token: Bearer secret
         format: ghost
-  - { at: 40000 }

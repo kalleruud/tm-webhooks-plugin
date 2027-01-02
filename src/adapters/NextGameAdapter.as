@@ -103,7 +103,11 @@ class NextGameAdapter : GameAdapter
                 state.lapNumber = state.checkpointIndex / (race.CPCount + 1) + 1;
             }
             state.finished = feedPlayer.IsFinished;
-            if (state.finished && state.lapNumber > 1) state.lapNumber--;
+            if (state.finished && state.lapNumber > 1) {
+                // The finish line ends this lap instead of starting another.
+                state.lapNumber--;
+                state.checkpointLapIndex = race.CPCount + 1;
+            }
             if (state.finished) state.finishDurationMs = Math::Max(0, feedPlayer.FinishTime);
             state.theoreticalDurationMs = feedPlayer.LastTheoreticalCpTime;
             state.lostMs = feedPlayer.TimeLostToRespawns;

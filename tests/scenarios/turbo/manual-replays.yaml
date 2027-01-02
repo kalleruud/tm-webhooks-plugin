@@ -1,5 +1,5 @@
 # The player saves replays by hand, and the game writes them slowly.
-call: Arcade(); Track(0, 1); SaveFile("Replays/Replays/old.Replay.Gbx", run)
+call: Arcade(); Track(0, 1); SaveIndex(before); SaveFile("Replays/Replays/old.Replay.Gbx", run)
 set:
   Setting_ArchiveGhosts: true
   Setting_ManualReplays: true
@@ -16,8 +16,7 @@ files:
         time: 5000
         of: ghost
 steps:
-  - { at: 900, call: Countdown(); SaveIndex(before) }
-  - { at: 1000, call: Go(), emits: [round_start] }
+  - start: 1000
   - at: 6000
     call: Checkpoint(0, 2000); Finish(0, 5000)
     emits: [finish]

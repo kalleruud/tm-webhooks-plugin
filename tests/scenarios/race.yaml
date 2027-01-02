@@ -11,6 +11,7 @@ steps:
           position: { x: 32, y: 8, z: 64 }
         map.type: TrackMania\TM_Race
         map.isLaps: false
+        schemaVersion: 9.8.7
         map.checkpointsPerLap: 2
         map.startPosition: { x: 32, y: 8, z: 64 }
         map.checkpointPositions.length: 2

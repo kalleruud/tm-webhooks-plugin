@@ -1,5 +1,5 @@
 # Never archive a file that could belong to another run.
-call: Arcade(); Track(0, 1)
+call: Arcade(); Track(0, 1); SaveIndex(before)
 set:
   Setting_ArchiveGhosts: true
   Setting_ManualReplays: true
@@ -40,10 +40,9 @@ cases:
         raw: { kind: 0x031b7000, size: 99, packed: [18, 1, 17, 0, 0] }
   - { call: 'after = after.SubStr(0, 100)' }
   # Two profiles: never choose between accounts.
-  - call: SaveIndex(before); SaveFile("00000000-0000-4000-8000-000000000000/MapsGhosts/x", best)
+  - call: SaveFile("00000000-0000-4000-8000-000000000000/MapsGhosts/x", best)
 steps:
-  - { at: 900, call: Countdown(); SaveIndex(before) }
-  - { at: 1000, call: Go(), emits: [round_start] }
+  - start: 1000
   - at: 6000
     call: Checkpoint(0, 2000); Finish(0, 5000)
     emits: [finish]

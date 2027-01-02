@@ -28,4 +28,3 @@ steps:
         finishEventId: $finish
         url: https://receiver.test/api/ghost
         without: [token]
-  - { at: 9000 }
