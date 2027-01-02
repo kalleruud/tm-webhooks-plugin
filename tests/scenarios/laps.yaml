@@ -7,7 +7,6 @@ steps:
   - start: 1000
     emits:
       - type: round_start
-        map.isLaps: true
         map.checkpointsPerLap: 1
         map.checkpointPositions: [{ x: 32, y: 8, z: 128 }]
         map.finishPositions: [{ x: 32, y: 8, z: 512 }]

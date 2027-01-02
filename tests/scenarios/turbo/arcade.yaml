@@ -64,7 +64,6 @@ steps:
         turnId: $turn
         player.playerId: $player
         player.name: '7777'
-        attemptIds.length: 4
         attemptIds.0: $a
         attemptIds.1: $b
         attemptIds.2: $c

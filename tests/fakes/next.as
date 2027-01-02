@@ -190,7 +190,8 @@ void Countdown()
         FeedCountdown(i, frame + 100);
     }
 }
-// The game and MLFeed can switch to a new attempt at different times.
+// The game and MLFeed can switch to a new attempt at different times. `start` is
+// on the same clock as `at`.
 void ScriptCountdown(uint i, int start)
 {
     cars[i].script.StartTime = start;

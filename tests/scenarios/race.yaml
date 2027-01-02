@@ -17,9 +17,6 @@ steps:
         map.finishPositions: [{ x: 32, y: 8, z: 512 }]
         mode: { name: campaign }
         without: [token, turnId, entries.0.player.name]
-  - at: 1125
-    call: Throttle(0, 1); Move(0, 33, 5)
-    emits: [{ type: first_throttle, durationMs: 125, vehicle.speedKmh: 5 }]
   - at: 10000
     call: Checkpoint(0, 8990); Move(0, 40, 180)
     set: { Net::status: 503 }

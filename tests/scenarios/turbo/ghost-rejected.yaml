@@ -4,27 +4,21 @@ set:
   Setting_ArchiveGhosts: true
   Setting_ManualReplays: true
 files:
-  best: { ghost: { time: 5000, splits: [2000, 5000] } }
-  right: { replay: { time: 5000, splits: [2000, 5000] } }
+  best: { ghost: &run { time: 5000, splits: [2000, 5000] } }
+  right: { replay: *run }
   before: { index: [] }
   after:
     index:
       - { file: 1.Ghost.Gbx, context: Arcade_0, time: 5000, of: best }
 cases:
-  - files:
-      { best: { ghost: { time: 5000, splits: [2000, 5000], login: driver-2 } } }
-  - files:
-      {
-        best:
-          { ghost: { time: 5000, splits: [2000, 5000], map: AnotherMapUid } },
-      }
-  - files: { best: { ghost: { time: 5000, splits: [2001, 5000] } } }
-  - files:
-      { best: { ghost: { time: 5000, splits: [2000, 5000], respawns: 1 } } }
+  - files: { best: { ghost: { <<: *run, login: driver-2 } } }
+  - files: { best: { ghost: { <<: *run, map: AnotherMapUid } } }
+  - files: { best: { ghost: { <<: *run, splits: [2001, 5000] } } }
+  - files: { best: { ghost: { <<: *run, respawns: 1 } } }
   - files: { best: { ghost: { time: 5001, splits: [2000, 5001] } } }
-  - files: { best: { ghost: { time: 5000, splits: [2000, 5001] } } }
-  - files: { best: { ghost: { time: 5000, splits: [] } } }
-  - files: { best: { replay: { time: 5000, splits: [2000, 5000] } } }
+  - files: { best: { ghost: { <<: *run, splits: [2000, 5001] } } }
+  - files: { best: { ghost: { <<: *run, splits: [] } } }
+  - files: { best: { replay: *run } }
   - { call: 'best = best.SubStr(0, 90)' }
   - files:
       after:
