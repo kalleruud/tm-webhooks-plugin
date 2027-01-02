@@ -37,7 +37,7 @@ steps:
 | `set`   | Game fields, settings and `Net::status`. A value with `::` is an enum and `null` clears an object                                    |
 | `files` | Ghosts, replays and indexes from `gbx.mjs`. Each name is a variable for `call`                                                       |
 | `steps` | One game frame each, `at` a time in ms. `repeat` and `every` replay a list of them                                                   |
-| `start` | A step that stands for `Countdown()`, then 100 ms later `Go()` and a `round_start`                                                   |
+| `start` | `start: 1000` runs `Countdown()` at 900 and `Go()` at 1000. It expects a `round_start` unless it has its own `emits`                 |
 | `emits` | What comes out in that frame, in order                                                                                               |
 | `cases` | Runs the scenario once per entry, with its own `call`, `set` and `files`. An event type adds expected fields to **every** such event |
 
@@ -60,7 +60,8 @@ You do not have to write these down:
 2. Events fit together: sequence, IDs, rounds, owners, progress and clocks.
    These rules are in `contract.mjs`.
 3. The examples in [the contract](../docs/webhook-contract.md) are valid.
-4. The fakes match the game fields in [`dev/api`](../dev/api).
+4. Value fields in the fakes exist in [`dev/api`](../dev/api). MLFeed and
+   VehicleState are not listed there, so compare those with their source.
 
 The fakes show what the games are known to do. When a recording proves one
 wrong, correct the fake and add the scenario that shows the bug.

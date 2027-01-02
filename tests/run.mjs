@@ -5,7 +5,7 @@
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { existsSync, mkdirSync, readFileSync, statSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, rmSync, statSync } from 'node:fs'
 import { writeFileSync } from 'node:fs'
 import { basename } from 'node:path'
 import { check, loadContract, rejectsUnknownFields } from './contract.mjs'
@@ -18,7 +18,9 @@ const [filter = ''] = process.argv.slice(2)
 const show = process.env.SHOW
 const out = 'dist/tests'
 const problems = loadContract(read('openapi.yaml'))
-const contractNames = new Set(read('openapi.yaml').match(/\w+(?=:)/g))
+const contractNames = new Set(read('openapi.yaml').match(/\w+(?=:)/g)).add(
+  'token'
+)
 const defines = { turbo: 'TURBO', next: 'TMNEXT' }
 
 // A compiler explains its own errors, so stop without a stack trace.
@@ -125,6 +127,8 @@ const expand = steps =>
 function variants({ cases = [{}], ...scenario }) {
   onlyKeys('cars call set files steps', scenario)
   const steps = expand(scenario.steps)
+  for (const [i, { at }] of steps.entries())
+    assert.ok(!i || at > steps[i - 1].at, `Step ${at} is too early`)
   const types = steps.flatMap(s => s.emits ?? []).map(want => want.type ?? want)
   for (const { set, call, files, ...expected } of cases)
     for (const type of Object.keys(expected))
@@ -277,7 +281,8 @@ mkdirSync(out, { recursive: true })
 buildHost()
 let count = 0
 for (const [game, define] of Object.entries(defines)) {
-  mkdirSync(`${out}/${game}`, { recursive: true })
+  rmSync(`${out}/${game}`, { recursive: true, force: true })
+  mkdirSync(`${out}/${game}`)
   const sources = [`tests/fakes/openplanet.as`, `tests/fakes/${game}.as`]
   for (const file of list('src/**/*.as')) {
     sources.push(`${out}/${game}/${basename(file)}`)

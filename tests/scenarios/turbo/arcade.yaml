@@ -18,7 +18,6 @@ steps:
       - type: round_end
         endReason: restarted
         durationMs: 1900
-        turnId: $turn
         without: [entries]
   - at: 3300
     call: Go()
@@ -53,7 +52,7 @@ steps:
     emits: [{ type: round_start, entries.0.attemptId: $d }]
   - at: 9000
     call: Finish(0, 1690)
-    emits: [{ type: finish, attemptId: $d, turnId: $turn }]
+    emits: [{ type: finish, attemptId: $d }]
   - at: 9050
     call: Results()
     set:

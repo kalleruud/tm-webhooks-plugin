@@ -1,5 +1,5 @@
-// The Trackmania Next objects that src/ reads, plus MLFeed and VehicleState.
-// Class and field names match dev/api/next.json, which run.mjs checks.
+// The Trackmania Next objects that src/ reads. run.mjs checks their value fields
+// against dev/api/next.json, but not MLFeed and VehicleState.
 namespace SGamePlaygroundUIConfig { enum EUISequence { Playing, EndRound } }
 namespace CSmScriptPlayer { enum ESpawnStatus { Spawned, NotSpawned } }
 namespace CTrackManiaNetworkServerInfo { enum EGameMode_Script { Script, TimeAttack, Rounds, Laps, Cup, Team, Stunts } }
@@ -144,7 +144,6 @@ namespace MLFeed {
 // Names and commands for scenarios.
 CGameCtnChallenge@ map = app.RootMap;
 CSmArenaClient@ playground = cast<CSmArenaClient>(app.CurrentPlayground);
-CSmArenaRulesMode@ rules = cast<CSmArenaRulesMode>(app.PlaygroundScript);
 CGamePlaygroundScript@ script = app.PlaygroundScript;
 CTrackManiaNetworkServerInfo@ server = cast<CTrackManiaNetwork>(app.Network).ServerInfo;
 MLFeed::Data@ race = MLFeed::data;

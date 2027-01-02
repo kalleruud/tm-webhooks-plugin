@@ -75,41 +75,17 @@ paths:
         '204':
           description: Event accepted with no response body.
         '3XX':
+          $ref: '#/components/responses/Retried'
           description: Delivery failure. The plugin retries the event and does not follow the redirect.
-          headers:
-            Retry-After:
-              $ref: '#/components/headers/RetryAfter'
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
         '408':
+          $ref: '#/components/responses/Retried'
           description: Request timeout. The plugin retries the event.
-          headers:
-            Retry-After:
-              $ref: '#/components/headers/RetryAfter'
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
         '429':
+          $ref: '#/components/responses/Retried'
           description: Too many requests. The plugin retries the event.
-          headers:
-            Retry-After:
-              $ref: '#/components/headers/RetryAfter'
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
         '4XX':
+          $ref: '#/components/responses/Retried'
           description: Delivery failure. The plugin retries the event, even if the receiver can never accept it.
-          headers:
-            Retry-After:
-              $ref: '#/components/headers/RetryAfter'
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
         '503':
           description: Service unavailable. NO_ACTIVE_SESSION means no receiver session can currently register the event.
           headers:
@@ -125,14 +101,8 @@ paths:
                     code: NO_ACTIVE_SESSION
                     message: No active receiver session can register this event.
         '5XX':
+          $ref: '#/components/responses/Retried'
           description: Temporary receiver failure. The plugin retries the event.
-          headers:
-            Retry-After:
-              $ref: '#/components/headers/RetryAfter'
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
   /ghost:
     post:
       operationId: receiveTrackmaniaRunFile
@@ -166,6 +136,16 @@ components:
       description: Delay as integer seconds or an HTTP date.
       schema:
         type: string
+  responses:
+    Retried:
+      description: The plugin retries the event.
+      headers:
+        Retry-After:
+          $ref: '#/components/headers/RetryAfter'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
   schemas:
     Uuid:
       type: string
@@ -700,12 +680,14 @@ components:
                     properties:
                       checkpointIndex: { minimum: 1 }
                       checkpointLapIndex: { minimum: 1 }
-          dependentSchemas:
-            respawn:
-              required: [vehicle]
-              properties:
-                type: { const: respawn }
-                vehicle: true
+            - if:
+                properties: { respawn: true }
+                required: [respawn]
+              then:
+                required: [vehicle]
+                properties:
+                  type: { const: respawn }
+                  vehicle: true
     RoundEndEvent:
       allOf:
         - $ref: '#/components/schemas/TimedRaceEvent'

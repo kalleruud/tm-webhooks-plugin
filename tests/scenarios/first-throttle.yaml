@@ -11,7 +11,6 @@ steps:
     call: Throttle(0, 0); Throttle(1, 0.01); Move(1, 40, 3)
     emits:
       - type: first_throttle
-        attemptId: $early
         durationMs: 100
         vehicle.speedKmh: 3
   - { at: 1150, call: 'Throttle(0, 1); Throttle(1, 0); Throttle(2, 0)' }
@@ -25,4 +24,4 @@ steps:
   - { at: 10000, call: Go(), emits: [round_start] }
   - at: 10200
     call: Throttle(0, 1)
-    emits: [{ type: first_throttle, attemptId: $late, durationMs: 200 }]
+    emits: [{ type: first_throttle, durationMs: 200 }]

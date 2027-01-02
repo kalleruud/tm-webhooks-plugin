@@ -3,6 +3,7 @@ call: Arcade(); Track(0, 1)
 set:
   Setting_ArchiveGhosts: true
   Setting_ManualReplays: true
+  Setting_UploadGhosts: true
 files:
   tied: { replay: { time: 5000, splits: [2000, 5000] } }
   other: { replay: { time: 5000, splits: [2001, 5000] } }
@@ -25,4 +26,6 @@ steps:
   - { at: 20000, call: 'SaveFile("Replays/Replays/tied.Replay.Gbx", tied)' }
   - at: 20500
     call: SaveFile("Replays/Replays/other.Replay.Gbx", other)
-    emits: [{ type: archive, file: other }]
+    emits:
+      - { type: archive, file: other }
+      - { type: upload, file: other, finishEventId: $other }

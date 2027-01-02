@@ -1,5 +1,5 @@
-// The Trackmania Turbo objects that src/ reads. Class and field names match
-// dev/api/turbo.json, which run.mjs checks.
+// The Trackmania Turbo objects that src/ reads. run.mjs checks their value
+// fields against dev/api/turbo.json.
 namespace CGamePlaygroundUIConfig { enum EUISequence { Playing, EndRound, Menu } }
 namespace CTrackManiaPlayer { enum ERaceState { BeforeStart, Running, Finished, Eliminated } }
 class CGamePlaygroundUIConfig { CGamePlaygroundUIConfig::EUISequence UISequence; }
@@ -75,11 +75,6 @@ string Dump(const string &in name, dictionary &in values)
 }
 
 // Names and commands for scenarios.
-namespace State {
-    const CTrackManiaPlayer::ERaceState BeforeStart = CTrackManiaPlayer::ERaceState::BeforeStart;
-    const CTrackManiaPlayer::ERaceState Running = CTrackManiaPlayer::ERaceState::Running;
-    const CTrackManiaPlayer::ERaceState Eliminated = CTrackManiaPlayer::ERaceState::Eliminated;
-}
 CGameCtnChallenge@ map = app.Challenge;
 CGamePlayground@ playground = app.CurrentPlayground;
 CTrackManiaRaceRules@ rules = cast<CTrackManiaNetwork>(app.Network).TmRaceRules;
@@ -176,15 +171,6 @@ void Confirm(const string &in name)
 {
     netwrite["LibTMC_ScoresTable_NewName"] = "\"" + name + "\"";
     netwrite["LibTMC_ScoresTable_NewNameTrigger"] = "" + (parseInt(string(netwrite["LibTMC_ScoresTable_NewNameTrigger"])) + 1);
-}
-// A whole run with one intermediate checkpoint, finished now.
-void Drive(uint split, uint time)
-{
-    Countdown();
-    Go();
-    Checkpoint(0, split);
-    Finish(0, time);
-    cars[0].RaceStartTime = frame - time;
 }
 void TurnTo(uint slot)
 {

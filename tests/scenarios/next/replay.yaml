@@ -16,7 +16,7 @@ steps:
     call: Finish(0, 5000); Finish(1, 5000)
     emits:
       - { type: finish, eventId: $finish }
-      - { type: finish, eventId: $other }
+      - finish
   - { at: 6050, call: Results(), emits: [round_end] }
   - { at: 7000 }
   - at: 8000
@@ -28,4 +28,5 @@ steps:
         format: replay
         finishEventId: $finish
         url: https://receiver.test/api/ghost
+        without: [token]
   - { at: 9000 }

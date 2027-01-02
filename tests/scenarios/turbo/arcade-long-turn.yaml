@@ -6,7 +6,7 @@ steps:
     steps:
       - { start: 1000 }
       - at: 1050
-        set: { 'cars[0].RaceState': State::Eliminated }
+        set: { 'cars[0].RaceState': CTrackManiaPlayer::ERaceState::Eliminated }
         emits: [{ type: round_end, endReason: aborted }]
   - { start: 79000, emits: ['[arcade]', round_start] }
   - { at: 80000, call: 'Finish(0, 990)', emits: [finish] }

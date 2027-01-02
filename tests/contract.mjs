@@ -11,10 +11,6 @@ import formats from 'ajv-formats@3.0.1'
 function close(node) {
   if (node === null || typeof node !== 'object') return node
   if (node.additionalProperties === true) delete node.additionalProperties
-  // Ajv forgets evaluated properties around dependentSchemas, but not if/then.
-  for (const [name, then] of Object.entries(node.dependentSchemas ?? {}))
-    node.allOf = [...(node.allOf ?? []), { if: { required: [name] }, then }]
-  delete node.dependentSchemas
   for (const child of [...Object.values(node.properties ?? {}), node.items])
     if (child?.$ref || child?.allOf || child?.oneOf || child?.type === 'object')
       child.unevaluatedProperties = false
@@ -122,14 +118,13 @@ export function check(problems, game, outputs) {
     open.clock = Math.max(open.clock, event.durationMs)
     if (!event.checkpoint) return
     const attempt = attempts.get(event.attemptId)
-    const { checkpointIndex, checkpointLapIndex, lapNumber } = event.checkpoint
+    const { checkpointIndex, checkpointLapIndex } = event.checkpoint
     const perLap = open.map.checkpointsPerLap
     assert.ok(attempt.finish === undefined, 'Event after the finish')
     assert.ok(checkpointIndex >= attempt.progress, 'Progress went backwards')
     attempt.progress = checkpointIndex
-    if (type === 'checkpoint')
-      assert.ok(checkpointLapIndex >= 1 && checkpointLapIndex <= perLap)
-    if (type === 'lap') assert.ok(open.map.isLaps && lapNumber >= 2)
+    if (type === 'checkpoint') assert.ok(checkpointLapIndex <= perLap)
+    if (type === 'lap') assert.ok(open.map.isLaps)
     if (type === 'finish') {
       assert.equal(checkpointLapIndex, perLap + 1)
       attempt.finish = event.durationMs

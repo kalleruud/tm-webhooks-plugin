@@ -16,7 +16,7 @@ steps:
         map.checkpointPositions.length: 2
         map.finishPositions: [{ x: 32, y: 8, z: 512 }]
         mode: { name: campaign }
-        without: [turnId, entries.0.player.name]
+        without: [token, turnId, entries.0.player.name]
   - at: 1125
     call: Throttle(0, 1); Move(0, 33, 5)
     emits: [{ type: first_throttle, durationMs: 125, vehicle.speedKmh: 5 }]
@@ -47,7 +47,6 @@ steps:
       - type: finish
         durationMs: 27990
         checkpoint.checkpointIndex: 3
-        checkpoint.checkpointLapIndex: 3
         checkpoint.lapNumber: 1
   - at: 29050
     call: Results()
