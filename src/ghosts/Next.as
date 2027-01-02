@@ -39,7 +39,8 @@ namespace RunGhost {
 
     void OnFinish(CapturedEvent@ event, PlayerObservation@ state, const string &in uid)
     {
-        auto player = cast<CSmPlayer>(state.racer);
+        if (state.attempt is null) return;
+        auto player = cast<CSmPlayer>(state.attempt.Driver());
         if (!Active() || uid.Length == 0 || player is null || player.User is null || event.entry.player.login.Length == 0 ||
             player.User.Login != event.entry.player.login || state.player.login != event.entry.player.login ||
             saves.Length >= MaxPending || !Permissions::CreateLocalReplay() ||

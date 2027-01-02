@@ -114,6 +114,8 @@ try {
   )
   for (const game of ['TURBO', 'TMNEXT']) {
     const source = [
+      'src/services/Models.as',
+      'src/adapters/GameAdapter.as',
       'tests/ghosts/host.as',
       'src/Settings.as',
       'src/services/Requests.as',
@@ -124,7 +126,14 @@ try {
       'src/ghosts/Next.as',
       game === 'TURBO' ? 'tests/ghosts/test.as' : 'tests/ghosts/next.as',
     ]
-      .map(f => readFileSync(f, 'utf8'))
+      .map(f => {
+        const code = readFileSync(f, 'utf8')
+        if (f.endsWith('/Models.as'))
+          return code.split('class PendingWebhook')[0]
+        if (f.endsWith('/GameAdapter.as'))
+          return code.split('LaunchThrottle@ ThrottleFor')[0]
+        return code
+      })
       .join('\n')
       .replace(/^\[Setting .*\]$/gm, '')
       .replace(/^#if (TURBO|TMNEXT)\n([\s\S]*?)^#endif/gm, (_, flag, block) =>

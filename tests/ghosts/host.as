@@ -13,13 +13,23 @@ void sleep(uint ms) { Time::Now += ms; }
 void print(const string &in message) {}
 void warn(const string &in message) {}
 
-class PlayerSnapshot { string login = "driver", playerId = "owner"; }
-class RoundEntry { PlayerSnapshot player; string attemptId = "attempt"; }
-class CapturedEvent
+class vec3 { float x, y, z; }
+class CGamePlayer {}
+class CGamePlayground { array<CGamePlayer@> Players; }
+string CreateUuidV4() { return "finish"; }
+string OccurredAtUtc() { return ""; }
+
+CapturedEvent@ FinishEvent()
 {
-    string sessionId = "session", roundId = "round", eventId = "finish";
-    uint durationMs = 32100;
-    RoundEntry@ entry = RoundEntry();
+    CapturedEvent event("finish", EventSession());
+    event.sessionId = "session";
+    event.roundId = "round";
+    event.durationMs = 32100;
+    @event.entry = RoundEntry();
+    event.entry.attemptId = "attempt";
+    event.entry.player.login = "driver";
+    event.entry.player.playerId = "owner";
+    return event;
 }
 class Score
 {
@@ -29,18 +39,20 @@ class Score
 }
 #if TURBO
 string AdapterGameName() { return "turbo"; }
-class CTrackManiaPlayer { Score@ CurRace = Score(); }
+class CTrackManiaPlayer : CGamePlayer { Score@ CurRace = Score(); }
 #endif
-class PlayerObservation
+PlayerObservation@ DriverState()
 {
+    PlayerObservation state;
 #if TURBO
-    CTrackManiaPlayer@ racer = CTrackManiaPlayer();
+    @state.attempt = DriverAttempt(CTrackManiaPlayer(), 1, 0);
 #endif
 #if TMNEXT
-    CSmPlayer@ racer = CSmPlayer();
+    @state.attempt = DriverAttempt(CSmPlayer(), 1, 0);
 #endif
-    PlayerSnapshot@ player = PlayerSnapshot();
-    uint respawnCount = 1;
+    state.player.login = "driver";
+    state.respawnCount = 1;
+    return state;
 }
 
 // Identity transforms let the tests check byte flow, not the host's codecs.

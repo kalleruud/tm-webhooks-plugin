@@ -13,7 +13,8 @@ void VerifyDelivery()
     check(local.Url == "http://127.0.0.1:8766/webhook" && !local.Headers.Exists("Authorization"), "LAN events");
     Setting_UploadGhosts = true;
     RunGhost::SyncSettings();
-    CapturedEvent event;
+    auto event = FinishEvent();
+    RunGhost::OnFinish(event, PlayerObservation(), "track"); // No attempt to identify the driver.
     event.eventId = "lan";
     RunGhost::Archive(RunGhost::Finish(event, "track"), load("replay"), true);
     check(RunGhost::uploads.Length == 0 && IO::FileExists("storage/Ghosts/attempt-lan.Replay.Gbx"), "HTTP stays local");

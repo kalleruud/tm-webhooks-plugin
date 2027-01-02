@@ -3,10 +3,10 @@ void yield() {}
 namespace RunGhost {
     void Drive(const string &in login, uint first)
     {
-        CapturedEvent event;
-        PlayerObservation state;
+        auto event = FinishEvent();
+        auto state = DriverState();
         event.entry.player.login = state.player.login = login;
-        state.racer.CurRace.Checkpoints[0] = first;
+        cast<CTrackManiaPlayer>(state.attempt.Driver()).CurRace.Checkpoints[0] = first;
         OnFinish(event, state, "track");
     }
 
@@ -19,9 +19,9 @@ namespace RunGhost {
         string index = indexPath + "FileList.Gbx";
         IO::files[index] = load("before");
         Poll();
-        CapturedEvent event;
+        auto event = FinishEvent();
         event.entry.attemptId = "old";
-        OnFinish(event, PlayerObservation(), "track");
+        OnFinish(event, DriverState(), "track");
         if (when == DuringUpdate) {
             Time::Now += LifetimeMs - 200;
         } else if (when == BeforeFinish) {
@@ -29,13 +29,13 @@ namespace RunGhost {
             Poll();
         } else {
             uint count = when == FullQueue ? MaxPending - 1 : MaxPending;
-            for (uint i = 0; i < count; i++) OnFinish(event, PlayerObservation(), "other" + i);
+            for (uint i = 0; i < count; i++) OnFinish(event, DriverState(), "other" + i);
         }
         auto result = ReadResult(load("ghost"), false);
         bool alreadyGone = when == BeforeFinish || when == AlreadyEvicted;
         check((FindFinish(result, Time::Now) is null) == alreadyGone, "first run before second finish");
         event.entry.attemptId = "new";
-        OnFinish(event, PlayerObservation(), "track");
+        OnFinish(event, DriverState(), "track");
         IO::files[index] = load("after");
         IO::files[indexPath + "1.Ghost.Gbx"] = load("ghost");
         Poll();
@@ -57,19 +57,19 @@ namespace RunGhost {
     void VerifyHistoryLifetime()
     {
         Configure(true);
-        OnFinish(CapturedEvent(), PlayerObservation(), "before");
+        OnFinish(FinishEvent(), DriverState(), "before");
         Setting_AuthenticationToken = "changed";
-        OnFinish(CapturedEvent(), PlayerObservation(), "track");
+        OnFinish(FinishEvent(), DriverState(), "track");
         check(pending.Length == 1, "transition finish cannot be delivered to a different receiver");
         Configure(true);
         check(pending.Length == 0, "delivery change discards pending work");
-        OnFinish(CapturedEvent(), PlayerObservation(), "track");
+        OnFinish(FinishEvent(), DriverState(), "track");
         check(FindFinish(pending[0], Time::Now) is null, "finish during delivery change preserves tie history");
-        OnFinish(CapturedEvent(), PlayerObservation(), "before");
+        OnFinish(FinishEvent(), DriverState(), "before");
         check(FindFinish(pending[1], Time::Now) is null, "finish before delivery change preserves tie history");
         Stop();
         Configure(true);
-        OnFinish(CapturedEvent(), PlayerObservation(), "track");
+        OnFinish(FinishEvent(), DriverState(), "track");
         check(FindFinish(pending[0], Time::Now) !is null, "new capture starts with empty history");
         Setting_AuthenticationToken = "temporary";
         Drive("driver", 12345);
@@ -90,9 +90,9 @@ namespace RunGhost {
         IO::paths = {"old.Replay.Gbx"};
         Poll();
         IO::unreadable = "";
-        CapturedEvent event;
+        auto event = FinishEvent();
         event.eventId = "manual";
-        OnFinish(event, PlayerObservation(), "track");
+        OnFinish(event, DriverState(), "track");
         string path = "game/Replays/Replays/new.Replay.Gbx";
         IO::paths.InsertLast("missing.Replay.Gbx");
         IO::paths.InsertLast(path);
@@ -135,8 +135,8 @@ namespace RunGhost {
         string file = indexPath + "1.Ghost.Gbx";
         IO::files[index] = load("before");
         Poll();
-        CapturedEvent first;
-        OnFinish(first, PlayerObservation(), "track");
+        auto first = FinishEvent();
+        OnFinish(first, DriverState(), "track");
         first.entry.player.playerId = "new-player";
         first.entry.attemptId = "new-attempt";
         IO::files[index] = load("after");
@@ -150,7 +150,7 @@ namespace RunGhost {
         check(string(IO::files["storage/Ghosts/attempt-finish.Ghost.Gbx"]) == load("ghost"), "exact archive");
 
         for (uint i = 1; i <= 2; i++) {
-            CapturedEvent event;
+            auto event = FinishEvent();
             event.eventId += i;
             Archive(Finish(event, "track"), load("ghost"), false);
         }

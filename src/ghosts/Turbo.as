@@ -40,7 +40,8 @@ namespace RunGhost {
 
     void OnFinish(CapturedEvent@ event, PlayerObservation@ state, const string &in uid)
     {
-        auto player = cast<CTrackManiaPlayer>(state.racer);
+        if (state.attempt is null) return;
+        auto player = cast<CTrackManiaPlayer>(state.attempt.Driver());
         if (!Setting_ArchiveGhosts || !CaptureEnabled() || uid.Length == 0 || event.entry.player.login.Length == 0 ||
             event.entry.player.login != state.player.login || player is null || player.CurRace is null ||
             player.CurRace.Checkpoints.Length == 0 || player.CurRace.Checkpoints.Length > 4096) return;

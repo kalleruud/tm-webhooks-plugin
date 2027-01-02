@@ -8,7 +8,13 @@ namespace Math {
     uint Max(uint a, uint b) { return a > b ? a : b; }
     int Max(int a, int b) { return a > b ? a : b; }
 }
-string Setting_EndpointUrl = "test";
+bool capture = true;
+bool CaptureEnabled() { return capture; }
+const bool Setting_ArchiveGhosts = false;
+void warn(const string &in message) { throw(message); }
+namespace RunGhost {
+    void OnFinish(CapturedEvent@, PlayerObservation@, const string &in) { throw("Archiving is disabled"); }
+}
 uint serial;
 string CreateUuidV4() { return "id-" + serial++; }
 string OccurredAtUtc() { return ""; }

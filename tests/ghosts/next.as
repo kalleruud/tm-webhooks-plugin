@@ -9,7 +9,7 @@ class CSmScriptPlayer
 
 class UserId { uint Value = 1; }
 class UserInfo { UserId Id; string Login = "driver"; }
-class CSmPlayer
+class CSmPlayer : CGamePlayer
 {
     UserInfo@ User = UserInfo();
     CSmScriptPlayer@ ScriptAPI = CSmScriptPlayer();
@@ -52,13 +52,13 @@ void test()
 {
     VerifyDelivery();
     RunGhost::SyncSettings();
-    CapturedEvent event;
-    PlayerObservation state;
+    auto event = FinishEvent();
+    auto state = DriverState();
     RunGhost::OnFinish(event, state, "track");
     check(RunGhost::saves.Length == 0, "ignore uncontrolled racer");
     Terminal terminal;
-    @terminal.GUIPlayer = state.racer;
-    @terminal.ControlledPlayer = state.racer;
+    @terminal.GUIPlayer = cast<CSmPlayer>(state.attempt.Driver());
+    @terminal.ControlledPlayer = terminal.GUIPlayer;
     app.CurrentPlayground.GameTerminals.InsertLast(terminal);
     RunGhost::OnFinish(event, state, "track");
     RunGhost::Poll();
