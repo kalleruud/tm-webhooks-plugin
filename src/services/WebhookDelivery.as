@@ -68,6 +68,7 @@ class WebhookDelivery
         request.Headers["event-type"] = eventType;
         request.Headers["event-id"] = eventId;
         request.Headers["event-sequence"] = tostring(eventSequence);
+        request.Headers["schema-version"] = Meta::ExecutingPlugin().Version;
         if (Setting_AuthenticationToken.Length > 0) {
             request.Headers["Authorization"] = "Bearer " + Setting_AuthenticationToken;
         }

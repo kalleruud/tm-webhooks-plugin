@@ -63,9 +63,9 @@ Open **Openplanet > Settings > TM Webhooks > Webhook** and set:
 
 Capture and delivery are disabled while the URL is empty. Requests use
 `Content-Type: application/json; charset=utf-8` plus `event-type`,
-`event-id`, and `event-sequence` headers matching the corresponding payload
-fields. An empty token omits the authorization header. The plugin masks the
-token and never logs it.
+`event-id`, `event-sequence`, and `schema-version` headers matching the
+corresponding payload fields. An empty token omits the authorization header.
+The plugin masks the token and never logs it.
 
 ## Dependencies
 
