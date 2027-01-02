@@ -22,18 +22,11 @@ class CGameScriptMapWaypoint { bool IsFinish, IsMultiLap; }
 class CGameScriptMapSpawn {}
 class CGameScriptMapLandmark { vec3 Position; CGameScriptMapSpawn@ PlayerSpawn; CGameScriptMapWaypoint@ Waypoint; }
 class CSmArena { array<CGameScriptMapLandmark@> MapLandmarks; }
-class CGamePlayground { array<CGamePlayer@> Players; array<CGameTerminal@> GameTerminals = {CGameTerminal()}; }
 class CSmArenaClient : CGamePlayground { CSmArena@ Arena = CSmArena(); }
 class CGamePlaygroundClientScriptAPI { bool IsServerOrSolo = true; }
 class CTrackManiaNetworkServerInfo { string CurGameModeStr, CurScriptRelName; CTrackManiaNetworkServerInfo::EGameMode_Script CurGameMode_Script; }
 class CGameCtnNetwork { CGamePlaygroundClientScriptAPI@ PlaygroundClientScriptAPI = CGamePlaygroundClientScriptAPI(); }
 class CTrackManiaNetwork : CGameCtnNetwork { CTrackManiaNetworkServerInfo@ ServerInfo = CTrackManiaNetworkServerInfo(); }
-class CGameCtnChallenge
-{
-    string MapName = "Example Map", IdName = "ExampleMapUid", AuthorNickName = "Mapper", CollectionName = "Stadium", MapType = "Trackmania\\TM_Race";
-    uint Difficulty = 2, TMObjective_AuthorTime = 25000, TMObjective_GoldTime = 28000, TMObjective_SilverTime = 32000, TMObjective_BronzeTime = 40000;
-    bool TMObjective_IsLapRace;
-}
 
 // Replay saves. The game owns each ghost and task until the plugin releases it.
 int held;
@@ -231,7 +224,6 @@ void Finish(uint i, uint time)
     cars[i].feed.IsFinished = true;
 }
 void Results() { for (uint i = 0; i < cars.length(); i++) cars[i].feed.PlayerIsRacing = false; }
-void Leave() { @app.CurrentPlayground = null; }
 void Throttle(uint i, float pedal) { cars[i].vis.AsyncState.InputGasPedal = pedal; }
 void Move(uint i, float x, uint speed) { cars[i].script.Position.x = x; cars[i].script.DisplaySpeed = speed; }
 void Respawn(uint i, uint times) { cars[i].script.CurrentRaceRespawns += times; }

@@ -47,7 +47,8 @@ The three event headers and `schema-version` mirror the body and stay fixed
 across retries. `Authorization` is present only when a token is configured.
 
 The body is a single event. Use `type` to select its schema. Receivers should
-allow additional properties. Unavailable strings are omitted.
+allow additional properties. Unavailable strings are omitted,
+except required [map](#map) strings, which can be empty.
 
 ### Responses
 

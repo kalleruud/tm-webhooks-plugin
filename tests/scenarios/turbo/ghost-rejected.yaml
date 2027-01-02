@@ -30,6 +30,15 @@ cases:
       after:
         index:
           - { file: x.Ghost.Gbx, context: Arcade_0, time: 5000, of: best }
+  - files:
+      after:
+        index:
+          - { file: 1.Ghost.Gbx, context: Medal, time: 5000, of: best }
+  # The same time was there before the race, with another number.
+  - files:
+      before:
+        index:
+          - { file: 2.Ghost.Gbx, context: Arcade_1, time: 5000, of: best }
   # A copy from before the start of the data, then a size that does not match.
   - files: { after: { raw: { kind: 0x031b7000, size: 32, packed: [64, 0] } } }
   - files:

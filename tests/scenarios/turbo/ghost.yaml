@@ -30,12 +30,7 @@ files:
         time: 27990
         of: best
       - { file: 2.Ghost.Gbx, context: Arcade_1, time: 33000, of: old }
-      - { file: 3.Ghost.Gbx, context: Medal, time: 27990, of: best }
-      - file: ../1.Ghost.Gbx
-        context: Arcade_2
-        time: 27990
-        of: best
-      - { file: 4.Ghost.Gbx, map: AnotherMapUid }
+      - { file: 3.Ghost.Gbx, map: AnotherMapUid }
 steps:
   - at: 900
     call: Countdown(); SaveIndex(before); SaveGhost("1.Ghost.Gbx", old)

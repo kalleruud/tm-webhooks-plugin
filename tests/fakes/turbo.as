@@ -38,13 +38,6 @@ class CTrackManiaPlayer : CGamePlayer
     CTmRaceResultNod@ CurRace = CTmRaceResultNod(), CurLap = CTmRaceResultNod();
 }
 class CGameTerminal {}
-class CGamePlayground { array<CGamePlayer@> Players; array<CGameTerminal@> GameTerminals = {CGameTerminal()}; }
-class CGameCtnChallenge
-{
-    string MapName = "Example Map", IdName = "ExampleMapUid", AuthorNickName = "Mapper", CollectionName = "Stadium", MapType = "Trackmania\\TM_Race";
-    uint Difficulty = 2, TMObjective_NbLaps, TMObjective_AuthorTime = 25000, TMObjective_GoldTime = 28000, TMObjective_SilverTime = 32000, TMObjective_BronzeTime = 40000;
-    bool TMObjective_IsLapRace;
-}
 class CGameMenu { string IdName; }
 class CGameCtnCampaign {}
 class CGameManiaPlanet : CGameCtnApp
@@ -134,7 +127,6 @@ void Finish(uint i, uint time)
     cars[i].RaceState = CTrackManiaPlayer::ERaceState::Finished;
 }
 void Results() { ui.UISequence = CGamePlaygroundUIConfig::EUISequence::Menu; }
-void Leave() { @app.CurrentPlayground = null; }
 void Throttle(uint i, float pedal) { cars[i].InputGasPedal = pedal; }
 void Move(uint i, float x, uint speed) { cars[i].Position.x = x; cars[i].DisplaySpeed = speed; }
 void Respawn(uint i, uint times) { cars[i].NbRespawns += times; }

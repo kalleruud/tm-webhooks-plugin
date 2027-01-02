@@ -52,14 +52,14 @@ An expected event needs only the fields that the scenario is about:
   `archive` or `upload`. A warning is its tag, such as `'[http]'`, and
   `cancel` is a request that the plugin stopped.
 
-## What every scenario checks
+## Shared checks
 
-1. Each payload matches [`openapi.yaml`](../openapi.yaml) and has no unknown fields.
-2. Events fit together, as `contract.mjs` describes: sequence, IDs, rounds,
-   owners, progress and clocks.
-3. The examples in [the contract](../docs/webhook-contract.md) are valid.
-4. Value fields in the fakes exist in [`dev/api`](../dev/api). MLFeed,
-   VehicleState and the `uncatalogued` fields in `run.mjs` are not listed there,
-   so check those by hand.
+Every payload must match [`openapi.yaml`](../openapi.yaml) without unknown
+fields. Sequence, IDs, rounds, owners, progress and clocks must fit together, as
+`contract.mjs` describes.
+
+Each run also checks the examples in [the contract](../docs/webhook-contract.md)
+and the value fields in the fakes against [`dev/api`](../dev/api). It cannot check
+MLFeed, VehicleState and the `uncatalogued` fields in `run.mjs`.
 
 When a recording contradicts a fake, correct the fake and add a scenario.

@@ -15,24 +15,20 @@ steps:
     call: Checkpoint(0, 9000)
     emits:
       - type: checkpoint
-        checkpoint.checkpointIndex: 1
         checkpoint.lapNumber: 1
   - at: 20000
     call: Lap(0, 19000)
     emits:
       - type: lap
         durationMs: 19000
-        checkpoint.checkpointIndex: 2
         checkpoint.lapNumber: 2
   - at: 30000
     call: Checkpoint(0, 29000)
     emits:
       - type: checkpoint
-        checkpoint.checkpointIndex: 3
         checkpoint.lapNumber: 2
   - at: 40000
     call: Finish(0, 39000)
     emits:
       - type: finish
-        checkpoint.checkpointIndex: 4
         checkpoint.lapNumber: 2

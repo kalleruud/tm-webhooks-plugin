@@ -111,7 +111,7 @@ function onlyKeys(allowed, node) {
 // { repeat, every, steps } plays its steps again, every so many ms later.
 const expand = steps =>
   steps.flatMap(({ start, repeat, every, steps: inner, ...step }) => {
-    onlyKeys('at call set emits', step)
+    onlyKeys(repeat ? '' : start ? 'call set emits' : 'at call set emits', step)
     if (repeat)
       return Array.from({ length: repeat }, (_, i) =>
         expand(inner).map(s => ({ ...s, at: s.at + i * every }))

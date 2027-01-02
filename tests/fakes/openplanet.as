@@ -17,6 +17,13 @@ string tostring(uint64 v) { return "" + v; }
 class vec3 { float x, y, z; vec3() {} vec3(float a, float b, float c) { x = a; y = b; z = c; } }
 class MwId { uint Value; }
 class CGamePlayer {}
+class CGamePlayground { array<CGamePlayer@> Players; array<CGameTerminal@> GameTerminals = {CGameTerminal()}; }
+class CGameCtnChallenge
+{
+    string MapName = "Example Map", IdName = "ExampleMapUid", AuthorNickName = "Mapper", CollectionName = "Stadium", MapType = "Trackmania\\TM_Race";
+    uint Difficulty = 2, TMObjective_NbLaps, TMObjective_AuthorTime = 25000, TMObjective_GoldTime = 28000, TMObjective_SilverTime = 32000, TMObjective_BronzeTime = 40000;
+    bool TMObjective_IsLapRace;
+}
 class CGameCtnApp { CGamePlayground@ CurrentPlayground; CGameCtnNetwork@ Network; }
 
 namespace Math {
@@ -176,6 +183,8 @@ void DeleteArchives()
     for (uint i = 0; i < paths.length(); i++) if (paths[i].StartsWith("storage/")) IO::files.delete(paths[i]);
 }
 void Unload() { OnDestroyed(); KillCoroutines(); }
+
+void Leave() { @GetApp().CurrentPlayground = null; }
 
 // One game frame. The two clocks differ so the plugin cannot mix them up.
 void Clock(int ms)
