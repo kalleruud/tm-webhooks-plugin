@@ -8,10 +8,7 @@ steps:
   - { at: 2000, call: Confirm("stale") }
   - { at: 9000, call: 'Finish(0, 7990)', emits: [finish] }
   - at: 9050
-    call: Results()
-    set:
-      netread.Net_GamePhase: 3
-      netread.LibTMC_ScoresTable_NewScoreIndex: 4
+    call: ArcadeResults(4)
     emits: [round_end]
   # The entry screen times out.
   - { at: 20000, set: { netread.LibTMC_ScoresTable_NewScoreIndex: -1 } }

@@ -155,6 +155,13 @@ void Arcade()
     netread = dictionary = {{"Net_NbPlayers", "1"}, {"Net_GamePhase", "0"}, {"Net_Credits_Count", "2"}, {"LibTMC_ScoresTable_NewScoreIndex", "-1"}};
     netwrite = dictionary = {{"LibTMC_ScoresTable_NewNameTrigger", "0"}};
 }
+// The last credit is gone, and the game asks for a name for this place.
+void ArcadeResults(uint place)
+{
+    Results();
+    netread["Net_GamePhase"] = "3";
+    netread["LibTMC_ScoresTable_NewScoreIndex"] = "" + place;
+}
 void HotSeat()
 {
     script.ServerModeName = "TMC_HotSeat";

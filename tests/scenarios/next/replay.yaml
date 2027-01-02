@@ -13,7 +13,7 @@ steps:
     emits: [checkpoint, respawn]
   # Only the first driver is controlled here, so there is one replay.
   - at: 6000
-    call: Finish(0, 5000); Finish(1, 5000)
+    call: Finish(0, 5000); Checkpoint(1, 1990); Finish(1, 5000)
     emits:
       - { type: finish, eventId: $finish }
       - finish

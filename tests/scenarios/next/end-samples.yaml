@@ -16,7 +16,7 @@ steps:
         checkpoint.theoreticalDurationMs: 850
         checkpoint.lostMs: 50
   - at: 5000
-    call: Finish(0, 3990); Finish(1, 3980)
+    call: Finish(0, 3990); Checkpoint(1, 900); Finish(1, 3980)
     emits: [finish, finish]
   # The first driver already has another attempt.
   - at: 5100
@@ -31,7 +31,9 @@ steps:
         entries.0.vehicle.speedKmh: 80
   - { at: 9000, call: Countdown(), set: { race.missing: false } }
   - { at: 9100, emits: [round_start] }
-  - { at: 9200, call: 'Finish(0, 90)', emits: [finish] }
+  - at: 9200
+    call: Checkpoint(0, 50); Finish(0, 90)
+    emits: [finish]
   # Here the clock resets and neither car is visible.
   - at: 9300
     call: Hide(0)

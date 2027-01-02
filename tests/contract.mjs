@@ -118,11 +118,19 @@ export function check(problems, game, outputs) {
     open.clock = Math.max(open.clock, event.durationMs)
     if (!event.checkpoint) return
     const attempt = attempts.get(event.attemptId)
-    const { checkpointIndex, checkpointLapIndex } = event.checkpoint
+    const { checkpointIndex, checkpointLapIndex, lapNumber } = event.checkpoint
     const perLap = open.map.checkpointsPerLap
     assert.ok(attempt.finish === undefined, 'Event after the finish')
     assert.ok(checkpointIndex >= attempt.progress, 'Progress went backwards')
     attempt.progress = checkpointIndex
+    if (type !== 'respawn') {
+      const earlier = (lapNumber - 1) * (perLap + 1)
+      assert.equal(
+        checkpointIndex,
+        earlier + checkpointLapIndex,
+        'Lap position'
+      )
+    }
     if (type === 'checkpoint') assert.ok(checkpointLapIndex <= perLap)
     if (type === 'lap') assert.ok(open.map.isLaps)
     if (type === 'finish') {

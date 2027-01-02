@@ -11,10 +11,7 @@ steps:
   - { start: 79000, emits: ['[arcade]', round_start] }
   - { at: 80000, call: 'Finish(0, 990)', emits: [finish] }
   - at: 80050
-    call: Results()
-    set:
-      netread.Net_GamePhase: 3
-      netread.LibTMC_ScoresTable_NewScoreIndex: 0
+    call: ArcadeResults(0)
     emits: [round_end]
   - at: 81000
     call: Confirm("7777")

@@ -1,9 +1,7 @@
 # Tests
 
-| File                                | What it checks                                                      |
-| ----------------------------------- | ------------------------------------------------------------------- |
-| `bun tests/run.mjs [filter]`        | The plugin: plays each [scenario](#scenarios) through all of `src/` |
-| `node --test tests/diagnostics.mjs` | The development tools: recorder, receiver and build scripts         |
+- `bun tests/run.mjs [filter]` plays [scenarios](#scenarios) through all of `src/`.
+- `node --test tests/diagnostics.mjs` tests the recorder, receiver and build scripts.
 
 Scenarios need Linux, Bun, `g++` and `angelscript-dev` (Debian or Ubuntu).
 Set `CXXFLAGS` and `LDFLAGS` if the library is somewhere else. `SHOW=1` also
@@ -19,7 +17,7 @@ the plugin must send, save or warn about. Nothing else may come out.
 
 ```yaml
 # One sentence about what matters here.
-call: Campaign(); Track(0, 1)
+call: Campaign(); Track(0, 0)
 steps:
   - start: 1000
   - at: 9000
@@ -56,15 +54,12 @@ An expected event needs only the fields that the scenario is about:
 
 ## What every scenario checks
 
-You do not have to write these down:
-
 1. Each payload matches [`openapi.yaml`](../openapi.yaml) and has no unknown fields.
-2. Events fit together: sequence, IDs, rounds, owners, progress and clocks.
-   These rules are in `contract.mjs`.
+2. Events fit together, as `contract.mjs` describes: sequence, IDs, rounds,
+   owners, progress and clocks.
 3. The examples in [the contract](../docs/webhook-contract.md) are valid.
 4. Value fields in the fakes exist in [`dev/api`](../dev/api). MLFeed,
    VehicleState and the `uncatalogued` fields in `run.mjs` are not listed there,
    so check those by hand.
 
-The fakes show what the games are known to do. When a recording proves one
-wrong, correct the fake and add the scenario that shows the bug.
+When a recording contradicts a fake, correct the fake and add a scenario.

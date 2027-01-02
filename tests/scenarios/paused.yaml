@@ -12,7 +12,6 @@ steps:
     set: { Setting_BaseUrl: https://receiver.test }
     emits:
       - type: round_start
-        sequence: 0
         url: https://receiver.test/webhook
   - at: 3050
     call: Throttle(0, 1); Respawn(0, 1)

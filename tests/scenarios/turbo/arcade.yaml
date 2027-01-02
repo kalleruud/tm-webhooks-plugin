@@ -51,13 +51,10 @@ steps:
     call: Go()
     emits: [{ type: round_start, entries.0.attemptId: $d }]
   - at: 9000
-    call: Finish(0, 1690)
+    call: Checkpoint(0, 900); Finish(0, 1690)
     emits: [finish]
   - at: 9050
-    call: Results()
-    set:
-      netread.Net_GamePhase: 3
-      netread.LibTMC_ScoresTable_NewScoreIndex: 0
+    call: ArcadeResults(0)
     emits: [{ type: round_end, endReason: completed }]
   - { at: 9500, call: Confirm("7777") }
   - at: 9550
