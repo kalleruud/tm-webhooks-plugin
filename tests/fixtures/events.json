@@ -144,6 +144,9 @@
       "lapNumber": 2
     },
     "attemptId": "657ac0da-d1d5-4071-94f8-99dc0917636b",
+    "respawn": {
+      "fromPosition": { "x": 103.25, "y": -1.5, "z": 74 }
+    },
     "vehicle": {
       "speedKmh": 0,
       "position": {

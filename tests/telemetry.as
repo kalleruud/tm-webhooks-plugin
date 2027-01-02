@@ -17,7 +17,8 @@ bool IsFinitePosition(const vec3 &in p) { return p.x == p.x; } // Reject the NaN
 array<CapturedEvent@> events;
 class WebhookDelivery { void Enqueue(CapturedEvent@ event) { events.insertLast(event); } }
 RoundTracker tracker(WebhookDelivery());
-void tick() { tracker.Update(adapter.Observe()); }
+namespace Time { uint64 FrameCount; }
+void tick() { Time::FrameCount++; tracker.Update(adapter.Observe()); }
 
 void checkRespawns()
 {
@@ -25,6 +26,7 @@ void checkRespawns()
     if (events[0].entries[0].vehicle !is null) throw("Reported invalid coordinates");
     for (uint i = 1; i <= 3; i++) {
         if (events[i].eventType != "respawn") throw("Expected respawn");
+        if (events[i].respawnOrigin !is null) throw("Invented origin for a jump");
         if ((events[i].vehicle !is null) != (i == 3)) throw("Reused destination");
     }
     if (events[3].vehicle.position.x != 42) throw("Wrong destination");

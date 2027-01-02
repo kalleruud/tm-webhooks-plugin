@@ -311,7 +311,7 @@ components:
           description: Game DisplaySpeed in km/h, including zero.
         position:
           $ref: '#/components/schemas/Position'
-          description: For respawn, the observed destination after the counter advances.
+          description: On respawn, normally the destination. In Next, the sample may precede the reset.
     Entry:
       type: object
       required: [player, attemptId]
@@ -586,13 +586,26 @@ components:
               minLength: 1
               enum: [checkpoint, lap, respawn, finish]
               description: >-
-                Possible values are `checkpoint` when the player validates an
-                intermediate checkpoint, `lap` when the player starts a new lap,
-                `respawn` when a respawn is detected, and `finish` when the player
-                finishes the round. Only the last respawn in a counter jump can
-                include the observed destination.
+                Intermediate checkpoint, new lap, respawn or round finish.
+                If the respawn count rises by more than one, only the last
+                event can include `vehicle`.
             checkpoint:
               $ref: '#/components/schemas/Checkpoint'
+            respawn:
+              type: object
+              required: [fromPosition]
+              properties:
+                fromPosition:
+                  $ref: '#/components/schemas/Position'
+                  description: >-
+                    Same player's position one frame before a single counter increment.
+                    In Next, both samples may precede or follow the reset.
+          dependentSchemas:
+            respawn:
+              required: [vehicle]
+              properties:
+                type: { const: respawn }
+                vehicle: true
     RoundEndEvent:
       allOf:
         - $ref: '#/components/schemas/TimedRaceEvent'

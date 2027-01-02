@@ -122,6 +122,11 @@ string SerializeEvent(CapturedEvent@ event)
     PutNonEmptyString(source, "game", AdapterGameName());
     json["source"] = source;
     if (event.vehicle !is null) json["vehicle"] = SerializeVehicle(event.vehicle);
+    if (event.respawnOrigin !is null) {
+        Json::Value@ respawn = Json::Object();
+        respawn["fromPosition"] = SerializePosition(event.respawnOrigin.position);
+        json["respawn"] = respawn;
+    }
 
     if (event.eventType == "player_name" || event.eventType == "score") {
         json["player"] = SerializePlayer(event.playerId, event.confirmedName);
