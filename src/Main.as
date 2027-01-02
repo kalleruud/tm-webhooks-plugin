@@ -12,7 +12,6 @@ void Main()
 #if TMNEXT
     EnsureTrackmaniaNextDependencies();
 #endif
-    MigrateWebhookEndpoint();
     @g_delivery = WebhookDelivery();
     @g_tracker = RoundTracker(g_delivery);
     @g_adapter = CreateGameAdapter();

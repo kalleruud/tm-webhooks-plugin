@@ -22,18 +22,13 @@ the additional fields. A verified Turbo Arcade turn also has a top-level
 Both routes share **Webhook → Base URL** and the optional **Authentication token**.
 For example, set the base to `https://example.org/api` to use these routes.
 
-| Payload                                | Destination                            | Requirement                          |
-| -------------------------------------- | -------------------------------------- | ------------------------------------ |
-| Race, name or score event              | `POST https://example.org/api/webhook` | Base URL set                         |
-| [Ghost or replay](#optional-run-files) | `POST https://example.org/api/ghost`   | HTTPS, archiving and uploads enabled |
+| Payload                   | Destination                            | Requirement                          |
+| ------------------------- | -------------------------------------- | ------------------------------------ |
+| Race, name or score event | `POST https://example.org/api/webhook` | Base URL set                         |
+| [Run files](#run-files)   | `POST https://example.org/api/ghost`   | HTTPS, archiving and uploads enabled |
 
 Use an HTTP or HTTPS base without a query or fragment. A trailing slash is
 optional. Leave the base empty to pause capture. Neither route follows redirects.
-
-**Upgrading from Endpoint URL**
-
-- A saved URL migrates automatically if appending `/webhook` to the base reproduces it exactly. The token stays the same.
-- Other saved endpoints, including `/webhook/`, stay paused. Check that your receiver handles `/webhook`, verify the token and set **Base URL**.
 
 ### Event request
 
@@ -79,29 +74,23 @@ limit. Plugin unload or game exit discards pending events.
 Events may arrive before `round_start`, out of order or more than once.
 Deduplicate by `eventId`. Retries keep the same [sequence](#common-fields).
 
-## Optional run files
+## Run files
+
+The [run file guide](run-files.md) explains which files each game sends and how to enable uploads.
+
+| Game  | Supported `format` values                      |
+| ----- | ---------------------------------------------- |
+| Turbo | `ghost`, `replay` or both in separate requests |
+| Next  | `replay` only                                  |
 
 **Process [`finish`](#checkpoint-lap-respawn-and-finish) immediately.**
 Expect zero or one file per format, plus retries. Files can arrive before or after the event.
 
-| Game                        | `format` | When a file is available                                               |
-| --------------------------- | -------- | ---------------------------------------------------------------------- |
-| [Turbo](turbo-run-files.md) | `ghost`  | Turbo saves an Arcade record, sometimes several runs later             |
-| [Turbo](turbo-run-files.md) | `replay` | The player saves a new single-ghost replay with manual capture enabled |
-| Next                        | `replay` | The game saves a verified local ghost as a replay                      |
-
-Next requires replay permissions. At finish the plugin checks the controlled
-player, map, time, respawns and splits, then waits up to 60 seconds for the save.
-Uploading leaves both copies on disk in the game's `Replays/TMWebhooks/` and
-the plugin's `Ghosts/` folder.
-
 ### File request
 
-**Ghosts → Archive finished runs** keeps files local by default.
-Enable **Upload archived files** to send new archives over HTTPS.
-
-For each original GBX file, send only the [event request](#event-request)'s
-`Content-Type` and optional `Authorization` headers. All JSON fields are required.
+The plugin sends one original GBX file per request to the [`/ghost` route](#transport). It uses the same
+`Content-Type` and optional `Authorization` as [events](#event-request).
+File requests omit event headers and sequence numbers. All JSON fields are required.
 
 | Field                               | Value                                                  |
 | ----------------------------------- | ------------------------------------------------------ |

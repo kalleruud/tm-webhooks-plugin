@@ -1,14 +1,10 @@
-[Setting name="Base URL" description="Receiver base, e.g. https://example.org/api. Events go to /webhook and optional files to /ghost. Leave empty to disable capture." category="Webhook"]
+[Setting name="Base URL" description="Receiver base, e.g. https://example.org/api. Events go to /webhook and run files to /ghost. Leave empty to disable capture." category="Webhook"]
 string Setting_BaseUrl = "";
-
-// Legacy full URL, read only for upgrades.
-[Setting hidden]
-string Setting_EndpointUrl = "";
 
 [Setting name="Authentication token" description="Optional bearer token shared by events and file uploads. The value is never logged." category="Webhook" password]
 string Setting_AuthenticationToken = "";
 
-[Setting name="Archive finished runs" category="Ghosts" description="Save original local run files in plugin storage while webhooks are enabled. Turbo supports Arcade ghosts and optional manual replays. Next also saves a game replay."]
+[Setting name="Archive finished runs" category="Ghosts" description="Save original local run files in plugin storage while webhooks are enabled. Turbo supports Arcade ghosts and manually saved replays. Next also saves a game replay."]
 bool Setting_ArchiveGhosts = false;
 
 #if TURBO
@@ -26,22 +22,6 @@ string ReceiverBaseUrl(string url)
     if (url.Contains("?") || url.Contains("#")) return "";
     while (url.EndsWith("/")) url = url.SubStr(0, url.Length - 1);
     return url;
-}
-
-void MigrateWebhookEndpoint()
-{
-    if (Setting_EndpointUrl.Length == 0) return;
-    if (Setting_BaseUrl.Length == 0) {
-        string old = Setting_EndpointUrl;
-        string base = old.EndsWith("/webhook") ? ReceiverBaseUrl(old.SubStr(0, old.LastIndexOf("/"))) : "";
-        if (base.Length == 0 || base + "/webhook" != old) {
-            warn("[config] Custom webhook endpoint paused. Set Webhook > Base URL and check the authentication token.");
-            return;
-        }
-        Setting_BaseUrl = base;
-    }
-    // Clearing the new setting later must never reactivate an old endpoint.
-    Setting_EndpointUrl = "";
 }
 
 bool CaptureEnabled() { return ReceiverBaseUrl(Setting_BaseUrl).Length > 0; }

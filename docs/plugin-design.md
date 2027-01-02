@@ -100,7 +100,7 @@ Poll every 50 ms, cancel requests after 10 seconds and keep other slots
 available during backoff. Log the event ID, attempt count, status and a
 bounded response excerpt. Never log the token.
 
-[Optional run files](webhook-contract.md#optional-run-files) use a separate
+[Run files](webhook-contract.md#run-files) use a separate
 queue and share the event receiver's base URL and token. Copy the finish IDs
 from the tracked entry before the roster changes. Poll uploads independently while Turbo decodes delayed saves.
 

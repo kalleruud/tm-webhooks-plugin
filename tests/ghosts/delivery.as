@@ -3,18 +3,6 @@ void VerifyDelivery()
 {
     check(!CaptureEnabled() && !Setting_UploadGhosts && !Setting_ArchiveGhosts, "capture and uploads default off");
     string base = "https://receiver.invalid/api";
-    Setting_EndpointUrl = "https://receiver.invalid/events";
-    MigrateWebhookEndpoint();
-    check(!CaptureEnabled(), "pause custom endpoints instead of redirecting");
-    Setting_EndpointUrl = base + "/webhook/";
-    MigrateWebhookEndpoint();
-    check(!CaptureEnabled(), "a trailing slash on the old route can be significant");
-    Setting_EndpointUrl = base + "/webhook";
-    MigrateWebhookEndpoint();
-    check(Setting_BaseUrl == base && Setting_EndpointUrl == "", "migrate existing webhook URL once");
-    Setting_BaseUrl = "";
-    MigrateWebhookEndpoint();
-    check(!CaptureEnabled(), "clearing the base stays disabled");
     Setting_BaseUrl = "https://receiver.invalid/?key=value";
     check(!CaptureEnabled(), "do not append a route inside a query");
     Setting_BaseUrl = "https://webhook/";
@@ -50,6 +38,9 @@ void VerifyDelivery()
     Setting_BaseUrl = "https://other.invalid/api";
     RunGhost::SyncSettings();
     check(file.cancelled && RunGhost::uploads.Length == 0, "settings change cancels file work");
+    Setting_BaseUrl = "";
+    RunGhost::SyncSettings();
+    check(!CaptureEnabled() && !RunGhost::Active(), "clearing the base stops capture");
     Setting_BaseUrl = base;
     Setting_AuthenticationToken = "";
     RunGhost::SyncSettings();

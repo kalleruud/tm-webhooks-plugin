@@ -5,7 +5,7 @@ info:
   description: Webhook contract for Trackmania Turbo and Trackmania Next.
 servers:
   - url: https://webhook-receiver.example.org/api
-    description: Receiver base URL shared by events and optional run files.
+    description: Receiver base URL shared by events and run files.
 security:
   - bearerAuth: []
   - {}
@@ -130,9 +130,9 @@ paths:
   /ghost:
     post:
       operationId: receiveTrackmaniaRunFile
-      summary: Receive an optional original ghost or replay for a finished run
+      summary: Receive the original ghost or replay for a finished run
       description: >-
-        Opt-in HTTPS upload using the same base URL and optional token as /webhook.
+        Run files use HTTPS and share the base URL and bearer token with /webhook.
         Handle files before or after the finish event. Verify decoded size and digest
         and deduplicate by finishEventId and format. Any 2xx acknowledges receipt.
         Other responses retry without redirects while the file remains queued.
