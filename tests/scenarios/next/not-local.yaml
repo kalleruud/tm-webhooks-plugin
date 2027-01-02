@@ -1,0 +1,13 @@
+# No round without a driver that this computer controls.
+cases:
+  - { set: { app.Network.PlaygroundClientScriptAPI.IsServerOrSolo: false } }
+  - { set: { app.Network: null } }
+  - { set: { race.missing: true } }
+  - { set: { app.RootMap: null } }
+  - { set: { terminal.ControlledPlayer: null } }
+  - { call: '@terminal.ControlledPlayer = CSmPlayer()' }
+  - set:
+      terminal.UISequence_Current: SGamePlaygroundUIConfig::EUISequence::EndRound
+steps:
+  - { at: 900, call: Countdown() }
+  - { at: 1000 }

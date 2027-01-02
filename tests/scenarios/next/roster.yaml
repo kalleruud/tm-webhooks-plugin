@@ -1,0 +1,20 @@
+# MLFeed keeps one record per display name. Skip drivers it cannot tell apart.
+cars: 3
+cases:
+  - round_start: { entries.length: 3, entries.2.player.profile.localId: '3' }
+  - set: { 'cars[1].player.User.Name': Driver 1 }
+    round_start: { entries.length: 1, entries.0.player.profile.login: driver-3 }
+  - set: { 'cars[0].feed.LoginMwId.Value': 9 }
+    round_start: { entries.length: 2, entries.0.player.profile.login: driver-2 }
+  - call: playground.Players.insertLast(CSmPlayer())
+    round_start: { entries.length: 3 }
+  - set: { 'cars[0].feed.Login': '' }
+    round_start:
+      entries.length: 3
+      entries.0.player.profile: { name: Driver 1 }
+  - set: { 'cars[0].feed.WebServicesUserId': account-one }
+    round_start: { entries.0.player.profile.accountId: account-one }
+  - call: '@cars[2].player.User = null; cars.removeAt(2)'
+    round_start: { entries.length: 2 }
+steps:
+  - { start: 1000 }

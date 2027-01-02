@@ -1,0 +1,32 @@
+# The plugin forgets a run after 128 others, but not that it had that result.
+call: Arcade(); Track(0, 1)
+set:
+  Setting_ArchiveGhosts: true
+  Setting_ManualReplays: true
+files:
+  forgotten: { replay: { time: 90, splits: [50, 90] } }
+  latest: { replay: { time: 90, splits: [51, 90] } }
+steps:
+  - { start: 400 }
+  - { at: 490, call: 'Checkpoint(0, 50); Finish(0, 90)', emits: [finish] }
+  - { at: 550, call: Results(), emits: [round_end] }
+  - repeat: 128
+    every: 400
+    steps:
+      - { start: 700 }
+      - at: 940
+        call: Checkpoint(0, frame / 400); Finish(0, 235)
+        emits: [finish]
+      - { at: 990, call: Results(), emits: [round_end] }
+  # The same result again, then one of its own.
+  - { start: 52100 }
+  - { at: 52200, call: 'Checkpoint(0, 50); Finish(0, 90)', emits: [finish] }
+  - { at: 52250, call: Results(), emits: [round_end] }
+  - { start: 52400 }
+  - { at: 52500, call: 'Checkpoint(0, 51); Finish(0, 90)', emits: [finish] }
+  - { at: 52550, call: Results(), emits: [round_end] }
+  - at: 54000
+    call: SaveFile("Replays/Replays/forgotten.Replay.Gbx", forgotten)
+  - at: 54500
+    call: SaveFile("Replays/Replays/latest.Replay.Gbx", latest)
+    emits: [{ type: archive, file: latest }]

@@ -1,0 +1,33 @@
+# Turning uploads off, unloading or losing the archive ends the work.
+set:
+  Setting_ArchiveGhosts: true
+  Setting_UploadGhosts: true
+  Net::fileStatus: 0
+files:
+  run: { replay: { time: 90 } }
+steps:
+  - repeat: 2
+    every: 1000
+    steps:
+      - { start: 1000 }
+      - { at: 1090, call: 'Finish(0, 90)', emits: [finish] }
+      - { at: 1150, call: Results(), emits: [round_end] }
+  - at: 3000
+    call: Saved(run); Saved(run)
+    emits: [archive, archive, upload]
+  - at: 33000
+    call: DeleteArchives()
+    emits: [cancel, '[ghost]', '[ghost]']
+  - { at: 64000, emits: ['[ghost]'] }
+  - { start: 65000 }
+  - { at: 65090, call: 'Finish(0, 90)', emits: [finish] }
+  - { at: 65150, call: Results(), emits: [round_end] }
+  - { at: 66000, call: Saved(run), emits: [archive, upload] }
+  - at: 66200
+    set: { Setting_UploadGhosts: false }
+    call: OnSettingsChanged()
+    emits: [cancel]
+  - { start: 67000 }
+  - { at: 67090, call: 'Finish(0, 90)', emits: [finish] }
+  - { at: 68000, call: Saved(run), emits: [archive] }
+  - { at: 68100, call: Unload() }

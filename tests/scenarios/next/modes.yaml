@@ -1,0 +1,42 @@
+# Campaign and split screen come from the game. The rules come from the script
+# name, or from the older mode number.
+cases:
+  - { round_start: { mode: { name: solo } } }
+  - set: { script.ServerModeName: TM_TimeAttack_Local }
+    round_start: { mode: { name: solo, type: time-attack } }
+  - set: { server.CurGameModeStr: TM_RoyalTimeAttack_Local }
+    round_start: { mode.type: royal-time-attack }
+  - set: { server.CurScriptRelName: Modes\TM_Platform_Local.Script.txt }
+    round_start: { mode.type: platform }
+  - set: { script.ServerModeName: TM_Rounds_Local }
+    round_start: { mode.type: rounds }
+  - set: { script.ServerModeName: TM_Laps_Local }
+    round_start: { mode.type: laps }
+  - set: { script.ServerModeName: TM_Cup_Local }
+    round_start: { mode.type: cup }
+  - set:
+      server.CurGameMode_Script: CTrackManiaNetworkServerInfo::EGameMode_Script::TimeAttack
+    round_start: { mode.type: time-attack }
+  - set:
+      server.CurGameMode_Script: CTrackManiaNetworkServerInfo::EGameMode_Script::Rounds
+    round_start: { mode.type: rounds }
+  - set:
+      server.CurGameMode_Script: CTrackManiaNetworkServerInfo::EGameMode_Script::Laps
+    round_start: { mode.type: laps }
+  - set:
+      server.CurGameMode_Script: CTrackManiaNetworkServerInfo::EGameMode_Script::Cup
+    round_start: { mode.type: cup }
+  - set:
+      server.CurGameMode_Script: CTrackManiaNetworkServerInfo::EGameMode_Script::Team
+    round_start: { mode.type: team }
+  - set:
+      server.CurGameMode_Script: CTrackManiaNetworkServerInfo::EGameMode_Script::Stunts
+    round_start: { mode.type: stunts }
+  - call: playground.GameTerminals.insertLast(CGameTerminal())
+    set:
+      server.CurGameMode_Script: CTrackManiaNetworkServerInfo::EGameMode_Script::Stunts
+    round_start: { mode: { name: split-screen, type: unknown } }
+  - set: { app.PlaygroundScript: null }
+    round_start: { mode: { name: solo } }
+steps:
+  - { start: 1000 }

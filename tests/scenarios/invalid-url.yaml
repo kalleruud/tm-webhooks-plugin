@@ -1,0 +1,11 @@
+# An address that cannot take a route disables capture.
+cases:
+  - { set: { Setting_BaseUrl: receiver.test } }
+  - { set: { Setting_BaseUrl: ftp://receiver.test } }
+  - { set: { Setting_BaseUrl: 'https://' } }
+  - { set: { Setting_BaseUrl: https:///webhook } }
+  - { set: { Setting_BaseUrl: https://receiver.test/?key=value } }
+  - { set: { Setting_BaseUrl: https://receiver.test/#part } }
+steps:
+  - { at: 900, call: Countdown(), emits: ['[config]'] }
+  - { at: 1000, call: Go() }

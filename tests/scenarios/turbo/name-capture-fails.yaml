@@ -1,0 +1,14 @@
+# An error while reading names disables only the names.
+set:
+  dumpFails: true
+# `warning` stands for the tag that each case expects.
+cases:
+  - { call: HotSeat(), warning: { type: '[hot-seat]' } }
+  - { call: Arcade(), warning: { type: '[arcade]' } }
+steps:
+  - { at: 900, call: Countdown(), emits: [warning] }
+  - at: 1000
+    call: Go()
+    emits: [{ type: round_start, without: [turnId] }]
+  - { at: 9000, call: 'Finish(0, 7990)', emits: [finish] }
+  - { at: 9050, call: Results(), emits: [round_end] }

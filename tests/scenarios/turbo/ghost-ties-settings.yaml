@@ -1,0 +1,26 @@
+# Another receiver never gets earlier runs, and ties survive the change.
+call: Arcade(); Track(0, 1)
+set:
+  Setting_ArchiveGhosts: true
+  Setting_ManualReplays: true
+files:
+  before: { replay: { time: 90, splits: [50, 90] } }
+  during: { replay: { time: 90, splits: [60, 90] } }
+steps:
+  - { start: 1000 }
+  - { at: 1090, call: 'Checkpoint(0, 50); Finish(0, 90)', emits: [finish] }
+  - { at: 1150, call: Results(), emits: [round_end] }
+  - { start: 2000 }
+  # The setting changes in the finishing frame, before the plugin applies it.
+  - at: 2090
+    call: Checkpoint(0, 60); Finish(0, 90)
+    set: { Setting_AuthenticationToken: changed }
+    emits: [finish]
+  - { at: 2150, call: Results(), emits: [round_end] }
+  - { at: 3000, call: 'SaveFile("Replays/Replays/before.Replay.Gbx", before)' }
+  - { at: 3500, call: 'SaveFile("Replays/Replays/during.Replay.Gbx", during)' }
+  # Both results are taken, so the next ones match neither run.
+  - { start: 4000 }
+  - { at: 4090, call: 'Checkpoint(0, 60); Finish(0, 90)', emits: [finish] }
+  - { at: 4150, call: Results(), emits: [round_end] }
+  - { at: 5000, call: 'SaveFile("Replays/Replays/again.Replay.Gbx", during)' }

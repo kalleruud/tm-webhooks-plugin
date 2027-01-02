@@ -1,0 +1,25 @@
+# Game objects can be missing for a frame during a race.
+cars: 3
+call: Track(0, 1)
+set:
+  cars[1].EnableOnlineMode: true
+  cars[2].AutoPilotEnabled: true
+steps:
+  # Joining during a race is too late for that race.
+  - { at: 800, call: Countdown(); Go() }
+  - { start: 1000, emits: [{ type: round_start, entries.length: 1 }] }
+  - { at: 2000, set: { app.PlaygroundScript: null } }
+  - at: 2050
+    call: '@app.PlaygroundScript = script'
+    set: { script.UIManager: null }
+  - at: 2100
+    call: '@script.UIManager = CGamePlaygroundUIConfigMgr(); @script.UIManager.LocalPlayerConfig = ui'
+  - { at: 5000, call: 'Checkpoint(0, 3990)', emits: [checkpoint] }
+  # The clock can reset before the round ends.
+  - at: 6000
+    call: Results()
+    set: { script.Now: 0 }
+    emits: [{ type: round_end, endReason: unknown, durationMs: 4000 }]
+  - { at: 7000, call: Countdown(), set: { app.Challenge: null } }
+  - { at: 7100, call: playground.GameTerminals.resize(0); @app.Challenge = map }
+  - { at: 7200, call: Leave() }

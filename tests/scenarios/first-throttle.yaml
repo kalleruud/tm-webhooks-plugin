@@ -1,0 +1,27 @@
+# Only a press after the start counts, once per driver and round.
+cars: 3
+steps:
+  - at: 900
+    call: Countdown(); Throttle(0, 1); Throttle(1, 1); Throttle(2, 1)
+  - { at: 950, call: 'Throttle(1, 0)' }
+  # Held through the start. The pedal can read zero for some frames.
+  - { at: 1000, call: 'Go(); Throttle(0, 0)', emits: [round_start] }
+  - { at: 1050, call: 'Throttle(0, 0.01)' }
+  - at: 1100
+    call: Throttle(0, 0); Throttle(1, 0.01); Move(1, 40, 3)
+    emits:
+      - type: first_throttle
+        durationMs: 100
+        vehicle.speedKmh: 3
+  - { at: 1150, call: 'Throttle(0, 1); Throttle(1, 0); Throttle(2, 0)' }
+  - { at: 1200, call: 'Throttle(1, 1); Throttle(2, 1)' }
+  - at: 9000
+    call: Finish(0, 7990); Finish(1, 7990); Finish(2, 7990)
+    emits: [finish, finish, finish]
+  - { at: 9050, call: Results(), emits: [round_end] }
+  # A new round starts again for everyone.
+  - { at: 9900, call: 'Countdown(); Throttle(0, 0); Throttle(1, 0)' }
+  - { at: 10000, call: Go(), emits: [round_start] }
+  - at: 10200
+    call: Throttle(0, 1)
+    emits: [{ type: first_throttle, durationMs: 200 }]

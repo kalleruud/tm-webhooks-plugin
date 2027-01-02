@@ -1,0 +1,18 @@
+# After 256 runs the turn is too long for one score.
+call: Arcade()
+steps:
+  - repeat: 256
+    every: 300
+    steps:
+      - { start: 1000 }
+      - at: 1050
+        set: { 'cars[0].RaceState': CTrackManiaPlayer::ERaceState::Eliminated }
+        emits: [{ type: round_end, endReason: aborted }]
+  - { start: 79000, emits: ['[arcade]', round_start] }
+  - { at: 80000, call: 'Finish(0, 990)', emits: [finish] }
+  - at: 80050
+    call: ArcadeResults(0)
+    emits: [round_end]
+  - at: 81000
+    call: Confirm("7777")
+    set: { netread.LibTMC_ScoresTable_NewScoreIndex: -1 }

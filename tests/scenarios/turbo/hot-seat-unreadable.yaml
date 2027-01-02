@@ -1,0 +1,28 @@
+# Doubtful script state gives each run an unverified player and no score.
+call: HotSeat()
+cases:
+  - { set: { netread.Net_GamePhase: 9 } }
+  - { set: { netread.Net_NbPlayer: 1 } }
+  - { set: { netread.Net_CurPlayerIndex: 2 } }
+  - { set: { netread.Net_NbPlayers: 2 } }
+  - { set: { script.ServerModeName: '', script.IdName: HotSeat } }
+  - { set: { netread.Net_CurPlayerUpdate: -1 } }
+  - { set: { netread.Net_GamePhaseUIUpdate: '' } }
+steps:
+  - { at: 850 }
+  - { at: 900, call: Countdown(); Confirm("7777") }
+  - at: 1000
+    call: Go()
+    emits:
+      - type: round_start
+        sessionId: $session
+        mode: { name: hot-seat }
+        entries.0.player.playerId: $one
+        without: [entries.0.player.name]
+  - { at: 9000, call: 'Finish(0, 7990)', emits: [finish] }
+  - { at: 9050, call: Results(), emits: [round_end] }
+  - start: 10000
+    emits:
+      - type: round_start
+        sessionId: $session
+        entries.0.player.playerId: $two

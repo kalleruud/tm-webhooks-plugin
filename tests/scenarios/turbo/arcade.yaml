@@ -1,0 +1,81 @@
+# One turn with four timed runs. The confirmed name owns all of them.
+call: Arcade(); Track(0, 1)
+steps:
+  - start: 1000
+    emits:
+      - type: round_start
+        turnId: $turn
+        mode: { name: arcade }
+        entries.0.player.playerId: $player
+        entries.0.player.profile: { name: Driver 1, login: driver-1 }
+        entries.0.attemptId: $a
+  - { at: 2900 }
+  # A restart costs no credit. Wait 250 ms before believing that.
+  - { at: 3000, call: Countdown() }
+  - { at: 3200 }
+  - at: 3250
+    emits:
+      - type: round_end
+        endReason: restarted
+        durationMs: 1900
+        without: [entries]
+  - at: 3300
+    call: Go()
+    emits:
+      - type: round_start
+        turnId: $turn
+        entries.0.player.playerId: $player
+        entries.0.attemptId: $b
+  # The credit arrives after the clock stops. It never extends the clock.
+  - { at: 5100, call: Results() }
+  - at: 5200
+    call: Move(0, 5, 12)
+    set: { netread.Net_Credits_Count: 1 }
+    emits:
+      - type: round_end
+        endReason: aborted
+        durationMs: 2000
+        entries.0.vehicle.speedKmh: 12
+  - { start: 6100, emits: [{ type: round_start, entries.0.attemptId: $c }] }
+  # Here the next countdown replaces the car before the credit arrives.
+  - { at: 7100, call: Results() }
+  - at: 7200
+    call: Countdown()
+    set: { netread.Net_Credits_Count: 0 }
+    emits:
+      - type: round_end
+        endReason: aborted
+        durationMs: 1000
+        without: [entries]
+  - at: 7300
+    call: Go()
+    emits: [{ type: round_start, entries.0.attemptId: $d }]
+  - at: 9000
+    call: Checkpoint(0, 900); Finish(0, 1690)
+    emits: [finish]
+  - at: 9050
+    call: ArcadeResults(0)
+    emits: [{ type: round_end, endReason: completed }]
+  - { at: 9500, call: Confirm("7777") }
+  - at: 9550
+    set: { netread.LibTMC_ScoresTable_NewScoreIndex: -1 }
+    emits:
+      - type: score
+        turnId: $turn
+        player.playerId: $player
+        player.name: '7777'
+        attemptIds.0: $a
+        attemptIds.1: $b
+        attemptIds.2: $c
+        attemptIds.3: $d
+  # Another person plays next.
+  - { at: 10000, set: { netread.Net_GamePhase: -1 } }
+  - at: 10900
+    call: Countdown()
+    set: { netread.Net_GamePhase: 0, netread.Net_Credits_Count: 2 }
+  - at: 11000
+    call: Go()
+    emits:
+      - type: round_start
+        turnId: $nextTurn
+        entries.0.player.playerId: $nextPlayer

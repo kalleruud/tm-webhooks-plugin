@@ -1,0 +1,30 @@
+# The plugin asks Next for a replay of the local driver's own finish.
+cars: 2
+call: Track(0, 1)
+set:
+  Setting_ArchiveGhosts: true
+  Setting_UploadGhosts: true
+files:
+  run: { replay: { time: 5000 } }
+steps:
+  - { start: 1000 }
+  - at: 3000
+    call: Checkpoint(0, 1990); Respawn(0, 1)
+    emits: [checkpoint, respawn]
+  # Only the first driver is controlled here, so there is one replay.
+  - at: 6000
+    call: Finish(0, 5000); Checkpoint(1, 1990); Finish(1, 5000)
+    emits:
+      - { type: finish, eventId: $finish }
+      - finish
+  - { at: 6050, call: Results(), emits: [round_end] }
+  - { at: 7000 }
+  - at: 8000
+    call: Saved(run)
+    emits:
+      - { type: archive, file: run }
+      - type: upload
+        file: run
+        finishEventId: $finish
+        url: https://receiver.test/api/ghost
+        without: [token]

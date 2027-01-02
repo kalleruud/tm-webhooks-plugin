@@ -1,0 +1,27 @@
+# Names and finishes from a pause stay private.
+call: HotSeat()
+steps:
+  - { at: 800 }
+  - { at: 850, call: Confirm("7777"), emits: [player_name] }
+  - at: 900
+    call: Countdown()
+    set: { Setting_BaseUrl: '' }
+    emits: ['[config]']
+  - { at: 950, call: Confirm("private") }
+  - at: 1000
+    call: Go()
+    set: { Setting_BaseUrl: https://receiver.test }
+    emits:
+      - type: round_start
+        sequence: 1
+        without: [entries.0.player.name]
+  # The finish time first appears while capture is paused.
+  - at: 9000
+    call: Finish(0, 7990)
+    set: { 'cars[0].CurRace.Time': -1 }
+    emits: [{ type: finish, durationMs: 7990 }]
+  - at: 9050
+    set: { 'cars[0].CurRace.Time': 7990, Setting_BaseUrl: '' }
+    emits: ['[config]']
+  - { at: 9100, set: { Setting_BaseUrl: https://receiver.test } }
+  - { at: 9150, call: Results(), emits: [round_end] }

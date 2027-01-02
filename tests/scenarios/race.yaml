@@ -1,0 +1,46 @@
+# A complete point-to-point race. The receiver rejects one checkpoint.
+call: Campaign(); Track(0, 2)
+steps:
+  - start: 1000
+    emits:
+      - type: round_start
+        entries.length: 1
+        entries.0.player.profile.login: driver-1
+        entries.0.vehicle:
+          speedKmh: 0
+          position: { x: 32, y: 8, z: 64 }
+        map.type: TrackMania\TM_Race
+        map.isLaps: false
+        schemaVersion: 9.8.7
+        map.checkpointsPerLap: 2
+        map.startPosition: { x: 32, y: 8, z: 64 }
+        map.checkpointPositions.length: 2
+        map.finishPositions: [{ x: 32, y: 8, z: 512 }]
+        mode: { name: campaign }
+        without: [token, turnId, entries.0.player.name]
+  - at: 10000
+    call: Checkpoint(0, 8990); Move(0, 40, 180)
+    set: { Net::status: 503 }
+    emits:
+      - type: checkpoint
+        durationMs: 8990
+        vehicle: { speedKmh: 180, position: { x: 40, y: 8, z: 64 } }
+        checkpoint.checkpointIndex: 1
+  - { at: 10050, emits: ['[http]'] }
+  # The retry waits five seconds, but other events never wait for it.
+  - at: 15000
+    call: Checkpoint(0, 13990)
+    set: { Net::status: 204 }
+    emits:
+      - type: checkpoint
+        checkpoint.checkpointIndex: 2
+  - { at: 15050, emits: [{ type: checkpoint, retry: true }] }
+  - at: 29000
+    call: Finish(0, 27990)
+    emits:
+      - type: finish
+        durationMs: 27990
+        checkpoint.checkpointIndex: 3
+  - at: 29050
+    call: Results()
+    emits: [{ type: round_end, endReason: completed, entries.length: 1 }]

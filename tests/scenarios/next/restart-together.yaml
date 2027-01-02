@@ -1,0 +1,10 @@
+# Two drivers respawn in one frame. That is still one sighting, not two.
+cars: 2
+steps:
+  - { start: 1000 }
+  - { at: 2950 }
+  - { at: 3000, call: Countdown() }
+  - { at: 3100 }
+  - at: 3150
+    emits: [{ type: round_end, endReason: restarted, durationMs: 1950 }]
+  - { at: 3200, emits: [{ type: round_start, entries.length: 2 }] }

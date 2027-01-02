@@ -1,0 +1,9 @@
+# A run that finished before capture began is not a round.
+set:
+  Setting_BaseUrl: ''
+steps:
+  - { at: 900, call: Countdown(), emits: ['[config]'] }
+  - { at: 1000, call: Go() }
+  - { at: 9000, call: 'Finish(0, 7990)' }
+  - { at: 9100, set: { Setting_BaseUrl: https://receiver.test } }
+  - { at: 9200, call: Results() }

@@ -2,3 +2,4 @@
 - All changes must apply to both Trackmania Turbo and Trackmania Next.
 - Never bump any version, including the plugin, webhook schema, or OpenAPI version, unless the user explicitly requests it.
 - Always run `npx prettier -w .` after making changes to keep formatting consistent.
+- Cover plugin behavior with scenarios as described in [tests/README.md](tests/README.md). Never test plugin internals or copy plugin logic into a test. Run `bun tests/run.mjs` after changing `src`, `tests`, `openapi.yaml` or the contract.

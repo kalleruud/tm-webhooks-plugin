@@ -1,0 +1,57 @@
+# Never archive a file that could belong to another run.
+call: Arcade(); Track(0, 1); SaveIndex(before)
+set:
+  Setting_ArchiveGhosts: true
+  Setting_ManualReplays: true
+files:
+  best: { ghost: &run { time: 5000, splits: [2000, 5000] } }
+  right: { replay: *run }
+  before: { index: [] }
+  after:
+    index:
+      - { file: 1.Ghost.Gbx, context: Arcade_0, time: 5000, of: best }
+cases:
+  - files: { best: { ghost: { <<: *run, login: driver-2 } } }
+  - files: { best: { ghost: { <<: *run, map: AnotherMapUid } } }
+  - files: { best: { ghost: { <<: *run, splits: [2001, 5000] } } }
+  - files: { best: { ghost: { <<: *run, respawns: 1 } } }
+  - files: { best: { ghost: { time: 5001, splits: [2000, 5001] } } }
+  - files: { best: { ghost: { <<: *run, splits: [2000, 5001] } } }
+  - files: { best: { ghost: { <<: *run, splits: [] } } }
+  - files: { best: { replay: *run } }
+  - { call: 'best = best.SubStr(0, 90)' }
+  - files:
+      after:
+        index:
+          - { file: x.Ghost.Gbx, context: Arcade_0, time: 5000, of: best }
+  - files:
+      after:
+        index:
+          - { file: 1.Ghost.Gbx, context: Medal, time: 5000, of: best }
+  # The same time was there before the race, with another number.
+  - files:
+      before:
+        index:
+          - { file: 2.Ghost.Gbx, context: Arcade_1, time: 5000, of: best }
+  # A copy from before the start of the data, then a size that does not match.
+  - files: { after: { raw: { kind: 0x031b7000, size: 32, packed: [64, 0] } } }
+  - files:
+      after:
+        raw: { kind: 0x031b7000, size: 99, packed: [18, 1, 17, 0, 0] }
+  - { call: 'after = after.SubStr(0, 100)' }
+  # Two profiles: never choose between accounts.
+  - call: SaveFile("00000000-0000-4000-8000-000000000000/MapsGhosts/x", best)
+steps:
+  - start: 1000
+  - at: 6000
+    call: Checkpoint(0, 2000); Finish(0, 5000)
+    emits: [finish]
+  - { at: 6050, call: Results(), emits: [round_end] }
+  - at: 7000
+    call: SaveIndex(after); SaveGhost("1.Ghost.Gbx", best); SaveGhost("x.Ghost.Gbx", best)
+  - { at: 7500 }
+  - { at: 8000 }
+  # The run itself is fine: a replay of it still matches.
+  - at: 20000
+    call: SaveFile("Replays/Replays/new.Replay.Gbx", right)
+    emits: [{ type: archive, file: right }]

@@ -1,0 +1,36 @@
+name: PR Scenarios
+
+on:
+  pull_request:
+    paths:
+      - 'src/**'
+      - 'tests/**'
+      - 'dev/api/**'
+      - 'info.toml'
+      - 'openapi.yaml'
+      - 'docs/webhook-contract.md'
+      - '.github/workflows/pr-scenarios.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  scenarios:
+    name: Play scenarios in both games
+    runs-on: ubuntu-24.04
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - uses: oven-sh/setup-bun@v2
+
+      - name: Install AngelScript
+        run: sudo apt-get update && sudo apt-get install -y angelscript-dev
+
+      - name: Play scenarios
+        run: bun tests/run.mjs

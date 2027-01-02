@@ -1,0 +1,17 @@
+# Archiving is off, or the game does not say who drives.
+call: Arcade(); Track(0, 1)
+set:
+  Setting_ArchiveGhosts: true
+  Setting_ManualReplays: true
+files:
+  run: { replay: { time: 5000, splits: [2000, 5000] } }
+cases:
+  - { set: { Setting_ArchiveGhosts: false } }
+  - { set: { Setting_ManualReplays: false } }
+  - { set: { 'cars[0].Login': '' } }
+steps:
+  - { start: 1000 }
+  - at: 6000
+    call: Checkpoint(0, 2000); Finish(0, 5000)
+    emits: [finish]
+  - { at: 7000, call: 'SaveFile("Replays/Replays/new.Replay.Gbx", run)' }

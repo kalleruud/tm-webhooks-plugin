@@ -47,7 +47,8 @@ The three event headers and `schema-version` mirror the body and stay fixed
 across retries. `Authorization` is present only when a token is configured.
 
 The body is a single event. Use `type` to select its schema. Receivers should
-allow additional properties. Unavailable strings are omitted.
+allow additional properties. Unavailable strings are omitted,
+except required [map](#map) strings, which can be empty.
 
 ### Responses
 
@@ -242,7 +243,7 @@ to connect runs by the same player.
 | `level`               | string               | Game-reported map difficulty               | Optional; white, green, blue, red, black, custom |
 | `medalTimesMs`        | MedalTimes           | Target medal times in milliseconds         | Required; zero values mean unknown/not exposed   |
 | `isLaps`              | boolean              | Whether the map uses multiple laps         | Required                                         |
-| `totalLaps`           | positive integer     | Number of laps required to finish          | Optional; emitted only for lap maps when `> 0`   |
+| `totalLaps`           | positive integer     | Number of laps set by the map              | Optional; emitted only for lap maps when `> 0`   |
 | `checkpointsPerLap`   | non-negative integer | Number of intermediate checkpoints per lap | Required; excludes start and finish              |
 | `startPosition`       | Position             | Start line or sole player spawn            | Optional when unambiguous                        |
 | `checkpointPositions` | Position[]           | Intermediate checkpoint landmarks          | Optional, non-empty                              |
@@ -322,13 +323,13 @@ Next campaign play emits `campaign` as `mode.name` without a `mode.type`.
 Checkpoint fields describe a player's checkpoint position. Events include them
 through a nested `checkpoint` object.
 
-| Field                   | Type                 | Description                                | Rules                                              |
-| ----------------------- | -------------------- | ------------------------------------------ | -------------------------------------------------- |
-| `checkpointIndex`       | non-negative integer | Global checkpoint position across laps     | `0` at the start line; otherwise positive          |
-| `checkpointLapIndex`    | non-negative integer | Checkpoint position within the current lap | See line-crossing convention below                 |
-| `lapNumber`             | positive integer     | Current lap                                | Required and one-based                             |
-| `theoreticalDurationMs` | non-negative integer | Checkpoint time without respawn losses     | Optional; Next-only MLFeed `LastTheoreticalCpTime` |
-| `lostMs`                | non-negative integer | Dependency-provided time lost on respawn   | Optional, Next-only dependency value, unchanged    |
+| Field                   | Type                 | Description                                | Rules                                                 |
+| ----------------------- | -------------------- | ------------------------------------------ | ----------------------------------------------------- |
+| `checkpointIndex`       | non-negative integer | Global checkpoint position across laps     | `0` at the start line; otherwise positive             |
+| `checkpointLapIndex`    | non-negative integer | Checkpoint position within the current lap | See line-crossing convention below                    |
+| `lapNumber`             | positive integer     | Current lap                                | Required and one-based. A mode can exceed `totalLaps` |
+| `theoreticalDurationMs` | non-negative integer | Checkpoint time without respawn losses     | Optional; Next-only MLFeed `LastTheoreticalCpTime`    |
+| `lostMs`                | non-negative integer | Dependency-provided time lost on respawn   | Optional, Next-only dependency value, unchanged       |
 
 For a map with `N = map.checkpointsPerLap`, intermediate checkpoints use
 `checkpointLapIndex` values `1..N`. A `lap` event describes the shared
@@ -467,12 +468,12 @@ a replacement spawn later, the sample still comes from the press.
 
 ### `checkpoint`, `lap`, `respawn`, and `finish`
 
-| Event type   | Emitted when                                             | Rules                                                        |
-| ------------ | -------------------------------------------------------- | ------------------------------------------------------------ |
-| `checkpoint` | A player validates an intermediate checkpoint            | Both indices are positive                                    |
-| `lap`        | A player starts a new lap after crossing the finish line | `checkpointLapIndex` is `0`; not emitted on the final finish |
-| `respawn`    | A respawn action is detected for a player                | Indices identify the destination and are both `0` at start   |
-| `finish`     | A player finishes the round                              | Once per finisher, with the final `durationMs`               |
+| Event type   | Emitted when                                             | Rules                                                                                        |
+| ------------ | -------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
+| `checkpoint` | A player validates an intermediate checkpoint            | Both indices are positive                                                                    |
+| `lap`        | A player starts a new lap after crossing the finish line | `checkpointLapIndex` is `0` and `lapNumber` is at least `2`; not emitted on the final finish |
+| `respawn`    | A respawn action is detected for a player                | Indices identify the destination and are both `0` at start                                   |
+| `finish`     | A player finishes the round                              | Once per finisher, with the final `durationMs`                                               |
 
 | Additional field       | Type                | Description                    | Rules                                        |
 | ---------------------- | ------------------- | ------------------------------ | -------------------------------------------- |

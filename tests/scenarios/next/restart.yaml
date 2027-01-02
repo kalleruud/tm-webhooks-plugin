@@ -1,0 +1,30 @@
+# The game restarts before MLFeed does. A stable new spawn confirms it.
+call: Track(0, 2)
+steps:
+  - { start: 1000 }
+  # The old attempt must not use the pedal or the car of the new one.
+  - at: 3000
+    call: ScriptCountdown(0, 3100); Throttle(0, 1); Move(0, 5, 5)
+  - { at: 3050, call: 'FeedCountdown(0, 3100); Throttle(0, 0)' }
+  - { at: 3100 }
+  # The press comes before the new round is confirmed.
+  - at: 3150
+    call: Throttle(0, 1); Move(0, 6, 70)
+    emits:
+      - type: round_end
+        endReason: restarted
+        durationMs: 2000
+        without: [entries]
+  - at: 3200
+    call: Move(0, 7, 90)
+    emits:
+      - { type: round_start, entries.0.vehicle.speedKmh: 90 }
+      - { type: first_throttle, durationMs: 50, vehicle.speedKmh: 70 }
+  # A press stays with its player object.
+  - at: 5000
+    call: Throttle(0, 0); ScriptCountdown(0, 5100); FeedCountdown(0, 5100)
+  - { at: 5100 }
+  - at: 5150
+    call: Throttle(0, 1)
+    emits: [{ type: round_end, endReason: restarted }]
+  - { at: 5200, call: Replace(0), emits: [round_start] }

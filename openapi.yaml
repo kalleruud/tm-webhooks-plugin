@@ -75,35 +75,11 @@ paths:
         '204':
           description: Event accepted with no response body.
         '3XX':
-          description: Permanent delivery failure. The plugin does not follow redirects.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-        '408':
-          description: Request timeout. The plugin retries the event.
-          headers:
-            Retry-After:
-              $ref: '#/components/headers/RetryAfter'
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-        '429':
-          description: Too many requests. The plugin retries the event.
-          headers:
-            Retry-After:
-              $ref: '#/components/headers/RetryAfter'
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
+          $ref: '#/components/responses/Retried'
+          description: Delivery failure. The plugin retries the event and does not follow the redirect.
         '4XX':
-          description: Permanent delivery failure, except for the separately documented 408 and 429 responses.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
+          $ref: '#/components/responses/Retried'
+          description: Delivery failure. The plugin retries the event, even if the receiver can never accept it.
         '503':
           description: Service unavailable. NO_ACTIVE_SESSION means no receiver session can currently register the event.
           headers:
@@ -113,20 +89,11 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-              examples:
-                noActiveSession:
-                  value:
-                    code: NO_ACTIVE_SESSION
-                    message: No active receiver session can register this event.
+              example:
+                code: NO_ACTIVE_SESSION
+                message: No active receiver session can register this event.
         '5XX':
-          description: Temporary receiver failure. The plugin retries the event.
-          headers:
-            Retry-After:
-              $ref: '#/components/headers/RetryAfter'
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
+          $ref: '#/components/responses/Retried'
   /ghost:
     post:
       operationId: receiveTrackmaniaRunFile
@@ -160,7 +127,22 @@ components:
       description: Delay as integer seconds or an HTTP date.
       schema:
         type: string
+  responses:
+    Retried:
+      description: The plugin retries the event.
+      headers:
+        Retry-After:
+          $ref: '#/components/headers/RetryAfter'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
   schemas:
+    Uuid:
+      type: string
+      format: uuid
+      pattern: '^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$'
+      description: Lowercase UUID v4.
     RunFile:
       type: object
       if:
@@ -185,19 +167,15 @@ components:
           type: string
           enum: [turbo, next]
         sessionId:
-          type: string
-          format: uuid
+          $ref: '#/components/schemas/Uuid'
         roundId:
-          type: string
-          format: uuid
+          $ref: '#/components/schemas/Uuid'
         attemptId:
           $ref: '#/components/schemas/AttemptId'
         playerId:
-          type: string
-          format: uuid
+          $ref: '#/components/schemas/Uuid'
         finishEventId:
-          type: string
-          format: uuid
+          $ref: '#/components/schemas/Uuid'
         format:
           type: string
           enum: [ghost, replay]
@@ -254,19 +232,16 @@ components:
           type: string
           minLength: 1
         eventId:
-          type: string
-          format: uuid
+          $ref: '#/components/schemas/Uuid'
           description: Globally unique UUID v4, retained across retries.
         sessionId:
-          type: string
-          format: uuid
+          $ref: '#/components/schemas/Uuid'
           description: >-
             UUID v4 for continuous local play. Changing map, mode or Hot Seat roster,
             leaving local play or reloading the plugin starts a new session.
             Timer restarts, turn changes, handovers and renames preserve it.
         turnId:
-          type: string
-          format: uuid
+          $ref: '#/components/schemas/Uuid'
           description: Shared by all race events and the score for a verified standard Turbo Arcade turn. Omitted otherwise.
         sequence:
           type: integer
@@ -276,6 +251,7 @@ components:
         occurredAt:
           type: string
           format: date-time
+          pattern: '^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}\.[0-9]{3}Z$'
           description: RFC 3339 UTC timestamp with millisecond precision.
         source:
           $ref: '#/components/schemas/Source'
@@ -286,8 +262,7 @@ components:
           required: [roundId]
           properties:
             roundId:
-              type: string
-              format: uuid
+              $ref: '#/components/schemas/Uuid'
               description: One timed race shared by all starting players. A timer restart creates a fresh UUID.
             round: false
             totalPlayers: false
@@ -331,8 +306,7 @@ components:
       required: [playerId]
       properties:
         playerId:
-          type: string
-          format: uuid
+          $ref: '#/components/schemas/Uuid'
           description: >-
             Local UUID for an engine racer, a Hot Seat slot within one session or an Arcade player
             within one turn. Unverified shared racers receive a fresh UUID per attempt.
@@ -369,8 +343,7 @@ components:
           minLength: 1
           description: Ubisoft/Nadeo WebServices account ID in Next.
     AttemptId:
-      type: string
-      format: uuid
+      $ref: '#/components/schemas/Uuid'
       description: One player's run. Respawns keep the ID and a timer restart assigns a fresh UUID.
     Vehicle:
       type: object
@@ -436,7 +409,7 @@ components:
         lapNumber:
           type: integer
           minimum: 1
-          description: One-based current lap.
+          description: One-based current lap. A mode can exceed map.totalLaps.
         theoreticalDurationMs:
           type: integer
           format: int64
@@ -493,6 +466,10 @@ components:
         - medalTimesMs
         - isLaps
         - checkpointsPerLap
+      if:
+        properties: { isLaps: { const: false } }
+      then:
+        properties: { totalLaps: false }
       properties:
         name:
           type: string
@@ -507,6 +484,7 @@ components:
           description: Raw CollectionName reported by the game API.
         type:
           type: string
+          pattern: '^(?!(?!TrackMania\\)[Tt][Rr][Aa][Cc][Kk][Mm][Aa][Nn][Ii][Aa]\\)'
           description: >-
             MapType reported by the game API. A case-insensitive
             `TrackMania\` prefix is normalised to the canonical `TrackMania\`
@@ -675,12 +653,32 @@ components:
                   description: >-
                     Same player's position one frame before a single counter increment.
                     In Next, both samples may precede or follow the reset.
-          dependentSchemas:
-            respawn:
-              required: [vehicle]
-              properties:
-                type: { const: respawn }
-                vehicle: true
+          allOf:
+            - if:
+                properties: { type: { const: lap } }
+              then:
+                properties:
+                  checkpoint:
+                    properties:
+                      checkpointIndex: { minimum: 1 }
+                      checkpointLapIndex: { const: 0 }
+                      lapNumber: { minimum: 2 }
+            - if:
+                properties: { type: { enum: [checkpoint, finish] } }
+              then:
+                properties:
+                  checkpoint:
+                    properties:
+                      checkpointIndex: { minimum: 1 }
+                      checkpointLapIndex: { minimum: 1 }
+            - if:
+                properties: { respawn: true }
+                required: [respawn]
+              then:
+                required: [vehicle]
+                properties:
+                  type: { const: respawn }
+                  vehicle: true
     RoundEndEvent:
       allOf:
         - $ref: '#/components/schemas/TimedRaceEvent'

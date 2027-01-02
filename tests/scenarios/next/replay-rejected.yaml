@@ -1,0 +1,18 @@
+# Nothing is saved unless the ghost, the run and the permissions all match.
+set:
+  Setting_ArchiveGhosts: true
+cases:
+  - { set: { ghostLate: 1 } }
+  - { set: { ghostRespawns: 1 } }
+  - { set: { ghostSplit: 1 } }
+  - { set: { ghostExtra: 1 } }
+  - { set: { ghostEmpty: true } }
+  - { set: { ghostMissing: true } }
+  - { set: { Permissions::allowed: false } }
+  - { set: { 'cars[0].player.User.Login': someone-else } }
+  - set: { terminal.GUIPlayer: null }
+    call: playground.GameTerminals.insertLast(CGameTerminal()); @playground.GameTerminals[1].GUIPlayer = cars[0].player; @playground.GameTerminals[1].ControlledPlayer = CSmPlayer(); playground.GameTerminals[1].ControlledPlayer.User.Id.Value = 1
+steps:
+  - { start: 1000 }
+  - { at: 6000, call: 'Finish(0, 5000)', emits: [finish] }
+  - { at: 6050, call: Results(), emits: [round_end] }

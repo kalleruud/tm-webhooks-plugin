@@ -1,0 +1,10 @@
+# The script still shows another attempt until 1100. The first respawn count and
+# pedal that it shows then are a baseline, not respawns or a press.
+steps:
+  - { at: 900, call: 'Countdown(); ScriptCountdown(0, 800); Throttle(0, 1)' }
+  - at: 1000
+    call: Respawn(0, 5)
+    emits: [{ type: round_start, without: [entries.0.vehicle] }]
+  - { at: 1100, set: { 'cars[0].script.StartTime': 1000 } }
+  - { at: 1150, call: 'Respawn(0, 1); Throttle(0, 0)', emits: [respawn] }
+  - { at: 1200, call: 'Throttle(0, 1)' }

@@ -1,0 +1,48 @@
+# Uploads go one at a time, over HTTPS only, until the receiver accepts them.
+set:
+  Setting_ArchiveGhosts: true
+  Setting_UploadGhosts: true
+  Setting_BaseUrl: http://192.0.2.1:8766
+files:
+  run: { replay: { time: 90 } }
+steps:
+  - { start: 1000 }
+  - { at: 1090, call: 'Finish(0, 90)', emits: [finish] }
+  - at: 1150
+    call: Results()
+    emits: [{ type: round_end, url: http://192.0.2.1:8766/webhook }]
+  # Without HTTPS the file stays here.
+  - at: 2000
+    call: Saved(run)
+    emits: [{ type: archive, file: run }, '[ghost]']
+  - at: 3000
+    set: { Setting_BaseUrl: https://receiver.test, Net::fileStatus: 0 }
+  - repeat: 3
+    every: 1000
+    steps:
+      - { start: 4000 }
+      - { at: 4090, call: 'Finish(0, 90)', emits: [finish] }
+      - { at: 4150, call: Results(), emits: [round_end] }
+  - at: 7000
+    call: Saved(run); Saved(run); Saved(run)
+    emits:
+      - archive
+      - archive
+      - archive
+      - { type: upload, finishEventId: $first }
+  # A file that gets no answer must not hold up the others.
+  - at: 37000
+    emits: [cancel, '[ghost]', { type: upload, finishEventId: $second }]
+  - at: 67000
+    set: { Net::fileStatus: 503 }
+    emits: [cancel, '[ghost]', { type: upload, finishEventId: $third }]
+  - at: 67100
+    set: { Net::fileStatus: 204 }
+    emits: ['[ghost]', { type: upload, finishEventId: $first, retry: true }]
+  - at: 97000
+    set: { Net::fileStatus: 0 }
+    emits: [{ type: upload, finishEventId: $second, retry: true }]
+  # New settings cancel the rest.
+  - at: 98000
+    set: { Setting_AuthenticationToken: changed }
+    emits: [cancel]

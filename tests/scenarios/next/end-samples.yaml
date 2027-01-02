@@ -1,0 +1,44 @@
+# MLFeed can drop the drivers first. The game still has their last samples.
+cars: 2
+call: Track(0, 1)
+steps:
+  - start: 1000
+    emits: [{ type: round_start, entries.1.attemptId: $second }]
+  # A gap in the client API does not end the round.
+  - { at: 1500, call: '@app.Network = null' }
+  - at: 2000
+    call: '@app.Network = CTrackManiaNetwork(); Checkpoint(0, 900)'
+    set:
+      cars[0].feed.LastTheoreticalCpTime: 850
+      cars[0].feed.TimeLostToRespawns: 50
+    emits:
+      - type: checkpoint
+        checkpoint.theoreticalDurationMs: 850
+        checkpoint.lostMs: 50
+  - at: 5000
+    call: Finish(0, 3990); Checkpoint(1, 900); Finish(1, 3980)
+    emits: [finish, finish]
+  # The first driver already has another attempt.
+  - at: 5100
+    call: ScriptCountdown(0, 5200); Move(1, 77, 80)
+    set: { race.missing: true }
+    emits:
+      - type: round_end
+        endReason: completed
+        durationMs: 4100
+        entries.length: 1
+        entries.0.attemptId: $second
+        entries.0.vehicle.speedKmh: 80
+  - { at: 9000, call: Countdown(), set: { race.missing: false } }
+  - { at: 9100, emits: [round_start] }
+  - at: 9200
+    call: Checkpoint(0, 50); Finish(0, 90)
+    emits: [finish]
+  # Here the clock resets and neither car is visible.
+  - at: 9300
+    call: Hide(0)
+    set:
+      race.missing: true
+      cars[0].script.CurrentRaceTime: -1
+      cars[1].script.SpawnStatus: CSmScriptPlayer::ESpawnStatus::NotSpawned
+    emits: [{ type: round_end, durationMs: 100, without: [entries] }]

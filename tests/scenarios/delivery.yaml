@@ -1,0 +1,41 @@
+# Every failure is retried until a 2xx, and no event waits for another.
+set:
+  Setting_BaseUrl: http://receiver.test/a/b//
+  Setting_AuthenticationToken: secret
+  Net::status: 0
+steps:
+  - start: 1000
+    emits:
+      - type: round_start
+        url: http://receiver.test/a/b/webhook
+        token: Bearer secret
+  # Four requests can be open at once. The fifth event has to wait.
+  - { at: 2000, call: 'Respawn(0, 4)', emits: [respawn, respawn, respawn] }
+  - at: 11000
+    set: { Net::status: 302 }
+    emits: [cancel, '[http]', respawn]
+  # Retry-After is a number of seconds or a date, here seven seconds ahead.
+  - at: 12000
+    set: { Net::retryAfter: '30' }
+    emits: ['[http]', cancel, '[http]', cancel, '[http]', cancel, '[http]']
+  - at: 16000
+    set: { Net::status: 400, Net::retryAfter: '' }
+    emits: [{ type: round_start, retry: true }]
+  # The second failure waits ten seconds.
+  - { at: 16050, emits: ['[http]'] }
+  - at: 17000
+    set: { Net::status: 204 }
+    emits:
+      - { type: respawn, retry: true }
+      - { type: respawn, retry: true }
+      - { type: respawn, retry: true }
+  - { at: 26000 }
+  - at: 26050
+    set: { Net::status: 429 }
+    emits: [{ type: round_start, retry: true }]
+  - at: 26100
+    set: { Net::retryAfter: 'Fri, 02 Jan 2026 00:00:00 GMT', Net::status: 204 }
+    emits: ['[http]']
+  - { at: 33050 }
+  - { at: 33100, emits: [{ type: round_start, retry: true }] }
+  - { at: 42000, emits: [{ type: respawn, retry: true }] }

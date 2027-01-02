@@ -1,0 +1,46 @@
+# The player saves replays by hand, and the game writes them slowly.
+call: Arcade(); Track(0, 1); SaveIndex(before); SaveFile("Replays/Replays/old.Replay.Gbx", run)
+set:
+  Setting_ArchiveGhosts: true
+  Setting_ManualReplays: true
+  Setting_UploadGhosts: true
+files:
+  run: { replay: { time: 5000, splits: [2000, 5000] } }
+  ghost: { ghost: { time: 5000, splits: [2000, 5000] } }
+  two: { replay: { time: 5000, splits: [2000, 5000], ghosts: 2 } }
+  before: { index: [] }
+  after:
+    index:
+      - file: 1.Ghost.Gbx
+        context: Arcade_0
+        time: 5000
+        of: ghost
+steps:
+  - start: 1000
+  - at: 6000
+    call: Checkpoint(0, 2000); Finish(0, 5000)
+    emits: [finish]
+  - { at: 6050, call: Results(), emits: [round_end] }
+  # The first file never completes. The second waits behind it for a while.
+  - at: 10000
+    call: SaveFile("Replays/Replays/a.Replay.Gbx", run.SubStr(0, 90)); SaveFile("Replays/Replays/b.Replay.Gbx", run.SubStr(0, 90)); SaveFile("Replays/Replays/two.Replay.Gbx", two); SaveFile("Replays/Replays/notes.txt", two)
+  - { at: 21000 }
+  - { at: 21500 }
+  - at: 22000
+    call: SaveFile("Replays/Replays/a.Replay.Gbx", run); SaveFile("Replays/Replays/b.Replay.Gbx", run)
+  - at: 22500
+    emits:
+      - { type: archive, file: run }
+      - { type: upload, file: run, format: replay }
+  # The same run again, even after the archive is gone.
+  - at: 23000
+    call: DeleteArchives(); SaveFile("Replays/Replays/c.Replay.Gbx", run)
+  - { at: 23500 }
+  # Its ghost is another file.
+  - { at: 24000, call: 'SaveIndex(after); SaveGhost("1.Ghost.Gbx", ghost)' }
+  - at: 24500
+    emits:
+      - { type: archive, file: ghost }
+      - type: upload
+        file: ghost
+        format: ghost

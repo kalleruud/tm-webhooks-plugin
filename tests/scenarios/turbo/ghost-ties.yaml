@@ -1,0 +1,31 @@
+# Two identical runs cannot be told apart. Another split is enough to do so.
+call: Arcade(); Track(0, 1)
+set:
+  Setting_ArchiveGhosts: true
+  Setting_ManualReplays: true
+  Setting_UploadGhosts: true
+files:
+  tied: { replay: { time: 5000, splits: [2000, 5000] } }
+  other: { replay: { time: 5000, splits: [2001, 5000] } }
+steps:
+  - { start: 1000 }
+  - at: 6000
+    call: Checkpoint(0, 2000); Finish(0, 5000)
+    emits: [finish]
+  - { at: 6900, call: Countdown(), emits: [round_end] }
+  - { at: 7000, call: Go(), emits: [round_start] }
+  - at: 12000
+    call: Checkpoint(0, 2001); Finish(0, 5000)
+    emits: [{ type: finish, eventId: $other }]
+  - { at: 12900, call: Countdown(), emits: [round_end] }
+  - { at: 13000, call: Go(), emits: [round_start] }
+  - at: 18000
+    call: Checkpoint(0, 2000); Finish(0, 5000)
+    emits: [finish]
+  - { at: 18050, call: Results(), emits: [round_end] }
+  - { at: 20000, call: 'SaveFile("Replays/Replays/tied.Replay.Gbx", tied)' }
+  - at: 20500
+    call: SaveFile("Replays/Replays/other.Replay.Gbx", other)
+    emits:
+      - { type: archive, file: other }
+      - { type: upload, file: other, finishEventId: $other }

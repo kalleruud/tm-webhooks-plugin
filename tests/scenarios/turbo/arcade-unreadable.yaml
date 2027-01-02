@@ -1,0 +1,28 @@
+# Doubtful script state drops the turn and the score, never the race.
+call: Arcade()
+cases:
+  - { set: { netread.Net_GamePhase: 9 }, round_end: { endReason: unknown } }
+  - set: { netread.Net_Credits_Count: 99999999999 }
+    round_end: { endReason: unknown }
+  - set: { netread.Net_Credits_Count: 4294967296 }
+    round_end: { endReason: unknown }
+  - set: { netread.Net_Credits_Count: 1x }
+    round_end: { endReason: unknown }
+  - set: { netread.Net_Credits_Count: '-' }
+    round_end: { endReason: unknown }
+  - { set: { netread.Net_NbPlayers: 3 } }
+  - { set: { netread.LibTMC_ScoresTable_NewScoreIndex: 10 } }
+  - { call: netwrite.deleteAll() }
+  - call: 'extraDump = "netread:\n9: Integer Net_GamePhase = 0\n"'
+    round_end: { endReason: unknown }
+  - { call: extraDump.resize(70000), round_end: { endReason: unknown } }
+steps:
+  - start: 1000
+    emits: [{ type: round_start, mode.name: arcade, without: [turnId] }]
+  - at: 2000
+    call: Results()
+    set: { netread.LibTMC_ScoresTable_NewScoreIndex: 0 }
+  - { at: 2250, emits: [{ type: round_end, endReason: restarted }] }
+  - at: 3000
+    call: Confirm("7777")
+    set: { netread.LibTMC_ScoresTable_NewScoreIndex: -1 }

@@ -121,6 +121,4 @@ and patches for corrections that preserve the accepted JSON.
 - The manifest supplies both `schemaVersion` and `source.pluginVersion`.
 - `.github/workflows/publish.yml` publishes the artifact on merge into `main`.
 
-CI checks OpenAPI, the webhook fixtures and the shared build.
-Fixtures use example versions and stay unchanged during release bumps.
-Run shared service tests against both game adapters where practical.
+CI checks OpenAPI, the [scenarios](../tests/README.md) and the shared build.
