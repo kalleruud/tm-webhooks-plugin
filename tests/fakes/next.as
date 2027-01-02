@@ -116,14 +116,15 @@ namespace VehicleState {
 }
 // MLFeed counts waypoints: every checkpoint, each lap line and the finish.
 // CPCount excludes the lap line, so one lap has CPCount + 1 waypoints.
-// https://github.com/XertroV/tm-mlfeed-race-data/blob/master/src/MLFeed_ExportShared.as
+// CurrentLap is missing here on purpose: MLFeed only sets it after a new best time.
+// https://github.com/XertroV/tm-mlfeed-race-data/blob/manialink-base/src/Main.as
 namespace MLFeed {
     enum SpawnStatus { Spawned, NotSpawned }
     class Feed {
         bool IsFinished, PlayerIsRacing = true;
         SpawnStatus SpawnStatus;
         int CurrentRaceTime, LastCpTime, CpCount, FinishTime, LastTheoreticalCpTime, TimeLostToRespawns;
-        uint SpawnIndex, StartTime, CurrentLap;
+        uint SpawnIndex, StartTime;
         string Login, WebServicesUserId;
         MwId LoginMwId;
     }
@@ -212,7 +213,6 @@ void FeedCountdown(uint i, int start)
     feed.SpawnIndex++;
     feed.StartTime = start;
     feed.CpCount = feed.LastCpTime = 0;
-    feed.CurrentLap = 1;
     feed.IsFinished = false;
     feed.PlayerIsRacing = true;
     SetGameClock();
@@ -223,7 +223,6 @@ void Checkpoint(uint i, uint time)
     auto feed = cars[i].feed;
     feed.LastCpTime = time;
     feed.CpCount++;
-    feed.CurrentLap = feed.CpCount / (race.CPCount + 1) + 1;
     cars[i].script.RaceWaypointTimes.insertLast(time);
 }
 void Lap(uint i, uint time) { Checkpoint(i, time); }

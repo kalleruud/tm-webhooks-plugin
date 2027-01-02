@@ -29,6 +29,23 @@ export function loadContract(yaml) {
   const compile = ref =>
     ajv.compile({ $ref: 'api' + ref, unevaluatedProperties: false })
   const validators = { upload: compile('#/components/schemas/RunFile') }
+  const common = {
+    'Content-Type': { const: 'application/json; charset=utf-8' },
+    Authorization: { pattern: '^Bearer .' },
+  }
+  const { parameters } = api.paths['/webhook'].post
+  for (const [type, own] of [
+    ['upload headers', []],
+    ['headers', parameters],
+  ])
+    validators[type] = ajv.compile({
+      required: ['Content-Type', ...own.map(p => p.name)],
+      properties: {
+        ...common,
+        ...Object.fromEntries(own.map(p => [p.name, p.schema])),
+      },
+      additionalProperties: false,
+    })
   const { mapping } = api.components.schemas.Event.discriminator
   for (const [type, ref] of Object.entries(mapping))
     validators[type] = compile(ref)
@@ -119,6 +136,9 @@ export function check(problems, game, outputs) {
   }
 
   function checkEvent({ headers, body }) {
+    const sequence = Number(headers['event-sequence'])
+    const typed = { ...headers, 'event-sequence': sequence }
+    assert.deepEqual(problems('headers', typed), [])
     const names = { type: 'type', id: 'eventId', sequence: 'sequence' }
     for (const [header, field] of Object.entries(names))
       assert.equal(headers['event-' + header], String(body[field]))
@@ -143,7 +163,7 @@ export function check(problems, game, outputs) {
 
   function checkUpload({ url, headers, body }) {
     assert.ok(url.startsWith('https://'), 'Uploads need HTTPS')
-    assert.ok(!Object.keys(headers).some(h => /^event-|^schema/.test(h)))
+    assert.deepEqual(problems('upload headers', headers), [])
     const key = body.finishEventId + body.format
     if (uploads.has(key)) assert.deepEqual(body, uploads.get(key))
     uploads.set(key, body)

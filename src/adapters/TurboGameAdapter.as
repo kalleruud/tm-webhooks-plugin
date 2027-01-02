@@ -135,9 +135,6 @@ class TurboGameAdapter : GameAdapter
             state.finished = tmPlayer.RaceState == CTrackManiaPlayer::ERaceState::Finished;
             state.lapNumber = tmPlayer.CurLapIndex == 0 ? uint(1) : tmPlayer.CurLapIndex;
             if (state.finished && state.lapNumber > 1) state.lapNumber--;
-            if (observation.map.totalLaps > 0 && state.lapNumber > observation.map.totalLaps) {
-                state.lapNumber = observation.map.totalLaps;
-            }
             if (tmPlayer.CurRace !is null) {
                 state.checkpointIndex = tmPlayer.CurRace.Checkpoints.Length;
                 if (tmPlayer.CurCheckpointRaceTime > 0) {

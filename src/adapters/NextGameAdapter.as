@@ -95,14 +95,15 @@ class NextGameAdapter : GameAdapter
             if (readyToStart) state.firstThrottleMs = throttle.TakeFirstPressMs(state.firstThrottleVehicle);
             state.checkpointDurationMs = Math::Max(0, feedPlayer.LastCpTime);
             state.checkpointIndex = Math::Max(0, feedPlayer.CpCount);
-            // MLFeed also counts each lap line, which its CPCount leaves out.
-            state.checkpointLapIndex = observation.map.isLaps ? state.checkpointIndex % (race.CPCount + 1) : state.checkpointIndex;
-            state.finished = feedPlayer.IsFinished;
-            state.lapNumber = feedPlayer.CurrentLap == 0 ? uint(1) : feedPlayer.CurrentLap;
-            if (state.finished && state.lapNumber > 1) state.lapNumber--;
-            if (observation.map.totalLaps > 0 && state.lapNumber > observation.map.totalLaps) {
-                state.lapNumber = observation.map.totalLaps;
+            state.checkpointLapIndex = state.checkpointIndex;
+            if (observation.map.isLaps) {
+                // MLFeed also counts each lap line, which its CPCount leaves out.
+                // It rarely refreshes its own CurrentLap.
+                state.checkpointLapIndex = state.checkpointIndex % (race.CPCount + 1);
+                state.lapNumber = state.checkpointIndex / (race.CPCount + 1) + 1;
             }
+            state.finished = feedPlayer.IsFinished;
+            if (state.finished && state.lapNumber > 1) state.lapNumber--;
             if (state.finished) state.finishDurationMs = Math::Max(0, feedPlayer.FinishTime);
             state.theoreticalDurationMs = feedPlayer.LastTheoreticalCpTime;
             state.lostMs = feedPlayer.TimeLostToRespawns;

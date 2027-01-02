@@ -1,0 +1,16 @@
+# A mode can ask for more laps than the map. Keep counting.
+call: Track(1, 1)
+steps:
+  - start: 1000
+  - at: 10000
+    call: Checkpoint(0, 9000)
+    emits: [checkpoint]
+  - at: 20000
+    call: Lap(0, 19000)
+    emits: [{ type: lap, checkpoint.lapNumber: 2 }]
+  - at: 30000
+    call: Checkpoint(0, 29000)
+    emits: [{ type: checkpoint, checkpoint.lapNumber: 2 }]
+  - at: 40000
+    call: Finish(0, 39000)
+    emits: [{ type: finish, checkpoint.lapNumber: 2 }]

@@ -116,6 +116,10 @@ const expand = steps =>
 // { set, round_start: {…} } runs the scenario once more, with that difference.
 function variants({ cases = [{}], ...scenario }) {
   const steps = expand(scenario.steps)
+  const types = steps.flatMap(s => s.emits ?? []).map(want => want.type ?? want)
+  for (const { set, call, ...expected } of cases)
+    for (const type of Object.keys(expected))
+      assert.ok(types.includes(type), 'No step emits ' + type)
   return cases.map(({ set, call = '', ...expected }) => ({
     ...scenario,
     label: [call, JSON.stringify(set)].filter(Boolean).join(' '),
