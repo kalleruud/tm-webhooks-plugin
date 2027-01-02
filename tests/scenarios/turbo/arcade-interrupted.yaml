@@ -1,0 +1,24 @@
+# After a gap in the script state, earlier runs cannot belong to the name.
+call: Arcade()
+steps:
+  - { start: 1000, emits: [{ type: round_start, turnId: $turn }] }
+  - { at: 2000, set: { script.UIManager: null } }
+  - at: 2050
+    call: '@script.UIManager = CGamePlaygroundUIConfigMgr(); @script.UIManager.LocalPlayerConfig = ui'
+  - at: 9000
+    call: Finish(0, 7990)
+    emits: [{ type: finish, turnId: $turn }]
+  - at: 9050
+    call: Results()
+    set:
+      netread.Net_GamePhase: 3
+      netread.LibTMC_ScoresTable_NewScoreIndex: 0
+    emits: [round_end]
+  - at: 10000
+    call: Confirm("7777")
+    set: { netread.LibTMC_ScoresTable_NewScoreIndex: -1 }
+  # Two people play the next game, which starts without an idle phase.
+  - at: 10900
+    call: Countdown()
+    set: { netread.Net_GamePhase: 0, netread.Net_NbPlayers: 2 }
+  - { at: 11000, call: Go(), emits: [{ type: round_start, turnId: $next }] }

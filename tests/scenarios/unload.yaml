@@ -1,0 +1,4 @@
+# The plugin stops in the middle of a round. Pending events are lost.
+steps:
+  - { start: 1000, set: { Net::status: 0 } }
+  - { at: 2000, call: Unload() }

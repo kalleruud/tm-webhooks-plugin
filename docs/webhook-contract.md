@@ -467,12 +467,12 @@ a replacement spawn later, the sample still comes from the press.
 
 ### `checkpoint`, `lap`, `respawn`, and `finish`
 
-| Event type   | Emitted when                                             | Rules                                                        |
-| ------------ | -------------------------------------------------------- | ------------------------------------------------------------ |
-| `checkpoint` | A player validates an intermediate checkpoint            | Both indices are positive                                    |
-| `lap`        | A player starts a new lap after crossing the finish line | `checkpointLapIndex` is `0`; not emitted on the final finish |
-| `respawn`    | A respawn action is detected for a player                | Indices identify the destination and are both `0` at start   |
-| `finish`     | A player finishes the round                              | Once per finisher, with the final `durationMs`               |
+| Event type   | Emitted when                                             | Rules                                                                                        |
+| ------------ | -------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
+| `checkpoint` | A player validates an intermediate checkpoint            | Both indices are positive                                                                    |
+| `lap`        | A player starts a new lap after crossing the finish line | `checkpointLapIndex` is `0` and `lapNumber` is at least `2`; not emitted on the final finish |
+| `respawn`    | A respawn action is detected for a player                | Indices identify the destination and are both `0` at start                                   |
+| `finish`     | A player finishes the round                              | Once per finisher, with the final `durationMs`                                               |
 
 | Additional field       | Type                | Description                    | Rules                                        |
 | ---------------------- | ------------------- | ------------------------------ | -------------------------------------------- |

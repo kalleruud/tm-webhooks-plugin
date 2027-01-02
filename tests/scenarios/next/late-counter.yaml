@@ -1,0 +1,8 @@
+# The first visible respawn count is a baseline, not that many respawns.
+steps:
+  - { at: 900, call: 'Countdown(); Respawn(0, 5); ScriptCountdown(0, 800)' }
+  - at: 1000
+    call: Respawn(0, 5)
+    emits: [{ type: round_start, without: [entries.0.vehicle] }]
+  - { at: 1100, set: { 'cars[0].script.StartTime': 1000 } }
+  - { at: 1150, call: 'Respawn(0, 1)', emits: [respawn] }

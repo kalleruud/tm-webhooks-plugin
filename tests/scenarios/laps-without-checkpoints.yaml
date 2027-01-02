@@ -1,0 +1,23 @@
+# The line is the only waypoint, and the lap count is not known yet.
+call: Campaign(); Track(3, 0)
+steps:
+  - start: 1000
+    emits:
+      - type: round_start
+        map.checkpointsPerLap: 0
+        without: [map.checkpointPositions]
+  - at: 20000
+    call: Lap(0, 19000)
+    emits:
+      - type: lap
+        checkpoint.checkpointIndex: 1
+        checkpoint.lapNumber: 2
+  - at: 40000
+    call: Lap(0, 39000)
+    emits: [{ type: lap, checkpoint.lapNumber: 3 }]
+  - at: 60000
+    call: Finish(0, 59000)
+    emits:
+      - type: finish
+        checkpoint.checkpointLapIndex: 1
+        checkpoint.lapNumber: 3

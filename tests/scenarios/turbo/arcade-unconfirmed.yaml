@@ -1,0 +1,19 @@
+# Nobody confirms a name for this turn, so it has no score.
+call: Arcade()
+set:
+  netwrite.LibTMC_ScoresTable_NewNameTrigger: 7
+steps:
+  - { start: 1000 }
+  # A confirmation without a leaderboard place is stale.
+  - { at: 2000, call: Confirm("stale") }
+  - { at: 9000, call: 'Finish(0, 7990)', emits: [finish] }
+  - at: 9050
+    call: Results()
+    set:
+      netread.Net_GamePhase: 3
+      netread.LibTMC_ScoresTable_NewScoreIndex: 4
+    emits: [round_end]
+  # The entry screen times out.
+  - { at: 20000, set: { netread.LibTMC_ScoresTable_NewScoreIndex: -1 } }
+  - { at: 21000, set: { netread.Net_GamePhase: -1 } }
+  - { at: 22000, call: Confirm("late") }

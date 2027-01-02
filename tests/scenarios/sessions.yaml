@@ -1,0 +1,40 @@
+# One session covers one map in one mode. Rounds in it share the player.
+call: Campaign()
+steps:
+  - start: 1000
+    emits:
+      - type: round_start
+        sessionId: $first
+        sequence: 0
+        roundId: $one
+        entries.0.attemptId: $a
+        entries.0.player.playerId: $driver
+  - at: 9000
+    call: Finish(0, 7990)
+    emits: [{ type: finish, attemptId: $a, player.playerId: $driver }]
+  - at: 9050
+    call: Results()
+    emits: [{ type: round_end, roundId: $one, sequence: 2 }]
+  - start: 10000
+    emits:
+      - type: round_start
+        sessionId: $first
+        sequence: 3
+        roundId: $two
+        entries.0.attemptId: $b
+        entries.0.player.playerId: $driver
+  - at: 11000
+    call: Countdown()
+    set: { map.IdName: AnotherMapUid }
+    emits: [{ type: round_end, roundId: $two, endReason: aborted }]
+  - at: 11100
+    call: Go()
+    emits:
+      - type: round_start
+        map.uid: AnotherMapUid
+        sessionId: $second
+        sequence: 0
+        entries.0.player.playerId: $newcomer
+  - at: 12000
+    call: Leave()
+    emits: [{ type: round_end, endReason: aborted, without: [entries] }]

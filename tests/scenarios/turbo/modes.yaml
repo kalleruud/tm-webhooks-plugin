@@ -1,0 +1,44 @@
+# The game names its mode in several places. An unknown one is never guessed.
+cases:
+  - { round_start: { mode: { name: unknown } } }
+  - call: '@app.CurrentCampaign = CGameCtnCampaign()'
+    round_start: { mode: { name: campaign } }
+  - set: { script.ServerModeName: TMC_Campaign }
+    round_start: { mode: { name: campaign } }
+  - set: { script.IdName: Hot_Seat }
+    round_start: { mode: { name: hot-seat } }
+  - call: '@rules.Script = CPlugFileTextScript(); rules.Script.IdName = "SplitScreen"'
+    round_start: { mode: { name: split-screen } }
+  - call: app.ActiveMenus.insertLast(CGameMenu()); app.ActiveMenus[0].IdName = "MenuArcade"
+    round_start: { mode: { name: arcade } }
+  - call: Arcade()
+    set: { rules.EnableCheckpointBonus: true }
+    round_start: { mode: { name: secret, type: arcade-smash } }
+  - call: Arcade()
+    set: { rules.UiStuntsMode: true }
+    round_start: { mode: { name: secret, type: arcade-stunt } }
+  - call: HotSeat()
+    set: { rules.EnableCheckpointBonus: true }
+    round_start: { mode: { name: secret, type: hot-seat-smash } }
+  - call: HotSeat()
+    set: { rules.UiStuntsMode: true }
+    round_start: { mode: { name: secret, type: hot-seat-stunt } }
+  - call: playground.GameTerminals.resize(2)
+    round_start: { mode: { name: split-screen } }
+  - call: playground.GameTerminals.resize(2)
+    set: { rules.EnableCollisions: true }
+    round_start: { mode.type: split-screen-classic-pro }
+  - call: playground.GameTerminals.resize(2)
+    set: { rules.EnableCheckpointBonus: true, rules.EnableScaleCar: true }
+    round_start: { mode.type: split-screen-smash-fun }
+  - call: playground.GameTerminals.resize(2)
+    set: { rules.EnableUniqueCamera: true }
+    round_start: { mode.type: split-screen-mono-screen-pro }
+  - call: playground.GameTerminals.resize(2)
+    set: { rules.UiStuntsMode: true, rules.EnableScaleCar: true }
+    round_start: { mode.type: split-screen-stunt-fun }
+  - call: playground.GameTerminals.resize(2)
+    set: { rules.EnableBonusEvents: true, rules.UiStuntsMode: true }
+    round_start: { mode.type: split-screen-bonus-pro }
+steps:
+  - { start: 1000, emits: [{ type: round_start, without: [turnId] }] }

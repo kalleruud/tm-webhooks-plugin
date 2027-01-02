@@ -1,0 +1,66 @@
+# Turbo rewrites its index before the ghost file. Archive the right bytes.
+call: Arcade(); Track(0, 1)
+set:
+  Setting_ArchiveGhosts: true
+  Setting_UploadGhosts: true
+  Setting_AuthenticationToken: secret
+files:
+  best:
+    ghost:
+      time: 27990
+      splits: [9000, 27990]
+      respawns: 1
+      padding: 17000
+  old:
+    ghost:
+      time: 33000
+      splits: [9000, 33000]
+      respawns: 1
+      padding: 17000
+  before:
+    index:
+      - file: 1.Ghost.Gbx
+        context: Arcade_0
+        time: 33000
+        of: old
+  after:
+    index:
+      - file: 1.Ghost.Gbx
+        context: Arcade_0
+        time: 27990
+        of: best
+      - { file: 2.Ghost.Gbx, context: Arcade_1, time: 33000, of: old }
+      - { file: 3.Ghost.Gbx, context: Medal, time: 27990, of: best }
+      - file: ../1.Ghost.Gbx
+        context: Arcade_2
+        time: 27990
+        of: best
+      - { file: 4.Ghost.Gbx, map: AnotherMapUid }
+steps:
+  - at: 900
+    call: Countdown(); SaveIndex(before); SaveGhost("1.Ghost.Gbx", old)
+  - { at: 1000, call: Go(), emits: [round_start] }
+  - at: 10000
+    call: Checkpoint(0, 9000); Respawn(0, 1)
+    emits: [checkpoint, respawn]
+  - at: 29000
+    call: Finish(0, 27990)
+    emits: [{ type: finish, eventId: $finish }]
+  - { at: 29050, call: Results(), emits: [round_end] }
+  - { at: 30000, call: SaveIndex(after) }
+  # The index is stable, but the old ghost is still in the first place.
+  - { at: 30500 }
+  - { at: 30550 }
+  - { at: 31000, call: 'SaveGhost("1.Ghost.Gbx", best)' }
+  # Decoding a large file takes more than one frame.
+  - { at: 31050 }
+  - at: 31100
+    emits:
+      - { type: archive, file: best }
+      - type: upload
+        file: best
+        url: https://receiver.test/api/ghost
+        token: Bearer secret
+        format: ghost
+        finishEventId: $finish
+  - { at: 40000 }

@@ -1,0 +1,35 @@
+# Nothing is sent, or sent later, for what happens without a receiver.
+call: Track(0, 3)
+set:
+  Setting_BaseUrl: ''
+steps:
+  - { at: 900, call: Countdown(), emits: ['[config]'] }
+  - { at: 1000, call: Go() }
+  - { at: 1100, call: 'Throttle(0, 1)' }
+  - { at: 2000, call: 'Checkpoint(0, 990); Respawn(0, 1)' }
+  - { at: 2100, call: 'Throttle(0, 0)' }
+  - at: 3000
+    set: { Setting_BaseUrl: https://receiver.test }
+    emits:
+      - type: round_start
+        sequence: 0
+        url: https://receiver.test/webhook
+  - at: 3050
+    call: Throttle(0, 1); Respawn(0, 1)
+    emits: [{ type: respawn, checkpoint.checkpointIndex: 1 }]
+  - at: 4000
+    call: Checkpoint(0, 2990); Respawn(0, 1)
+    set: { Setting_BaseUrl: '' }
+    emits: ['[config]']
+  - { at: 5000, set: { Setting_BaseUrl: https://receiver.test } }
+  - at: 6000
+    call: Checkpoint(0, 4990)
+    emits: [{ type: checkpoint, checkpoint.checkpointIndex: 3 }]
+  - at: 7000
+    call: Finish(0, 5990)
+    set: { Setting_BaseUrl: '' }
+    emits: ['[config]']
+  - { at: 7100, set: { Setting_BaseUrl: https://receiver.test } }
+  - at: 7200
+    call: Results()
+    emits: [{ type: round_end, endReason: completed }]

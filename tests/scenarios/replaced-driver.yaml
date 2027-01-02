@@ -1,0 +1,12 @@
+# A new player object is another driver, even with the same ID and timer.
+steps:
+  - { start: 1000 }
+  - { at: 2000, call: 'Replace(0); Checkpoint(0, 990); Respawn(0, 1)' }
+  - { at: 9000, call: 'Finish(0, 7990)' }
+  - at: 9050
+    call: Results()
+    emits:
+      - type: round_end
+        endReason: completed
+        durationMs: 0
+        without: [entries]

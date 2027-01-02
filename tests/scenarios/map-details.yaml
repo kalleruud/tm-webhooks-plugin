@@ -1,0 +1,27 @@
+# What round_start says about the map.
+cases:
+  - { set: { map.Difficulty: 0 }, round_start: { map.level: white } }
+  - { set: { map.Difficulty: 1 }, round_start: { map.level: green } }
+  - { set: { map.Difficulty: 2 }, round_start: { map.level: blue } }
+  - { set: { map.Difficulty: 3 }, round_start: { map.level: red } }
+  - { set: { map.Difficulty: 4 }, round_start: { map.level: black } }
+  - { set: { map.Difficulty: 5 }, round_start: { map.level: custom } }
+  - { set: { map.Difficulty: 6 }, round_start: { without: [map.level] } }
+  - set: { map.MapType: TRACKMANIA\RaceCE }
+    round_start: { map.type: TrackMania\RaceCE }
+  - set: { map.MapType: Other\trackmania\Race }
+    round_start: { map.type: Other\trackmania\Race }
+  - { set: { map.MapType: Race }, round_start: { map.type: Race } }
+  - set: { map.MapName: The "fast" one Å🚗, map.AuthorNickName: '' }
+    round_start: { map.name: The "fast" one Å🚗, map.author: '' }
+steps:
+  - start: 1000
+    emits:
+      - type: round_start
+        map.uid: ExampleMapUid
+        map.environment: Stadium
+        map.medalTimesMs:
+          author: 25000
+          gold: 28000
+          silver: 32000
+          bronze: 40000

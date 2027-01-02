@@ -1,0 +1,72 @@
+# Two drivers share a round. Each event belongs to the right car and sample.
+cars: 2
+call: Track(0, 1)
+steps:
+  - { at: 900, call: 'Countdown(); Move(0, NaN, 0)' }
+  - at: 1000
+    call: Go()
+    emits:
+      - type: round_start
+        mode.name: split-screen
+        entries.length: 2
+        entries.1.attemptId: $second
+        entries.1.vehicle.position.x: 32
+        without: [entries.0.vehicle]
+  # Three respawns in one frame have one visible destination and no origin.
+  - at: 1100
+    call: Respawn(1, 3); Move(1, 42, 0)
+    emits:
+      - type: respawn
+        attemptId: $second
+        without: [vehicle, respawn]
+      - type: respawn
+        attemptId: $second
+        without: [vehicle, respawn]
+      - type: respawn
+        attemptId: $second
+        vehicle.position.x: 42
+        checkpoint.checkpointIndex: 0
+        checkpoint.checkpointLapIndex: 0
+        without: [respawn]
+  - at: 1150
+    call: Respawn(1, 1); Move(1, 7, 0)
+    emits:
+      - type: respawn
+        vehicle.position.x: 7
+        respawn.fromPosition.x: 42
+  - at: 1200
+    call: Respawn(1, 1)
+    emits: [{ type: respawn, respawn.fromPosition.x: 7 }]
+  # The origin must be one frame old, with a visible car.
+  - { at: 1250, call: Hide(1) }
+  - at: 1300
+    call: Show(1); Respawn(1, 1)
+    emits: [{ type: respawn, vehicle.position.x: 7, without: [respawn] }]
+  - at: 1350
+    call: Respawn(1, 1)
+    set: { Time::FrameCount: 1000 }
+    emits: [{ type: respawn, vehicle.position.x: 7, without: [respawn] }]
+  # The first driver leaves, so the second moves up in the player list.
+  - { at: 9000, call: playground.Players.removeAt(0) }
+  - at: 10000
+    call: Checkpoint(1, 8990)
+    emits: [{ type: checkpoint, attemptId: $second }]
+  - at: 20000
+    call: Finish(1, 18990); Move(1, 50, 90)
+    emits:
+      - type: finish
+        attemptId: $second
+        durationMs: 18990
+        vehicle.speedKmh: 90
+  - at: 20100
+    call: Results(); Move(1, 77, 80)
+    emits:
+      - type: round_end
+        durationMs: 19100
+        endReason: completed
+        entries.length: 1
+        entries.0.attemptId: $second
+        entries.0.vehicle:
+          speedKmh: 80
+          position: { x: 77, y: 8, z: 64 }
+        without: [entries.0.player.profile]

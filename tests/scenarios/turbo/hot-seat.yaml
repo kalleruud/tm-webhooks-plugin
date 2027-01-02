@@ -1,0 +1,73 @@
+# Two people share a car. Names, runs and scores follow the slot.
+call: HotSeat(); Track(0, 0)
+steps:
+  - { at: 800 }
+  - at: 850
+    call: Confirm("7777")
+    emits:
+      - type: player_name
+        sequence: 0
+        sessionId: $session
+        player.playerId: $one
+        player.name: '7777'
+        without: [roundId, durationMs, turnId]
+  - start: 1000
+    emits:
+      - type: round_start
+        sequence: 1
+        mode: { name: hot-seat }
+        entries.0.player.playerId: $one
+        entries.0.player.name: '7777'
+        entries.0.attemptId: $a
+  - at: 9000
+    call: Finish(0, 7990); Move(0, 36, 95)
+    emits:
+      - { type: finish }
+      - type: score
+        durationMs: 7990
+        player.playerId: $one
+        player.name: '7777'
+        attemptIds.0: $a
+        vehicle.speedKmh: 95
+        without: [turnId]
+  - { at: 9050, call: Results(), emits: [round_end] }
+  # A slot change and a confirmation in one frame are ambiguous.
+  - { at: 10000, call: TurnTo(1); Confirm("7777") }
+  - start: 11000
+    emits:
+      - type: round_start
+        sessionId: $session
+        entries.0.player.playerId: $two
+        without: [entries.0.player.name]
+  # The slot changes in the finishing frame. That car is no longer theirs.
+  - at: 15000
+    call: Finish(0, 3990); TurnTo(0)
+    emits:
+      - { type: finish, player.playerId: $two }
+      - type: score
+        player.playerId: $two
+        durationMs: 3990
+        without: [vehicle, player.name]
+  - { at: 15050, call: Results(), emits: [round_end] }
+  - at: 16000
+    call: Confirm("8888")
+    emits: [{ type: player_name, player.playerId: $one, player.name: '8888' }]
+  - { at: 16050, call: Confirm("8888") }
+  # Nobody scores by giving up.
+  - start: 17000
+    emits: [{ type: round_start, entries.0.player.name: '8888' }]
+  - at: 18000
+    call: Countdown()
+    emits: [{ type: round_end, endReason: restarted }]
+  # Another group takes over and starts a new session.
+  - { at: 20000, set: { netread.Net_GamePhase: 4 } }
+  - at: 20900
+    call: Countdown()
+    set: { netread.Net_GamePhase: 0, netread.Net_GamePhaseUIUpdate: 2 }
+  - at: 21000
+    call: Go()
+    emits:
+      - type: round_start
+        sequence: 0
+        sessionId: $nextSession
+        entries.0.player.playerId: $three

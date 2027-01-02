@@ -1,0 +1,25 @@
+# A run can match for 15 minutes. Its result stays taken until capture stops.
+call: Arcade(); Track(0, 1)
+set:
+  Setting_ArchiveGhosts: true
+  Setting_ManualReplays: true
+files:
+  best: { replay: { time: 90, splits: [50, 90] } }
+steps:
+  - { start: 1000 }
+  - { at: 1090, call: 'Checkpoint(0, 50); Finish(0, 90)', emits: [finish] }
+  - { at: 1150, call: Results(), emits: [round_end] }
+  - { at: 901200, call: 'SaveFile("Replays/Replays/late.Replay.Gbx", best)' }
+  - { start: 910000 }
+  - { at: 910090, call: 'Checkpoint(0, 50); Finish(0, 90)', emits: [finish] }
+  - { at: 910150, call: Results(), emits: [round_end] }
+  - { at: 911000, call: 'SaveFile("Replays/Replays/tied.Replay.Gbx", best)' }
+  # A new capture starts with an empty history.
+  - { at: 920000, set: { Setting_ArchiveGhosts: false } }
+  - { at: 920500, set: { Setting_ArchiveGhosts: true } }
+  - { start: 930000 }
+  - { at: 930090, call: 'Checkpoint(0, 50); Finish(0, 90)', emits: [finish] }
+  - { at: 930150, call: Results(), emits: [round_end] }
+  - at: 931000
+    call: SaveFile("Replays/Replays/new.Replay.Gbx", best)
+    emits: [{ type: archive, file: best }]

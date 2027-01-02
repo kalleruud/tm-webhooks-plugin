@@ -1066,12 +1066,8 @@ for (const game of ['turbo', 'next']) {
       ' persists every webhook delivery byte for byte, even without a matching stream',
     async t => {
       const { directory, open, send, receipts } = await receiver(t)
-      const events = JSON.parse(
-        read(
-          'tests/fixtures/' +
-            (game === 'turbo' ? 'events' : 'events.next') +
-            '.json'
-        )
+      const events = ['round_start', 'checkpoint', 'finish', 'round_end'].map(
+        type => ({ type, source: { game } })
       )
       const bytes = Buffer.from(
         '  ' + JSON.stringify({ ...events[0], note: 'Å🚗' }, null, 2) + '\r\n'

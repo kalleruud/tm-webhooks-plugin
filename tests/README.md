@@ -1,0 +1,63 @@
+# Tests
+
+| File                                | What it checks                                                      |
+| ----------------------------------- | ------------------------------------------------------------------- |
+| `bun tests/run.mjs [filter]`        | The plugin: plays each [scenario](#scenarios) through all of `src/` |
+| `node --test tests/diagnostics.mjs` | The development tools: recorder, receiver and build scripts         |
+
+Scenarios need Linux, Bun, `g++` and `angelscript-dev` (Debian or Ubuntu).
+Set `CXXFLAGS` and `LDFLAGS` if the library is somewhere else. `SHOW=1` also
+prints each payload and the plugin lines that no scenario reached.
+
+## Scenarios
+
+A scenario describes a race as the game would show it and lists everything that
+the plugin must send, save or warn about. Nothing else may come out.
+
+- `scenarios/*.yaml` runs in both games. Start here.
+- `scenarios/turbo/` and `scenarios/next/` hold what only one game can do.
+
+```yaml
+# One sentence about what matters here.
+call: Campaign(); Track(0, 1)
+steps:
+  - start: 1000
+  - at: 9000
+    call: Finish(0, 7990)
+    emits:
+      - type: finish
+        durationMs: 7990
+        checkpoint.checkpointIndex: 1
+```
+
+| Key     | Meaning                                                                            |
+| ------- | ---------------------------------------------------------------------------------- |
+| `cars`  | Number of drivers, one by default                                                  |
+| `call`  | Commands from `fakes/`, such as `Checkpoint(0, 8990)` for the first car            |
+| `set`   | Game fields, settings and `Net::status`. The compiler checks each name and type    |
+| `files` | Ghosts, replays and indexes from `gbx.mjs`, by name                                |
+| `steps` | One game frame each, `at` a time in ms. `repeat` and `every` replay a list of them |
+| `start` | A step that stands for `Countdown()`, then 100 ms later `Go()` and a `round_start` |
+| `emits` | What comes out in that frame, in order                                             |
+| `cases` | Runs the scenario once per entry, with other values and expected fields            |
+
+An expected event needs only the fields that the scenario is about:
+
+- `without: [vehicle]` says that a field must be missing.
+- `$name` stands for a generated ID. The same name is the same ID.
+- `retry: true` marks a payload that was sent before.
+- `url` and `token` check the request and `file` checks the bytes of an
+  `archive` or `upload`. A warning is its tag, such as `'[http]'`.
+
+## What every scenario checks
+
+You do not have to write these down:
+
+1. Each payload matches [`openapi.yaml`](../openapi.yaml) and has no unknown fields.
+2. Events fit together: sequence, IDs, rounds, owners, progress and clocks.
+   These rules are in `contract.mjs`.
+3. The examples in [the contract](../docs/webhook-contract.md) are valid.
+4. The fakes match the game fields in [`dev/api`](../dev/api).
+
+The fakes show what the games are known to do. When a recording proves one
+wrong, correct the fake and add the scenario that shows the bug.

@@ -1,0 +1,30 @@
+# A failed save costs a warning. The game gets its objects back every time.
+set:
+  Setting_ArchiveGhosts: true
+files:
+  ghost: { ghost: { time: 90 } }
+steps:
+  - { start: 1000 }
+  - at: 1090
+    call: Finish(0, 90)
+    set: { saveRefused: true }
+    emits: ['[ghost]', finish]
+  - { at: 1150, call: Results(), emits: [round_end] }
+  - { at: 1900, call: Countdown(), set: { saveRefused: false } }
+  - { at: 2000, emits: [round_start] }
+  - { at: 2090, call: 'Finish(0, 90)', emits: [finish] }
+  - { at: 3000, call: Saved(""), emits: ['[ghost]'] }
+  - { at: 3100, call: Results(), emits: [round_end] }
+  - { start: 4000 }
+  - { at: 4090, call: 'Finish(0, 90)', emits: [finish] }
+  - { at: 4150, call: Results(), emits: [round_end] }
+  - { at: 5000, call: Saved(ghost), emits: ['[ghost]'] }
+  # This save never ends, and the next one loses its settings.
+  - { start: 6000 }
+  - { at: 6090, call: 'Finish(0, 90)', emits: [finish] }
+  - { at: 6150, call: Results(), emits: [round_end] }
+  - { at: 70000, emits: ['[ghost]'] }
+  - { start: 71000 }
+  - { at: 71090, call: 'Finish(0, 90)', emits: [finish] }
+  - { at: 71150, call: Results(), emits: [round_end] }
+  - { at: 72000, set: { Setting_ArchiveGhosts: false } }
