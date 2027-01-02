@@ -1,6 +1,7 @@
 # An error while reading names disables only the names.
 set:
   dumpFails: true
+# `warning` stands for the tag that each case expects.
 cases:
   - { call: HotSeat(), warning: { type: '[hot-seat]' } }
   - { call: Arcade(), warning: { type: '[arcade]' } }

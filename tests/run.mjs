@@ -1,7 +1,4 @@
-// bun tests/run.mjs [filter]
-// Plays every scenario through the real src/ and checks all that the plugin
-// sends, saves and warns about. See tests/README.md for the format.
-// Needs g++ and angelscript-dev. SHOW=1 prints payloads and unreached lines.
+// Plays the scenarios that README.md describes.
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
@@ -87,6 +84,7 @@ function compile(name, scenario, files) {
   return [
     `void ${name}()\n{`,
     ...bytes,
+    '  if (Setting_BaseUrl.Length > 0) throw("Capture is on by default");',
     '  Setting_BaseUrl = "https://receiver.test/api";',
     `  for (int i = 0; i < ${scenario.cars ?? 1}; i++) Join();`,
     ...block(scenario),
@@ -97,7 +95,8 @@ function compile(name, scenario, files) {
       'Frame();',
     ]),
     // Anything still queued appears here.
-    '  Clock(frame + 60000);\n  Resume(Time::Now);\n  CheckReleased();',
+    '  for (int i = 0; i < 120; i++) { Clock(frame + 500); Resume(Time::Now); }',
+    '  CheckReleased();',
     '}',
   ].join('\n')
 }

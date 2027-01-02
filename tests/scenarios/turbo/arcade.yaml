@@ -52,7 +52,7 @@ steps:
     emits: [{ type: round_start, entries.0.attemptId: $d }]
   - at: 9000
     call: Finish(0, 1690)
-    emits: [{ type: finish, attemptId: $d }]
+    emits: [finish]
   - at: 9050
     call: Results()
     set:

@@ -25,7 +25,6 @@ steps:
       - { type: archive, file: run }
       - type: upload
         file: run
-        format: replay
         finishEventId: $finish
         url: https://receiver.test/api/ghost
         without: [token]

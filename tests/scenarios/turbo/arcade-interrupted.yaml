@@ -7,7 +7,7 @@ steps:
     call: '@script.UIManager = CGamePlaygroundUIConfigMgr(); @script.UIManager.LocalPlayerConfig = ui'
   - at: 9000
     call: Finish(0, 7990)
-    emits: [{ type: finish, turnId: $turn }]
+    emits: [finish]
   - at: 9050
     call: Results()
     set:

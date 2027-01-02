@@ -45,7 +45,7 @@ steps:
     emits: [checkpoint, respawn]
   - at: 29000
     call: Finish(0, 27990)
-    emits: [{ type: finish, eventId: $finish }]
+    emits: [finish]
   - { at: 29050, call: Results(), emits: [round_end] }
   - { at: 30000, call: SaveIndex(after) }
   # The index is stable, but the old ghost is still in the first place.
@@ -62,5 +62,4 @@ steps:
         url: https://receiver.test/api/ghost
         token: Bearer secret
         format: ghost
-        finishEventId: $finish
   - { at: 40000 }

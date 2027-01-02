@@ -1,5 +1,4 @@
-// The Trackmania Turbo objects that src/ reads. run.mjs checks their value
-// fields against dev/api/turbo.json.
+// The Trackmania Turbo objects that src/ reads.
 namespace CGamePlaygroundUIConfig { enum EUISequence { Playing, EndRound, Menu } }
 namespace CTrackManiaPlayer { enum ERaceState { BeforeStart, Running, Finished, Eliminated } }
 class CGamePlaygroundUIConfig { CGamePlaygroundUIConfig::EUISequence UISequence; }

@@ -20,7 +20,7 @@ steps:
   - { at: 1000, call: Go(), emits: [round_start] }
   - at: 6000
     call: Checkpoint(0, 2000); Finish(0, 5000)
-    emits: [{ type: finish, eventId: $finish }]
+    emits: [finish]
   - { at: 6050, call: Results(), emits: [round_end] }
   # The first file never completes. The second waits behind it for a while.
   - at: 10000
@@ -32,7 +32,7 @@ steps:
   - at: 22500
     emits:
       - { type: archive, file: run }
-      - { type: upload, file: run, format: replay, finishEventId: $finish }
+      - { type: upload, file: run, format: replay }
   # The same run again, even after the archive is gone.
   - at: 23000
     call: DeleteArchives(); SaveFile("Replays/Replays/c.Replay.Gbx", run)
@@ -45,4 +45,3 @@ steps:
       - type: upload
         file: ghost
         format: ghost
-        finishEventId: $finish

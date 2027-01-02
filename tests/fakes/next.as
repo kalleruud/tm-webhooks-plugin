@@ -1,5 +1,4 @@
-// The Trackmania Next objects that src/ reads. run.mjs checks their value fields
-// against dev/api/next.json, but not MLFeed and VehicleState.
+// The Trackmania Next objects that src/ reads.
 namespace SGamePlaygroundUIConfig { enum EUISequence { Playing, EndRound } }
 namespace CSmScriptPlayer { enum ESpawnStatus { Spawned, NotSpawned } }
 namespace CTrackManiaNetworkServerInfo { enum EGameMode_Script { Script, TimeAttack, Rounds, Laps, Cup, Team, Stunts } }

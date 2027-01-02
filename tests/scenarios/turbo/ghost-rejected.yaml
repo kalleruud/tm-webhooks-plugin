@@ -30,10 +30,11 @@ cases:
       after:
         index:
           - { file: x.Ghost.Gbx, context: Arcade_0, time: 5000, of: best }
-  - files: { after: { raw: { kind: 52129792, size: 32, packed: [64, 0] } } }
-  - files: { after: { raw: { kind: 1, size: 32, packed: [64, 0] } } }
+  # A copy from before the start of the data, then a size that does not match.
+  - files: { after: { raw: { kind: 0x031b7000, size: 32, packed: [64, 0] } } }
   - files:
-      after: { raw: { kind: 52129792, size: 99, packed: [18, 1, 17, 0, 0] } }
+      after:
+        raw: { kind: 0x031b7000, size: 99, packed: [18, 1, 17, 0, 0] }
   - { call: 'after = after.SubStr(0, 100)' }
   # Two profiles: never choose between accounts.
   - call: SaveIndex(before); SaveFile("00000000-0000-4000-8000-000000000000/MapsGhosts/x", best)

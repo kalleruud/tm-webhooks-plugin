@@ -156,6 +156,7 @@ static void report(const char *path, asIScriptModule *module) {
 // Each scenario gets its own copy of the freshly compiled plugin.
 static pid_t start(asIScriptModule *module, asIScriptFunction *scenario, const S &path) {
     pid_t child = fork();
+    if (child < 0) { perror("fork"); std::_Exit(2); }
     if (child) return child;
     if (!freopen((path + ".out").c_str(), "w", stdout) || !freopen((path + ".err").c_str(), "w", stderr)) std::_Exit(2);
     execute(prepare(module->GetEngine(), scenario));

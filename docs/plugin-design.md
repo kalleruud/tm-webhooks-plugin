@@ -122,5 +122,3 @@ and patches for corrections that preserve the accepted JSON.
 - `.github/workflows/publish.yml` publishes the artifact on merge into `main`.
 
 CI checks OpenAPI, the [scenarios](../tests/README.md) and the shared build.
-Scenarios play the real plugin source for both games and check everything it
-sends against OpenAPI. A scenario that fits both games runs in both.
